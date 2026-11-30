@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/de-hv/tabstage/compare/v0.7.3...v0.8.0) (2026-11-30)
+
+
+### Features
+
+* Tag tickets with any number of labels ([fc9dcca](https://github.com/de-hv/tabstage/commit/fc9dcca40b2a8b13a84c0db9d0f5e71506d7ac39))
+
 ## [0.7.3](https://github.com/de-hv/tabstage/compare/v0.7.2...v0.7.3) (2026-11-13)
 
 
