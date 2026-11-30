@@ -6,6 +6,7 @@ import { useState } from 'react';
 import type { AppError, Command, DataFileInfo, DataLocationKind, Relocate, Snapshot } from '../api/types';
 import { ProfilesEditor } from './ProfilesEditor';
 import { StatusEditor } from './StatusEditor';
+import { TagEditor } from './TagEditor';
 
 interface Props {
   snapshot: Snapshot;
@@ -17,6 +18,8 @@ interface Props {
   focusProfile?: string | null;
   /** Scroll to the statuses, e.g. from "Edit statuses…". */
   focusStatuses?: boolean;
+  /** Scroll to the tags, e.g. from "Edit tags…". */
+  focusTags?: boolean;
   /** Opens the import assistant for a file from before tickets. */
   onImport: (path: string) => void;
 }
@@ -34,6 +37,7 @@ export function Settings({
   onRevealDataFile,
   focusProfile = null,
   focusStatuses = false,
+  focusTags = false,
   onImport,
 }: Props) {
   const [pending, setPending] = useState<Pending | null>(null);
@@ -73,6 +77,22 @@ export function Settings({
           columns.
         </p>
         <StatusEditor workspace={snapshot.workspace} apply={apply} />
+      </section>
+
+      <section
+        className="settings__section"
+        aria-labelledby="tags"
+        ref={(node) => {
+          if (focusTags) node?.scrollIntoView?.({ block: 'start' });
+        }}
+      >
+        <h2 id="tags" className="settings__heading">
+          Tags
+        </h2>
+        <p className="settings__help">
+          Labels for any ticket or sub-ticket, shared by every profile. They are listed alphabetically.
+        </p>
+        <TagEditor workspace={snapshot.workspace} apply={apply} />
       </section>
 
       <section className="settings__section" aria-labelledby="profiles">

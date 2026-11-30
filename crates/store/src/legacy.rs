@@ -436,6 +436,7 @@ impl Importer<'_> {
                 url: item.url.as_deref().and_then(|url| TabUrl::parse(url).ok()),
                 status,
                 kind: TicketKind::default(),
+                tags: Vec::new(),
                 icon: item.icon.clone(),
                 note: item.note.clone(),
                 children: Vec::new(),

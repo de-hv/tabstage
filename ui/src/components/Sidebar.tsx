@@ -7,7 +7,7 @@ import type { DragItem, DropTarget } from '../lib/dnd';
 import { noteMenu, profileMenu, ticketMenu } from '../lib/menus';
 import { pressable } from '../lib/pressable';
 import { profileColor } from '../lib/profileColors';
-import { type Lane, findStatus, findTicket, lanes } from '../lib/workspace';
+import { type Lane, findStatus, findTicket, lanes, tagsOf } from '../lib/workspace';
 import type { ItemActions, Selection } from '../state/selection';
 import { useTreeState } from '../state/useTreeState';
 import { type DropHit, type DropPoint, useDrag, useDrop } from './DragDrop';
@@ -343,6 +343,7 @@ function TicketNode({ ctx, profile, ticket, depth, lane, parent }: TicketNodePro
   // differs from its parent's (the lane it shows in) says its own.
   const parentStatus = parent && findStatus(ctx.snapshot.workspace, parent.status);
   const ownStatus = parent !== undefined && status?.id !== parentStatus?.id;
+  const tags = tagsOf(ctx.snapshot.workspace, ticket);
   return (
     <li>
       <TreeRow
@@ -352,7 +353,10 @@ function TicketNode({ ctx, profile, ticket, depth, lane, parent }: TicketNodePro
         name={ticket.title}
         ticketKey={ticket.key}
         note={ticket.note}
-        title={[ticket.key, ticket.title, status && `Status: ${status.name}`].filter(Boolean).join('\n')}
+        title={[ticket.key, ticket.title, status && `Status: ${status.name}`, tags.length > 0 && `Tags: ${tags.map((tag) => tag.name).join(', ')}`]
+          .filter(Boolean)
+          .join('\n')}
+        tags={tags}
         expanded={hasInside ? expanded : undefined}
         onToggle={() => ctx.tree.set(ticket.id, !expanded)}
         current={isCurrent(ctx, 'ticket', ticket.id)}

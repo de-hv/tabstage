@@ -5,7 +5,7 @@ expression: to_json_redacted(&sample())
 {
   "app": "tabstage",
   "settings": {},
-  "version": 6,
+  "version": 7,
   "workspace": {
     "profiles": [
       {

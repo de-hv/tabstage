@@ -900,6 +900,25 @@
   white-space: nowrap;
 }
 
+.palette__item {
+  container-type: inline-size;
+}
+
+.palette__tags {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 40%;
+  overflow: hidden;
+}
+
+/* In a narrow window the title keeps the room: the chips give way. */
+@container (max-width: 460px) {
+  .palette__tags {
+    display: none;
+  }
+}
+
 .palette__meta {
   display: inline-flex;
   flex: none;
@@ -1306,10 +1325,10 @@
 
 .tree-list--children::before {
   position: absolute;
-  top: 0;
+  /* From the parent's block, down the gutter its sub-ticket blocks step in from. */
+  top: -5px;
   bottom: 8px;
-  /* In the sub-tickets' empty chevron slot, clear of their drag handle and icon. */
-  left: calc(var(--depth, 0) * 14px + 23px);
+  left: calc(var(--depth, 0) * 14px - 1px);
   width: 1px;
   background: var(--surface1);
   content: '';
@@ -1414,6 +1433,87 @@
 .tree-row[data-drop-edge='bottom']::after,
 .lane__head[data-drop-edge='bottom']::after {
   bottom: -1px;
+}
+
+/* A ticket is a block: its row and, when it has tags, a line under it. The
+   indent is the block's margin, so nested blocks step in. */
+.lane__tickets,
+.tree-list--children,
+.pinned__list {
+  gap: 5px;
+}
+
+.tree-list--children {
+  margin-top: 5px;
+}
+
+.tree-row[data-kind='ticket'] {
+  --tags-start: 52px;
+  flex-wrap: wrap;
+  row-gap: 0;
+  margin-left: calc((var(--depth, 1) - 1) * 14px + 5px);
+  /* 5 + 1 border + 8 = the 14px the chevron always started at. The drag handle sits in the padding. */
+  padding: 0 2px 0 8px;
+  border: 1px solid var(--surface0);
+  background: var(--base);
+}
+
+.tree-row[data-kind='ticket']:hover {
+  background: var(--crust);
+}
+
+.tree-row[data-kind='ticket'][data-current] {
+  border-color: var(--surface1);
+  background: var(--surface0);
+}
+
+.tree-row[data-kind='ticket'] .tree-row__grip {
+  top: 13px;
+  left: 0;
+  width: 8px;
+}
+
+.tree-row[data-kind='ticket'] .tree-row__grip .icon {
+  width: 10px;
+  height: 10px;
+}
+
+.tree-row[data-kind='ticket'][data-drop] {
+  border-color: var(--c-blue);
+  background: color-mix(in srgb, var(--c-blue) 12%, var(--base));
+}
+
+.tree-row[data-kind='ticket'][data-drop][data-drop-edge] {
+  border-color: var(--surface0);
+  background: var(--base);
+}
+
+/* The line lands in the 5px gap between blocks. */
+.tree-row[data-kind='ticket'][data-drop-edge]::after {
+  right: 6px;
+  left: 6px;
+}
+
+.tree-row[data-kind='ticket'][data-drop-edge='top']::after {
+  top: -4px;
+}
+
+.tree-row[data-kind='ticket'][data-drop-edge='bottom']::after {
+  bottom: -4px;
+}
+
+/* Tags: a line under the first one, starting where the key does. */
+.tree-row__tags {
+  flex: 1 1 calc(100% - var(--tags-start));
+  min-width: 0;
+  margin: -3px 0 0 var(--tags-start);
+  padding: 0 4px 5px 0;
+  cursor: pointer;
+}
+
+.tree-row[data-current] .tag-line,
+.tree-row[data-lane] .tag-line {
+  color: var(--text);
 }
 
 .tree-row__chevron {
@@ -2802,6 +2902,13 @@ button.column__title:hover {
   padding-left: 4px;
 }
 
+/* A pinned ticket is a block too, but has no rail or handle to leave room for. */
+.pinned__row[data-kind='ticket'] {
+  --tags-start: 30px;
+  margin-left: 0;
+  padding-left: 4px;
+}
+
 .pinned__icon {
   cursor: default;
 }
@@ -2851,27 +2958,26 @@ button.column__title:hover {
 }
 
 .tree-row[data-lane] {
-  border-radius: 0 6px 6px 0;
-  background: color-mix(in oklch, var(--lane) var(--lane-tint), transparent);
+  background: color-mix(in oklch, var(--lane) var(--lane-tint), var(--base));
   box-shadow: inset 3px 0 0 var(--lane);
 }
 
 .tree-row[data-lane]:hover {
-  background: color-mix(in oklch, var(--lane) var(--lane-tint-hover), transparent);
+  background: color-mix(in oklch, var(--lane) var(--lane-tint-hover), var(--base));
 }
 
 .tree-row[data-lane][data-current] {
-  background: color-mix(in oklch, var(--lane) var(--lane-tint-current), transparent);
+  background: color-mix(in oklch, var(--lane) var(--lane-tint-current), var(--base));
 }
 
 .tree-row[data-lane][data-drop] {
-  background: color-mix(in srgb, var(--c-blue) 12%, transparent);
+  background: color-mix(in srgb, var(--c-blue) 12%, var(--base));
   box-shadow: inset 0 0 0 1px var(--c-blue);
 }
 
 /* A line, not a highlight, when the ticket lands next to the row: keep the status tint. */
 .tree-row[data-lane][data-drop][data-drop-edge] {
-  background: color-mix(in oklch, var(--lane) var(--lane-tint), transparent);
+  background: color-mix(in oklch, var(--lane) var(--lane-tint), var(--base));
   box-shadow: inset 3px 0 0 var(--lane);
 }
 
@@ -3065,6 +3171,15 @@ button.column__title:hover {
   order: 5;
 }
 
+.ticket-view__tags {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  order: 6;
+}
+
 .ticket-link {
   display: flex;
   align-items: center;
@@ -3229,6 +3344,10 @@ button.column__title:hover {
   white-space: nowrap;
 }
 
+.sub-row .tag-marks {
+  margin-left: auto;
+}
+
 .mentions {
   display: flex;
   flex-wrap: wrap;
@@ -3329,9 +3448,10 @@ button.column__title:hover {
   gap: 8px;
 }
 
-/* Settings: statuses. */
+/* Settings: statuses and tags. */
 
-.status-list {
+.status-list,
+.tag-list {
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -3341,19 +3461,22 @@ button.column__title:hover {
   list-style: none;
 }
 
-.status-row {
+.status-row,
+.tag-row {
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 2px 0;
 }
 
-.status-row__name {
+.status-row__name,
+.tag-row__name {
   flex: 1;
   min-width: 0;
 }
 
-.status-row__count {
+.status-row__count,
+.tag-row__count {
   flex: none;
   min-width: 72px;
   color: var(--overlay1);
@@ -3366,7 +3489,8 @@ button.column__title:hover {
   cursor: default;
 }
 
-.status-list__add {
+.status-list__add,
+.tag-list__add {
   max-width: 560px;
 }
 
@@ -3505,4 +3629,257 @@ button.column__title:hover {
   padding-top: 6px;
   margin-top: 4px;
   border-top: 1px solid var(--surface0);
+}
+
+/* Tags: a label-shaped mark in the tag's color, chips, and the sidebar line. */
+
+.tag-mark {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 8px;
+  clip-path: polygon(0 50%, 35% 0, 100% 0, 100% 100%, 35% 100%);
+}
+
+.tag-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+
+.tag-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  max-width: 160px;
+  height: 18px;
+  padding: 0 6px;
+  border: 1px solid var(--surface1);
+  border-radius: 4px;
+  color: var(--text);
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.tag-chip__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tag-chip--more {
+  padding: 0 5px;
+  color: var(--subtext0);
+}
+
+.tag-chip:has(.tag-chip__remove) {
+  padding-right: 2px;
+}
+
+.tag-chip__remove {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  cursor: pointer;
+}
+
+/* The button looks small; its hit area is 20px. */
+.tag-chip__remove::after {
+  position: absolute;
+  inset: -3px;
+  content: '';
+}
+
+.tag-chip__remove .icon {
+  width: 11px;
+  height: 11px;
+}
+
+.tag-chip__remove:hover {
+  background: var(--surface0);
+}
+
+.tag-chip__remove:hover .icon {
+  color: var(--text);
+}
+
+.tag-marks {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  color: var(--subtext0);
+  font-size: 11px;
+}
+
+.tag-line {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--subtext0);
+  font-size: 11px;
+  line-height: 14px;
+  white-space: nowrap;
+}
+
+.tag-line__item {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.tag-line__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tag-line__more {
+  flex: none;
+}
+
+/* A copy of the line with every name, only to measure how many fit. It has
+   no text of its own: the names come from data-name. */
+.tag-line__measure {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  gap: 8px;
+  width: max-content;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.tag-line__measure .tag-line__item {
+  flex: none;
+}
+
+.tag-line__measure .tag-line__name::after {
+  content: attr(data-name);
+}
+
+.tag-line__measure .tag-line__more::after {
+  content: attr(data-text);
+}
+
+/* Add tags: the button and its popover, drawn like the menus. */
+
+.tag-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px dashed var(--surface2);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--subtext0);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.tag-add:hover,
+.tag-add[data-state='open'] {
+  border-color: var(--overlay0);
+  color: var(--text);
+}
+
+.tag-add .icon {
+  width: 13px;
+  height: 13px;
+}
+
+.tag-picker {
+  z-index: 30;
+  width: 240px;
+  max-width: var(--radix-popover-content-available-width, 240px);
+  padding: 6px;
+  border: 1px solid var(--surface1);
+  border-radius: 8px;
+  background: var(--base);
+  box-shadow: var(--shadow);
+}
+
+.tag-picker__input {
+  width: 100%;
+  height: 28px;
+  margin-bottom: 4px;
+  padding: 0 8px;
+  border: 1px solid var(--surface1);
+  border-radius: 6px;
+  background: var(--base);
+}
+
+.tag-picker__input::placeholder {
+  color: var(--overlay1);
+}
+
+.tag-picker__list {
+  max-height: min(260px, var(--radix-popover-content-available-height, 260px));
+  overflow-y: auto;
+}
+
+.tag-picker__item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.tag-picker__item[data-selected='true'] {
+  background: var(--crust);
+}
+
+.tag-picker__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tag-picker__check {
+  color: var(--text);
+}
+
+.tag-picker__item--edit {
+  margin-top: 7px;
+  color: var(--subtext0);
+}
+
+.tag-picker__item--edit::before {
+  position: absolute;
+  top: -4px;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: var(--surface0);
+  content: '';
+}
+
+.tag-picker__empty {
+  margin: 0;
+  padding: 6px 8px;
+  color: var(--subtext0);
+  font-size: 12px;
 }

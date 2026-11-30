@@ -4,11 +4,12 @@ import { useEffect, useState } from 'react';
 
 import type { Profile, Snapshot } from '../api/types';
 import { profileBrowser } from '../lib/browsers';
-import { allTickets, findStatus } from '../lib/workspace';
+import { allTickets, findStatus, tagsOf } from '../lib/workspace';
 import type { Selection } from '../state/selection';
 import { BrowserBadge } from './BrowserBadge';
 import { ItemIcon } from './ItemIcon';
 import { StatusPill } from './StatusPill';
+import { TagChips } from './TagChip';
 
 /** Emitted by the shell for the global shortcut. */
 export const OPEN_PALETTE_EVENT = 'open-palette';
@@ -29,6 +30,8 @@ interface Props {
 /** Search across every profile: tickets (also by key and status) and notes. */
 export function Palette({ snapshot, onSelect }: Props) {
   const [isOpen, setIsOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const needle = search.trim().toLowerCase();
 
   useEffect(() => {
     const unlisten = listen(OPEN_PALETTE_EVENT, () => setIsOpen(true));
@@ -47,6 +50,10 @@ export function Palette({ snapshot, onSelect }: Props) {
       void unlisten.then((stop) => stop());
     };
   }, []);
+
+  useEffect(() => {
+    if (!isOpen) setSearch('');
+  }, [isOpen]);
 
   const run = (action: () => void) => {
     setIsOpen(false);
@@ -77,15 +84,26 @@ export function Palette({ snapshot, onSelect }: Props) {
       overlayClassName="dialog__overlay"
       contentClassName="palette__content"
     >
-      <Command.Input className="palette__input" placeholder="Search tickets and notes" aria-label="Search" />
+      <Command.Input
+        className="palette__input"
+        placeholder="Search tickets and notes"
+        aria-label="Search"
+        value={search}
+        onValueChange={setSearch}
+      />
       <Command.List className="palette__list">
         <Command.Empty className="palette__empty">Nothing matches.</Command.Empty>
         {allTickets(snapshot.workspace).map(({ ticket, parent, profile }) => {
           const status = findStatus(snapshot.workspace, ticket.status);
+          const tags = tagsOf(snapshot.workspace, ticket);
+          // The tags that match the search come first, so they are the ones shown.
+          const shownTags = needle
+            ? [...tags].sort((a, b) => Number(b.name.toLowerCase().includes(needle)) - Number(a.name.toLowerCase().includes(needle)))
+            : tags;
           return (
             <Command.Item
               key={ticket.id}
-              value={`${ticket.key ?? ''} ${ticket.title} ${status?.name ?? ''} ${parent?.title ?? ''} ${profile.name} ${ticket.id}`}
+              value={`${ticket.key ?? ''} ${ticket.title} ${status?.name ?? ''} ${tags.map((tag) => tag.name).join(' ')} ${parent?.title ?? ''} ${profile.name} ${ticket.id}`}
               className="palette__item"
               onSelect={() => run(() => onSelect({ kind: 'ticket', id: ticket.id }))}
             >
@@ -95,6 +113,11 @@ export function Palette({ snapshot, onSelect }: Props) {
                 {ticket.title}
               </span>
               {status && <StatusPill name={status.name} color={status.color} />}
+              {tags.length > 0 && (
+                <span className="palette__tags">
+                  <TagChips tags={shownTags} limit={2} />
+                </span>
+              )}
               {meta(profile, parent?.title)}
             </Command.Item>
           );

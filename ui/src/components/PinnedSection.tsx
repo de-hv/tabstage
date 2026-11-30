@@ -1,16 +1,17 @@
 import { ChevronDown, ChevronRight, PinOff } from 'lucide-react';
 import { type CSSProperties, useEffect, useState } from 'react';
 
-import type { Command, Workspace } from '../api/types';
+import type { Command, Tag, Workspace } from '../api/types';
 import type { DragItem } from '../lib/dnd';
 import { pressable } from '../lib/pressable';
 import { profileColor } from '../lib/profileColors';
-import { type PinnedItem, pinnedItems } from '../lib/workspace';
+import { type PinnedItem, pinnedItems, tagsOf } from '../lib/workspace';
 import type { ItemActions, Selection } from '../state/selection';
 import { useDrag, useDrop, useIsDragging } from './DragDrop';
 import { ItemIcon } from './ItemIcon';
 import { TicketChip } from './Meta';
 import { ProfileDot } from './ProfileDot';
+import { TagLine } from './TagChip';
 import { Tip } from './Tooltip';
 
 interface Props {
@@ -53,6 +54,7 @@ export function PinnedSection({ workspace, selection, expanded, onToggle, onSele
               <PinnedRow
                 key={`${pinned.kind}-${pinned.item.id}`}
                 pinned={pinned}
+                tags={pinned.kind === 'ticket' ? tagsOf(workspace, pinned.item) : []}
                 current={selection?.kind === pinned.kind && selection.id === pinned.item.id}
                 onActivate={() => onSelect({ kind: pinned.kind, id: pinned.item.id })}
                 onUnpin={() => apply({ type: 'unpin', target: pinned.target })}
@@ -87,12 +89,13 @@ function useShownWhileDragging(): boolean {
 
 interface RowProps {
   pinned: PinnedItem;
+  tags: Tag[];
   current: boolean;
   onActivate: () => void;
   onUnpin: () => void;
 }
 
-function PinnedRow({ pinned, current, onActivate, onUnpin }: RowProps) {
+function PinnedRow({ pinned, tags, current, onActivate, onUnpin }: RowProps) {
   const name = pinned.item.title;
   const dragItem: DragItem =
     pinned.kind === 'ticket' ? { kind: 'ticket', ticket: pinned.item.id } : { kind: 'note', note: pinned.item.id };
@@ -103,7 +106,15 @@ function PinnedRow({ pinned, current, onActivate, onUnpin }: RowProps) {
 
   return (
     <li>
-      <div className="tree-row pinned__row" data-current={current || undefined} data-lane={lane !== undefined || undefined} style={style} {...drag} {...drop}>
+      <div
+        className="tree-row pinned__row"
+        data-kind={pinned.kind === 'ticket' ? 'ticket' : undefined}
+        data-current={current || undefined}
+        data-lane={lane !== undefined || undefined}
+        style={style}
+        {...drag}
+        {...drop}
+      >
         <span className="tree-row__icon pinned__icon" aria-hidden="true">
           <ItemIcon icon={pinned.item.icon} kind={pinned.kind === 'ticket' ? (pinned.item.kind ?? 'ticket') : 'note'} />
         </span>
@@ -112,6 +123,7 @@ function PinnedRow({ pinned, current, onActivate, onUnpin }: RowProps) {
           className="tree-row__name"
           title={`Show ${name}`}
           aria-current={current ? 'page' : undefined}
+          aria-description={tags.length > 0 ? `Tags: ${tags.map((tag) => tag.name).join(', ')}` : undefined}
           onClick={onActivate}
         >
           <span className="tree-row__title">
@@ -127,6 +139,12 @@ function PinnedRow({ pinned, current, onActivate, onUnpin }: RowProps) {
             <PinOff className="icon" aria-hidden="true" />
           </button>
         </Tip>
+        {tags.length > 0 && (
+          // A click target for the mouse only: the name is the keyboard stop, and says the tags.
+          <div className="tree-row__tags" aria-hidden="true" onClick={onActivate}>
+            <TagLine tags={tags} />
+          </div>
+        )}
       </div>
     </li>
   );

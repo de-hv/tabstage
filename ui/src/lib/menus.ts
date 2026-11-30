@@ -14,6 +14,7 @@ import {
   PinOff,
   Settings,
   Smile,
+  Tag,
   Ticket,
   Trash2,
 } from 'lucide-react';
@@ -22,7 +23,7 @@ import type { Command, Ticket as TicketData, Workspace } from '../api/types';
 import { TICKET_KINDS } from './ticketKinds';
 import type { MenuEntry } from '../components/ActionMenu';
 import type { ItemActions } from '../state/selection';
-import { findNote, findTicket, pinnedIndex } from './workspace';
+import { findNote, findTicket, pinnedIndex, sortedTags } from './workspace';
 
 /** What a row's menu can ask the row it belongs to. */
 export interface RowControls {
@@ -91,6 +92,20 @@ export function ticketMenu(id: string, row: RowControls, context: Context): Menu
         })),
         { label: `${current === null ? '✓ ' : ''}No status`, onSelect: () => apply({ type: 'setTicketStatus', ticket: id, status: null }) },
         { label: 'Edit statuses…', onSelect: actions.editStatuses },
+      ],
+    },
+    {
+      label: 'Tags',
+      icon: Tag,
+      items: [
+        ...sortedTags(workspace).map((tag) => {
+          const on = ticket.tags?.includes(tag.id) ?? false;
+          return {
+            label: `${on ? '✓ ' : ''}${tag.name}`,
+            onSelect: () => apply({ type: 'setTicketTag', ticket: id, tag: tag.id, on: !on }),
+          };
+        }),
+        { label: 'Edit tags…', onSelect: actions.editTags },
       ],
     },
     {

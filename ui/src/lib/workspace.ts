@@ -1,4 +1,4 @@
-import type { Note, Profile, Status, Target, Ticket, Uuid, Workspace } from '../api/types';
+import type { Color, Note, Profile, Status, Tag, Target, Ticket, Uuid, Workspace } from '../api/types';
 
 export function findProfile(workspace: Workspace, id: Uuid): Profile | undefined {
   return workspace.profiles.find((profile) => profile.id === id);
@@ -32,6 +32,24 @@ export function findNote(workspace: Workspace, id: Uuid): { profile: Profile; no
 
 export function findStatus(workspace: Workspace, id: Uuid | undefined | null): Status | undefined {
   return id ? workspace.statuses.find((status) => status.id === id) : undefined;
+}
+
+/** The workspace's tags, alphabetical: tags have no order of their own. */
+export function sortedTags(workspace: Workspace): Tag[] {
+  return [...(workspace.tags ?? [])].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** The tags a ticket has, in the ticket's order. Ids that no longer exist are skipped. */
+export function tagsOf(workspace: Workspace, ticket: Ticket): Tag[] {
+  const known = new Map((workspace.tags ?? []).map((tag) => [tag.id, tag]));
+  return (ticket.tags ?? []).flatMap((id) => known.get(id) ?? []);
+}
+
+/** A palette color no tag uses yet, for a new tag. */
+export function nextTagColor(workspace: Workspace): Color {
+  const tags = workspace.tags ?? [];
+  const used = new Set(tags.map((tag) => tag.color));
+  return [12, 3, 16, 8, 18, 1, 6, 10, 14, 19].find((color) => !used.has(color)) ?? tags.length % 20;
 }
 
 /** The tickets and sub-tickets of every profile, in order. */

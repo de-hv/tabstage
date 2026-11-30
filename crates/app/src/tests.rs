@@ -893,6 +893,122 @@ fn a_backup_name_already_taken_gets_a_number() {
     );
 }
 
+fn tag_cmd(name: &str, ticket: Option<TicketId>) -> Command {
+    Command::AddTag {
+        id: None,
+        name: name.into(),
+        color: ProfileColor::new(2).expect("color"),
+        ticket,
+    }
+}
+
+#[test]
+fn add_tag_creates_and_assigns_atomically_and_rejects_duplicates() {
+    let fixture = Fixture::new();
+    let mut service = fixture.start(FakeSystem::new(None));
+    let ticket = add_ticket(&mut service, "First");
+
+    service.apply(tag_cmd("urgent", Some(ticket))).expect("add");
+    let workspace = &service.document.workspace;
+    let tag = workspace.tags()[0].id;
+    assert_eq!(workspace.ticket(ticket).expect("t").ticket.tags, [tag]);
+
+    let duplicate = service.apply(tag_cmd("URGENT", Some(ticket)));
+    assert_eq!(duplicate.map(drop).map_err(|e| e.code()), Err("invalid"));
+
+    let before = fs::read_to_string(fixture.path()).expect("file");
+    let missing = service.apply(tag_cmd("later", Some(TicketId::new())));
+    assert_eq!(missing.map(drop).map_err(|e| e.code()), Err("notFound"));
+    assert_eq!(service.document.workspace.tags().len(), 1);
+    assert_eq!(fs::read_to_string(fixture.path()).expect("file"), before);
+}
+
+#[test]
+fn tag_commands_rename_recolor_toggle_and_remove() {
+    let fixture = Fixture::new();
+    let mut service = fixture.start(FakeSystem::new(None));
+    let ticket = add_ticket(&mut service, "First");
+    let child = add_ticket_in(&mut service, TicketPlace::Ticket(ticket), "Child");
+    service.apply(tag_cmd("urgent", None)).expect("add");
+    let tag = service.document.workspace.tags()[0].id;
+
+    for target in [ticket, child, child] {
+        service
+            .apply(Command::SetTicketTag {
+                ticket: target,
+                tag,
+                on: true,
+            })
+            .expect("on");
+    }
+    service
+        .apply(Command::RenameTag {
+            tag,
+            name: "Urgent".into(),
+        })
+        .expect("rename");
+    service
+        .apply(Command::SetTagColor {
+            tag,
+            color: ProfileColor::new(5).expect("color"),
+        })
+        .expect("color");
+    let found = service.document.workspace.tag(tag).expect("tag");
+    assert_eq!(found.name, "Urgent");
+    let workspace = &service.document.workspace;
+    assert_eq!(workspace.ticket(child).expect("c").ticket.tags, [tag]);
+
+    service.apply(Command::RemoveTag { tag }).expect("remove");
+    let workspace = &service.document.workspace;
+    assert!(workspace.tags().is_empty());
+    assert!(workspace.ticket(ticket).expect("t").ticket.tags.is_empty());
+    assert!(workspace.ticket(child).expect("c").ticket.tags.is_empty());
+
+    let unknown = service.apply(Command::SetTicketTag {
+        ticket,
+        tag,
+        on: true,
+    });
+    assert_eq!(unknown.map(drop).map_err(|e| e.code()), Err("notFound"));
+}
+
+#[test]
+fn tag_commands_parse_from_the_ui_json() {
+    let id = "00000000-0000-0000-0000-000000000001";
+    let parse = |text: String| serde_json::from_str::<Command>(&text).expect("command");
+    assert!(matches!(
+        parse(r#"{"type":"addTag","name":"x","color":3}"#.into()),
+        Command::AddTag {
+            id: None,
+            ticket: None,
+            ..
+        }
+    ));
+    assert!(matches!(
+        parse(format!(
+            r#"{{"type":"addTag","id":"{id}","name":"x","color":3,"ticket":"{id}"}}"#
+        )),
+        Command::AddTag {
+            id: Some(_),
+            ticket: Some(_),
+            ..
+        }
+    ));
+    assert!(matches!(
+        parse(format!(
+            r#"{{"type":"setTicketTag","ticket":"{id}","tag":"{id}","on":false}}"#
+        )),
+        Command::SetTicketTag { on: false, .. }
+    ));
+    for text in [
+        format!(r#"{{"type":"renameTag","tag":"{id}","name":"y"}}"#),
+        format!(r#"{{"type":"setTagColor","tag":"{id}","color":4}}"#),
+        format!(r#"{{"type":"removeTag","tag":"{id}"}}"#),
+    ] {
+        parse(text);
+    }
+}
+
 #[test]
 fn ui_fixture_matches_the_rust_snapshot() {
     let path =

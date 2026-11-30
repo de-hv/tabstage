@@ -34,6 +34,8 @@ export interface Ticket {
   icon?: Icon;
   /** Markdown. */
   note?: string;
+  /** Ids of the tags it has; omitted when it has none. */
+  tags?: Uuid[];
   children?: Ticket[];
 }
 
@@ -53,6 +55,13 @@ export interface Status {
   color: Color;
 }
 
+/** A label for tickets, shared by every profile. A ticket has any number of them. */
+export interface Tag {
+  id: Uuid;
+  name: string;
+  color: Color;
+}
+
 export interface Profile {
   id: Uuid;
   name: string;
@@ -64,6 +73,8 @@ export interface Profile {
 export interface Workspace {
   /** The workflow, in order. */
   statuses: Status[];
+  /** Omitted when there are none. */
+  tags?: Tag[];
   profiles: Profile[];
   /** Items in the sidebar's "Pinned" section, in order. */
   pinned?: Target[];
@@ -154,6 +165,11 @@ export type Command =
   | { type: 'setStatusColor'; status: Uuid; color: Color }
   | { type: 'moveStatus'; status: Uuid; index: number }
   | { type: 'removeStatus'; status: Uuid }
+  | { type: 'addTag'; id?: Uuid; name: string; color: Color; ticket?: Uuid }
+  | { type: 'renameTag'; tag: Uuid; name: string }
+  | { type: 'setTagColor'; tag: Uuid; color: Color }
+  | { type: 'removeTag'; tag: Uuid }
+  | { type: 'setTicketTag'; ticket: Uuid; tag: Uuid; on: boolean }
   | { type: 'addProfile'; name: string }
   | { type: 'renameProfile'; profile: Uuid; name: string }
   | { type: 'setProfileColor'; profile: Uuid; color: Color }

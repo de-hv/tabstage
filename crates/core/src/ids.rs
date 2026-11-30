@@ -62,6 +62,10 @@ uuid_id!(
     StatusId
 );
 uuid_id!(
+    /// Identifies a tag.
+    TagId
+);
+uuid_id!(
     /// Identifies a link (a saved tab) of a ticket or a note.
     TabId
 );

@@ -42,6 +42,11 @@ folders and tabs, adds icons, and drops statuses: groups take their place. Files
 0.2 are upgraded automatically; their statuses are removed. Older versions cannot read the new
 format.
 
+**Upgrades keep a backup.** A data file written by an older version opens automatically. The
+first save upgrades it and leaves the original beside it as `workspace.v{n}-backup.json`
+(never overwriting an existing different backup). Older versions of Tabstage cannot open the
+upgraded file.
+
 ## Install
 
 ```sh

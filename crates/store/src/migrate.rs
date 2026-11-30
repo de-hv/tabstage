@@ -2,7 +2,8 @@
 //!
 //! Files from versions 1 to 3 become version 4, so the importer of files
 //! from before tickets reads one shape (see `legacy.rs`). Version 5 files
-//! become version 6 when they are opened (see [`upgrade_v5`]).
+//! become version 6 when they are opened (see [`upgrade_v5`]); version 6 only
+//! differs from 7 by tags, so it needs no upgrade.
 //!
 //! Version 1 stored a browser on each group (`{"kind":"default"}` or
 //! `{"kind":"specific","browser":id}`) and a synced `settings.defaultBrowser`.

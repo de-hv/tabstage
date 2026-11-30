@@ -1,7 +1,7 @@
 import { ChevronDown, ChevronRight, GripVertical } from 'lucide-react';
 import { type CSSProperties, type ReactNode, useState } from 'react';
 
-import type { TicketKind } from '../api/types';
+import type { Tag, TicketKind } from '../api/types';
 import type { DragItem } from '../lib/dnd';
 import type { RowControls } from '../lib/menus';
 import { pressable } from '../lib/pressable';
@@ -9,6 +9,7 @@ import { ActionMenu, type MenuEntry } from './ActionMenu';
 import { type DropSpec, useDrag, useDrop } from './DragDrop';
 import { InlineInput } from './InlineInput';
 import { NoteIcon, TicketChip, withTicket } from './Meta';
+import { TagLine } from './TagChip';
 
 export interface TreeRowProps {
   depth: number;
@@ -21,6 +22,8 @@ export interface TreeRowProps {
   /** Shown as an icon with the text as its tooltip. */
   note?: string;
   title?: string;
+  /** A ticket's tags, on a second line of its block. */
+  tags?: Tag[];
   /** Second line under the name, e.g. a link's address. */
   subtitle?: ReactNode;
   /** Leaf rows have no chevron. */
@@ -38,7 +41,10 @@ export interface TreeRowProps {
   menu: (row: RowControls) => MenuEntry[];
 }
 
-/** A sidebar row: chevron, icon, name (a drag starts from it), extras and a menu that only the ⋯ button opens. */
+/**
+ * A sidebar row: chevron, icon, name (a drag starts from it), extras and a menu that only the ⋯ button opens.
+ * A ticket is a block; its tags go on a second line inside it, which selects the ticket like the name does.
+ */
 export function TreeRow(props: TreeRowProps) {
   const { depth, kind, name, expanded, onToggle, current = false, onActivate, onRename, menu } = props;
   const [menuOpen, setMenuOpen] = useState(false);
@@ -49,6 +55,7 @@ export function TreeRow(props: TreeRowProps) {
   const controls: RowControls = { rename: () => setRenaming(true), openLeading: () => setLeadingOpen(true) };
   const style: Record<string, string | number> = { '--depth': depth };
   const labelled = props.subtitle || props.ticketKey;
+  const tags = props.tags ?? [];
 
   return (
     <div
@@ -99,6 +106,7 @@ export function TreeRow(props: TreeRowProps) {
           title={props.title ?? name}
           aria-current={current ? 'page' : undefined}
           aria-label={labelled ? withTicket(name, props.ticketKey) : undefined}
+          aria-description={tags.length > 0 ? `Tags: ${tags.map((tag) => tag.name).join(', ')}` : undefined}
           onClick={onActivate}
           onDoubleClick={props.onOpen}
         >
@@ -124,6 +132,12 @@ export function TreeRow(props: TreeRowProps) {
         onOpenChange={setMenuOpen}
         className="tree-row__more"
       />
+      {tags.length > 0 && (
+        // A click target for the mouse only: the name is the keyboard stop, and says the tags.
+        <div className="tree-row__tags" aria-hidden="true" onClick={onActivate} onDoubleClick={props.onOpen}>
+          <TagLine tags={tags} />
+        </div>
+      )}
     </div>
   );
 }

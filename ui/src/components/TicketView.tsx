@@ -8,7 +8,7 @@ import { ticketMenu } from '../lib/menus';
 import { pressable } from '../lib/pressable';
 import { profileColor } from '../lib/profileColors';
 import { TICKET_KINDS, kindInfo } from '../lib/ticketKinds';
-import { findStatus, findTicket, mentionsOf } from '../lib/workspace';
+import { findStatus, findTicket, mentionsOf, tagsOf } from '../lib/workspace';
 import type { ItemActions, Selection } from '../state/selection';
 import { ActionMenu } from './ActionMenu';
 import { useDetails } from './Details';
@@ -19,6 +19,8 @@ import { ProfileDot } from './ProfileDot';
 import { Select } from './Select';
 import { SetupNote } from './SetupNote';
 import { StatusPicker, StatusPill } from './StatusPill';
+import { TagChip, TagMarks } from './TagChip';
+import { TagPicker } from './TagPicker';
 
 interface Props {
   snapshot: Snapshot;
@@ -57,6 +59,7 @@ export function TicketView({ snapshot, ticket: id, apply, actions, onSelect, not
   const browser = profileBrowser(snapshot, profile.id)?.name;
   const children = ticket.children ?? [];
   const mentions = mentionsOf(workspace, ticket.key);
+  const tags = tagsOf(workspace, ticket);
 
   return (
     <main className="group ticket-view" aria-labelledby="view-title">
@@ -136,6 +139,16 @@ export function TicketView({ snapshot, ticket: id, apply, actions, onSelect, not
             onEditStatuses={actions.editStatuses}
           />
         </div>
+        <div className="ticket-view__tags" role="group" aria-label="Tags">
+          {tags.map((tag) => (
+            <TagChip
+              key={tag.id}
+              tag={tag}
+              onRemove={() => void apply({ type: 'setTicketTag', ticket: id, tag: tag.id, on: false })}
+            />
+          ))}
+          <TagPicker workspace={workspace} ticket={ticket} apply={apply} onEditTags={actions.editTags} />
+        </div>
         <div className="group__actions">
           {ticket.url && (
             <button type="button" className="button button--accent" onClick={() => actions.openTicket(id)}>
@@ -209,6 +222,7 @@ export function TicketView({ snapshot, ticket: id, apply, actions, onSelect, not
               {children.map((child) => {
                 const childStatus = findStatus(workspace, child.status);
                 const childKind = kindInfo(child.kind);
+                const childTags = tagsOf(workspace, child);
                 return (
                   <li key={child.id}>
                     <div
@@ -222,6 +236,7 @@ export function TicketView({ snapshot, ticket: id, apply, actions, onSelect, not
                       <StatusPill name={childStatus?.name ?? 'No status'} color={childStatus?.color} />
                       {child.key && <span className="ticket">{child.key}</span>}
                       <span className="sub-row__title">{child.title}</span>
+                      {childTags.length > 0 && <TagMarks tags={childTags} />}
                     </div>
                   </li>
                 );

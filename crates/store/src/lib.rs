@@ -43,7 +43,7 @@ fn is_tabstage_file(app: Option<&str>, has_workspace: bool) -> bool {
 }
 
 /// Version of the file format this build writes.
-pub const FORMAT_VERSION: u32 = 6;
+pub const FORMAT_VERSION: u32 = 7;
 
 /// First version with tickets. Older files are imported, not opened; newer
 /// ones up to [`FORMAT_VERSION`] are upgraded when they are opened.
@@ -134,7 +134,8 @@ pub fn from_json(text: &str) -> Result<Document> {
     if header.version < TICKETS_VERSION {
         return Err(StoreError::Legacy(header.version));
     }
-    let file: FileOwned = if header.version < FORMAT_VERSION {
+    let file: FileOwned = if header.version == TICKETS_VERSION {
+        // Only version 5 needs upgrading; 6 differs from 7 by optional tags.
         let mut value: serde_json::Value = serde_json::from_str(text).map_err(StoreError::Parse)?;
         migrate::upgrade_v5(&mut value);
         serde_json::from_value(value).map_err(StoreError::Parse)?
@@ -240,6 +241,7 @@ impl FileStore {
     /// [`StoreError::Io`] when writing fails.
     pub fn force_save(&mut self, document: &Document) -> Result<()> {
         let text = to_json(document);
+        self.back_up_older_version()?;
         self.write_atomic(text.as_bytes())?;
         self.last_seen = Some(Seen::Content(fingerprint(text.as_bytes())));
         Ok(())
@@ -291,6 +293,75 @@ impl FileStore {
         temp.persist(&self.path)
             .map_err(|err| self.io_error(err.error))?;
         Ok(())
+    }
+
+    /// Before an older Tabstage file is replaced, copies its exact bytes to
+    /// `{stem}.v{version}-backup.json` beside it (`-backup-2`, `-backup-3`...
+    /// when that name holds different bytes; a backup with identical bytes is
+    /// reused). Decided from the bytes on disk now, so it holds no state.
+    /// Missing, foreign, unparseable and same-or-newer files are skipped.
+    fn back_up_older_version(&self) -> Result<()> {
+        let Some(bytes) = self.read()? else {
+            return Ok(());
+        };
+        let Ok(header) = serde_json::from_slice::<Header>(&bytes) else {
+            return Ok(());
+        };
+        if !is_tabstage_file(header.app.as_deref(), header.workspace.is_some())
+            || header.version >= FORMAT_VERSION
+        {
+            return Ok(());
+        }
+        let dir = match self.path.parent() {
+            Some(parent) if !parent.as_os_str().is_empty() => parent,
+            _ => Path::new("."),
+        };
+        let stem = self.path.file_stem().map_or_else(
+            || "workspace".to_owned(),
+            |stem| stem.to_string_lossy().into_owned(),
+        );
+        let version = header.version;
+        let mut copy = 1;
+        loop {
+            let name = if copy == 1 {
+                format!("{stem}.v{version}-backup.json")
+            } else {
+                format!("{stem}.v{version}-backup-{copy}.json")
+            };
+            let backup = dir.join(name);
+            let io = |source| StoreError::Io {
+                path: backup.clone(),
+                source,
+            };
+            match fs::read(&backup) {
+                Ok(existing) if existing == bytes => return Ok(()),
+                Ok(_) => {}
+                Err(err) if err.kind() == io::ErrorKind::NotFound => {
+                    let mut temp = tempfile::Builder::new()
+                        .prefix(".backup-")
+                        .suffix(".tmp")
+                        .tempfile_in(dir)
+                        .map_err(io)?;
+                    temp.write_all(&bytes)
+                        .and_then(|()| temp.as_file().sync_all())
+                        .map_err(io)?;
+                    match temp.persist_noclobber(&backup) {
+                        Ok(_) => {
+                            // Best effort: make the new directory entry durable.
+                            if let Ok(folder) = fs::File::open(dir) {
+                                let _ = folder.sync_all();
+                            }
+                            return Ok(());
+                        }
+                        // Someone created it meanwhile: look at it again.
+                        Err(err) if err.error.kind() == io::ErrorKind::AlreadyExists => continue,
+                        Err(err) => return Err(io(err.error)),
+                    }
+                }
+                Err(source) => return Err(io(source)),
+            }
+            copy += 1;
+        }
     }
 
     fn io_error(&self, source: io::Error) -> StoreError {
@@ -443,13 +514,65 @@ mod tests {
     }
 
     #[test]
+    fn version_6_files_open_unchanged() {
+        let text = r#"{"app":"tabstage","version":6,"workspace":{"profiles":[
+            {"id":"0b8f4a52-0d43-4f4e-9d70-1f4f3f0e9a11","name":"Work","color":2,
+             "tickets":[{"id":"6a2e9f3c-6c4c-4b8e-9a51-2b7d3c1e8f22","title":"T","note":"- [PR](<https://a.dev/>)"}]}
+        ]}}"#;
+
+        let document = from_json(text).expect("open");
+
+        let ticket = &document.workspace.profiles()[0].tickets[0];
+        assert_eq!(ticket.note.as_deref(), Some("- [PR](<https://a.dev/>)"));
+        assert!(ticket.tags.is_empty() && document.workspace.tags().is_empty());
+    }
+
+    #[test]
+    fn version_7_round_trip_keeps_tags_and_files_without_tags_have_no_fields() {
+        let mut document = sample();
+        let plain = to_json(&document);
+        assert!(!plain.contains("\"tags\""), "{plain}");
+
+        let tag = document
+            .workspace
+            .add_tag("urgent", ProfileColor::new(2).expect("color"))
+            .expect("tag");
+        let ticket = document.workspace.profiles()[1].tickets[0].id;
+        let child = document.workspace.profiles()[1].tickets[0].children[0].id;
+        for id in [ticket, child] {
+            document
+                .workspace
+                .set_ticket_tag(id, tag, true)
+                .expect("assign");
+        }
+
+        let text = to_json(&document);
+
+        assert!(text.contains(&format!(r#""version": {FORMAT_VERSION}"#)));
+        assert_eq!(from_json(&text).expect("parse"), document);
+    }
+
+    #[test]
+    fn files_from_a_future_version_are_refused_rather_than_losing_tags() {
+        let text = format!(
+            r#"{{"app":"tabstage","version":{},"workspace":{{"profiles":[]}}}}"#,
+            FORMAT_VERSION + 1
+        );
+        assert!(matches!(
+            from_json(&text),
+            Err(StoreError::UnsupportedVersion(v)) if v == FORMAT_VERSION + 1
+        ));
+        assert_eq!(FORMAT_VERSION, 7);
+    }
+
+    #[test]
     fn from_json_rejects_malformed_json() {
         assert!(matches!(from_json("{nope"), Err(StoreError::Parse(_))));
     }
 
     #[test]
     fn from_json_rejects_invalid_workspace() {
-        let text = r#"{"app":"tabstage","version":6,"workspace":{"profiles":[]}}"#;
+        let text = r#"{"app":"tabstage","version":7,"workspace":{"profiles":[]}}"#;
         assert!(matches!(
             from_json(text),
             Err(StoreError::Invalid(WorkspaceError::NoProfiles))
@@ -518,5 +641,178 @@ mod tests {
             serde_json::Value::Array(items) => items.iter_mut().for_each(redact_ids),
             _ => {}
         }
+    }
+
+    fn old_file(version: u32, doc: &Document) -> String {
+        let mut value: serde_json::Value = serde_json::from_str(&to_json(doc)).expect("json");
+        value["version"] = version.into();
+        serde_json::to_string_pretty(&value).expect("json")
+    }
+
+    fn backups(dir: &tempfile::TempDir) -> Vec<String> {
+        let mut names: Vec<String> = fs::read_dir(dir.path())
+            .expect("dir")
+            .map(|entry| {
+                entry
+                    .expect("entry")
+                    .file_name()
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .filter(|name| name.contains("-backup"))
+            .collect();
+        names.sort();
+        names
+    }
+
+    fn upgrade_keeps_everything(version: u32) {
+        let dir = tempfile::tempdir().expect("dir");
+        let doc = sample();
+        let original = old_file(version, &doc);
+        let path = dir.path().join("workspace.json");
+        fs::write(&path, &original).expect("write");
+        let mut store = FileStore::new(&path);
+        let loaded = store.load().expect("load").expect("document");
+        assert!(backups(&dir).is_empty(), "loading must not write");
+        assert_eq!(fs::read_to_string(&path).expect("read"), original);
+
+        store.save(&loaded).expect("save");
+        let name = format!("workspace.v{version}-backup.json");
+        assert_eq!(backups(&dir), vec![name.clone()]);
+        assert_eq!(
+            fs::read(dir.path().join(name)).expect("backup"),
+            original.as_bytes()
+        );
+        let upgraded = FileStore::new(&path)
+            .load()
+            .expect("load")
+            .expect("document");
+        assert_eq!(upgraded, loaded);
+        assert_eq!(upgraded, doc);
+        assert!(
+            fs::read_to_string(&path)
+                .expect("read")
+                .contains(&format!(r#""version": {FORMAT_VERSION}"#))
+        );
+
+        store.save(&loaded).expect("second save");
+        assert_eq!(backups(&dir).len(), 1);
+    }
+
+    #[test]
+    fn first_save_of_a_v6_file_leaves_an_exact_backup() {
+        upgrade_keeps_everything(6);
+    }
+
+    #[test]
+    fn first_save_of_a_v5_file_leaves_an_exact_backup() {
+        upgrade_keeps_everything(5);
+    }
+
+    #[test]
+    fn a_different_existing_backup_is_never_overwritten() {
+        let dir = tempfile::tempdir().expect("dir");
+        let original = old_file(6, &sample());
+        let path = dir.path().join("workspace.json");
+        fs::write(&path, &original).expect("write");
+        let first = dir.path().join("workspace.v6-backup.json");
+        fs::write(&first, "something else").expect("write");
+        let mut store = FileStore::new(&path);
+        let loaded = store.load().expect("load").expect("document");
+        store.save(&loaded).expect("save");
+        assert_eq!(fs::read_to_string(&first).expect("read"), "something else");
+        let second = dir.path().join("workspace.v6-backup-2.json");
+        assert_eq!(fs::read(second).expect("backup"), original.as_bytes());
+        assert_eq!(backups(&dir).len(), 2);
+    }
+
+    #[test]
+    fn an_identical_existing_backup_is_reused() {
+        let dir = tempfile::tempdir().expect("dir");
+        let original = old_file(6, &sample());
+        let path = dir.path().join("workspace.json");
+        fs::write(&path, &original).expect("write");
+        fs::write(dir.path().join("workspace.v6-backup.json"), &original).expect("write");
+        fs::write(dir.path().join("workspace.v6-backup-2.json"), "other").expect("write");
+        let mut store = FileStore::new(&path);
+        let loaded = store.load().expect("load").expect("document");
+        store.save(&loaded).expect("save");
+        assert_eq!(backups(&dir).len(), 2);
+    }
+
+    #[test]
+    fn saving_a_current_file_makes_no_backup() {
+        let dir = tempfile::tempdir().expect("dir");
+        let mut store = store_in(&dir);
+        assert!(store.load().expect("load").is_none());
+        store.save(&sample()).expect("save");
+        store.save(&sample()).expect("save");
+        assert!(backups(&dir).is_empty());
+    }
+
+    #[test]
+    fn force_save_backs_up_an_older_file_too() {
+        let dir = tempfile::tempdir().expect("dir");
+        let original = old_file(6, &sample());
+        let path = dir.path().join("workspace.json");
+        fs::write(&path, &original).expect("write");
+        let mut store = FileStore::new(&path);
+        store.force_save(&sample()).expect("force save");
+        let backup = dir.path().join("workspace.v6-backup.json");
+        assert_eq!(fs::read(backup).expect("backup"), original.as_bytes());
+    }
+
+    #[test]
+    fn foreign_files_get_no_backup() {
+        let dir = tempfile::tempdir().expect("dir");
+        let path = dir.path().join("workspace.json");
+        for text in [
+            "{nope",
+            r#"{"app":"other","version":1}"#,
+            r#"{"app":"tabstage","version":2}"#,
+        ] {
+            fs::write(&path, text).expect("write");
+            FileStore::new(&path).force_save(&sample()).expect("save");
+        }
+        assert!(backups(&dir).is_empty());
+    }
+
+    #[test]
+    fn a_failed_backup_leaves_the_original_untouched() {
+        let dir = tempfile::tempdir().expect("dir");
+        let original = old_file(6, &sample());
+        let path = dir.path().join("workspace.json");
+        fs::write(&path, &original).expect("write");
+        // A directory squats on the backup name, so it cannot be read or reused.
+        fs::create_dir(dir.path().join("workspace.v6-backup.json")).expect("dir");
+        let mut store = FileStore::new(&path);
+        let loaded = store.load().expect("load").expect("document");
+        assert!(matches!(store.save(&loaded), Err(StoreError::Io { .. })));
+        assert!(matches!(
+            store.force_save(&loaded),
+            Err(StoreError::Io { .. })
+        ));
+        assert_eq!(fs::read_to_string(&path).expect("read"), original);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_unwritable_folder_fails_before_the_original_changes() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().expect("dir");
+        let original = old_file(6, &sample());
+        let path = dir.path().join("workspace.json");
+        fs::write(&path, &original).expect("write");
+        let mut store = FileStore::new(&path);
+        let loaded = store.load().expect("load").expect("document");
+        fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o555)).expect("chmod");
+        let result = store.save(&loaded);
+        let can_write = fs::File::create(dir.path().join("probe")).is_ok();
+        fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o755)).expect("chmod");
+        if !can_write {
+            assert!(matches!(result, Err(StoreError::Io { .. })));
+        }
+        assert_eq!(fs::read_to_string(&path).expect("read"), original);
+        assert!(backups(&dir).is_empty());
     }
 }

@@ -21,7 +21,7 @@ use tabstage_browsers::{
 };
 
 use tabstage_core::{
-    BrowserId, Icon, NoteId, ProfileColor, ProfileId, StatusId, TabUrl, TabUrlError, Target,
+    BrowserId, Icon, NoteId, ProfileColor, ProfileId, StatusId, TabUrl, TabUrlError, TagId, Target,
     TextOwner, TicketId, TicketKind, TicketPlace, Workspace, WorkspaceError,
 };
 use tabstage_store::{
@@ -202,6 +202,47 @@ pub enum Command {
     RemoveStatus {
         /// The status.
         status: StatusId,
+    },
+    /// Add a tag, and put it on a ticket when one is given.
+    AddTag {
+        /// Its id, when the UI picks it to show the tag right away.
+        #[serde(default)]
+        id: Option<TagId>,
+        /// Its name; unique ignoring case.
+        name: String,
+        /// Its color.
+        color: ProfileColor,
+        /// A ticket or sub-ticket to put it on.
+        #[serde(default)]
+        ticket: Option<TicketId>,
+    },
+    /// Rename a tag.
+    RenameTag {
+        /// The tag.
+        tag: TagId,
+        /// The new name.
+        name: String,
+    },
+    /// Change a tag's color.
+    SetTagColor {
+        /// The tag.
+        tag: TagId,
+        /// Its new color.
+        color: ProfileColor,
+    },
+    /// Remove a tag, taking it off every ticket.
+    RemoveTag {
+        /// The tag.
+        tag: TagId,
+    },
+    /// Put a tag on a ticket or sub-ticket, or take it off.
+    SetTicketTag {
+        /// The ticket or sub-ticket.
+        ticket: TicketId,
+        /// The tag.
+        tag: TagId,
+        /// Whether the ticket has the tag afterwards.
+        on: bool,
     },
     /// Add a profile at the end.
     AddProfile {
@@ -423,6 +464,7 @@ impl AppError {
                 WorkspaceError::TicketNotFound(_)
                 | WorkspaceError::NoteNotFound(_)
                 | WorkspaceError::StatusNotFound(_)
+                | WorkspaceError::TagNotFound(_)
                 | WorkspaceError::ProfileNotFound(_),
             ) => "notFound",
             Self::Workspace(_) => "invalid",
@@ -1076,6 +1118,23 @@ impl<S: System> AppService<S> {
             }
             Command::MoveStatus { status, index } => workspace.move_status(status, index)?,
             Command::RemoveStatus { status } => workspace.remove_status(status).map(drop)?,
+            Command::AddTag {
+                id,
+                name,
+                color,
+                ticket,
+            } => {
+                let tag = workspace.add_tag_as(id.unwrap_or_default(), &name, color)?;
+                if let Some(ticket) = ticket {
+                    workspace.set_ticket_tag(ticket, tag, true)?;
+                }
+            }
+            Command::RenameTag { tag, name } => workspace.rename_tag(tag, &name)?,
+            Command::SetTagColor { tag, color } => workspace.set_tag_color(tag, color)?,
+            Command::RemoveTag { tag } => workspace.remove_tag(tag).map(drop)?,
+            Command::SetTicketTag { ticket, tag, on } => {
+                workspace.set_ticket_tag(ticket, tag, on)?;
+            }
             Command::AddProfile { name } => workspace.add_profile(&name).map(drop)?,
             Command::RenameProfile { profile, name } => workspace.rename_profile(profile, &name)?,
             Command::SetProfileColor { profile, color } => {

@@ -55,3 +55,42 @@ fn imports_a_real_data_file() {
     );
     workspace.validate().expect("valid");
 }
+
+/// Opens a copy of `TABSTAGE_DATA_FILE` in a temp folder and saves it. An
+/// older file must leave a byte-identical backup and reload to the same
+/// document. The original is only read.
+#[test]
+#[ignore = "reads the file named by TABSTAGE_DATA_FILE"]
+fn saving_a_real_file_keeps_an_exact_backup() {
+    let source = std::env::var("TABSTAGE_DATA_FILE").expect("set TABSTAGE_DATA_FILE");
+    let original = fs::read(&source).expect("read data file");
+    let version = serde_json::from_slice::<serde_json::Value>(&original)
+        .ok()
+        .and_then(|value| value["version"].as_u64())
+        .expect("a version number");
+
+    let dir = tempfile::tempdir().expect("temp dir");
+    let path = dir.path().join("workspace.json");
+    fs::write(&path, &original).expect("copy");
+
+    let mut store = tabstage_store::FileStore::new(&path);
+    let loaded = store.load().expect("load").expect("document");
+    store.save(&loaded).expect("save");
+
+    if version < u64::from(tabstage_store::FORMAT_VERSION) {
+        let backup = dir.path().join(format!("workspace.v{version}-backup.json"));
+        assert_eq!(fs::read(backup).expect("backup"), original);
+    } else {
+        assert!(
+            !dir.path()
+                .join(format!("workspace.v{version}-backup.json"))
+                .exists()
+        );
+    }
+    let reloaded = tabstage_store::FileStore::new(&path)
+        .load()
+        .expect("reload")
+        .expect("document");
+    assert_eq!(reloaded, loaded);
+    assert_eq!(fs::read(&source).expect("read data file"), original);
+}

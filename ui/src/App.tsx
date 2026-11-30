@@ -35,6 +35,7 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [focusProfile, setFocusProfile] = useState<string | null>(null);
   const [focusStatuses, setFocusStatuses] = useState(false);
+  const [focusTags, setFocusTags] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
   const [removingProfile, setRemovingProfile] = useState<string | null>(null);
   const [width, setWidth] = useState(readWidth);
@@ -155,6 +156,7 @@ export function App() {
     configureProfile: (profile) => {
       setFocusProfile(profile);
       setFocusStatuses(false);
+      setFocusTags(false);
       setSettingsOpen(true);
     },
     togglePin: (target) =>
@@ -163,6 +165,13 @@ export function App() {
     editStatuses: () => {
       setFocusProfile(null);
       setFocusStatuses(true);
+      setFocusTags(false);
+      setSettingsOpen(true);
+    },
+    editTags: () => {
+      setFocusProfile(null);
+      setFocusStatuses(false);
+      setFocusTags(true);
       setSettingsOpen(true);
     },
   };
@@ -205,6 +214,7 @@ export function App() {
             onOpenSettings={() => {
               setFocusProfile(null);
               setFocusStatuses(false);
+              setFocusTags(false);
               setSettingsOpen(true);
             }}
             apply={apply}
@@ -230,6 +240,7 @@ export function App() {
               onRevealDataFile={() => void workspace.revealDataFile()}
               focusProfile={focusProfile}
               focusStatuses={focusStatuses}
+              focusTags={focusTags}
               onImport={setImportPath}
             />
           ) : shown?.kind === 'ticket' ? (

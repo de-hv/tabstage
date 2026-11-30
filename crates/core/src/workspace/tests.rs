@@ -319,3 +319,199 @@ fn empty_fields_are_left_out_of_the_json() {
     }
     assert!(json.contains("\"statuses\""));
 }
+
+// ---- tags -----------------------------------------------------------------
+
+/// A ticket with a sub-ticket, and two tags.
+fn tagged() -> (Workspace, TicketId, TicketId, TagId, TagId) {
+    let (mut workspace, _, _, ticket) = work();
+    let child = workspace
+        .add_ticket(TicketPlace::Ticket(ticket), "Story", None)
+        .expect("child");
+    let front = workspace.add_tag("frontend", color(1)).expect("tag");
+    let urgent = workspace.add_tag(" urgent ", color(2)).expect("tag");
+    (workspace, ticket, child, front, urgent)
+}
+
+#[test]
+fn a_tag_can_be_created_and_put_on_tickets_and_sub_tickets() {
+    let (mut workspace, ticket, child, front, urgent) = tagged();
+    assert_eq!(workspace.tag(urgent).expect("tag").name, "urgent");
+
+    workspace.set_ticket_tag(ticket, front, true).expect("on");
+    workspace.set_ticket_tag(ticket, urgent, true).expect("on");
+    workspace.set_ticket_tag(child, urgent, true).expect("on");
+
+    assert_eq!(
+        workspace.ticket(ticket).expect("t").ticket.tags,
+        [front, urgent]
+    );
+    assert_eq!(workspace.ticket(child).expect("c").ticket.tags, [urgent]);
+    assert!(workspace.validate().is_ok());
+}
+
+#[test]
+fn tag_names_are_unique_ignoring_case_and_not_blank() {
+    let (mut workspace, _, _, front, urgent) = tagged();
+
+    assert_eq!(
+        workspace.add_tag("FrontEnd", color(0)),
+        Err(WorkspaceError::DuplicateTagName("FrontEnd".into()))
+    );
+    assert_eq!(
+        workspace.rename_tag(urgent, " frontend "),
+        Err(WorkspaceError::DuplicateTagName("frontend".into()))
+    );
+    assert_eq!(
+        workspace.add_tag("  ", color(0)),
+        Err(WorkspaceError::EmptyName)
+    );
+    assert_eq!(
+        workspace.rename_tag(front, ""),
+        Err(WorkspaceError::EmptyName)
+    );
+    assert_eq!(workspace.tags().len(), 2);
+}
+
+#[test]
+fn a_tag_can_be_renamed_to_change_only_its_case_and_recolored() {
+    let (mut workspace, _, _, front, _) = tagged();
+
+    workspace.rename_tag(front, "FrontEnd").expect("rename");
+    workspace.set_tag_color(front, color(7)).expect("color");
+
+    let tag = workspace.tag(front).expect("tag");
+    assert_eq!((tag.name.as_str(), tag.color), ("FrontEnd", color(7)));
+    assert!(workspace.validate().is_ok());
+}
+
+#[test]
+fn removing_a_tag_takes_it_off_tickets_and_sub_tickets() {
+    let (mut workspace, ticket, child, front, urgent) = tagged();
+    for (id, tag) in [(ticket, front), (ticket, urgent), (child, front)] {
+        workspace.set_ticket_tag(id, tag, true).expect("on");
+    }
+
+    workspace.remove_tag(front).expect("remove");
+
+    assert!(workspace.tag(front).is_none());
+    assert_eq!(workspace.ticket(ticket).expect("t").ticket.tags, [urgent]);
+    assert!(workspace.ticket(child).expect("c").ticket.tags.is_empty());
+    assert!(workspace.validate().is_ok());
+}
+
+#[test]
+fn unknown_tag_and_ticket_ids_are_rejected() {
+    let (mut workspace, ticket, _, front, _) = tagged();
+    let missing_tag = TagId::new();
+    let missing_ticket = TicketId::new();
+
+    assert_eq!(
+        workspace.rename_tag(missing_tag, "x"),
+        Err(WorkspaceError::TagNotFound(missing_tag))
+    );
+    assert_eq!(
+        workspace.set_tag_color(missing_tag, color(0)),
+        Err(WorkspaceError::TagNotFound(missing_tag))
+    );
+    assert_eq!(
+        workspace.remove_tag(missing_tag),
+        Err(WorkspaceError::TagNotFound(missing_tag))
+    );
+    assert_eq!(
+        workspace.set_ticket_tag(ticket, missing_tag, true),
+        Err(WorkspaceError::TagNotFound(missing_tag))
+    );
+    assert_eq!(
+        workspace.set_ticket_tag(missing_ticket, front, true),
+        Err(WorkspaceError::TicketNotFound(missing_ticket))
+    );
+}
+
+#[test]
+fn toggling_a_tag_is_idempotent_and_keeps_order() {
+    let (mut workspace, ticket, _, front, urgent) = tagged();
+    for tag in [front, urgent, front] {
+        workspace.set_ticket_tag(ticket, tag, true).expect("on");
+    }
+    assert_eq!(
+        workspace.ticket(ticket).expect("t").ticket.tags,
+        [front, urgent]
+    );
+
+    workspace.set_ticket_tag(ticket, front, false).expect("off");
+    workspace
+        .set_ticket_tag(ticket, front, false)
+        .expect("off again");
+
+    assert_eq!(workspace.ticket(ticket).expect("t").ticket.tags, [urgent]);
+}
+
+#[test]
+fn moving_a_ticket_keeps_its_tags() {
+    let (mut workspace, ticket, child, front, _) = tagged();
+    workspace.set_ticket_tag(child, front, true).expect("on");
+    let profile = first_profile(&workspace);
+
+    workspace
+        .move_ticket(child, TicketPlace::Profile(profile), 0)
+        .expect("move");
+
+    assert_eq!(workspace.ticket(child).expect("c").ticket.tags, [front]);
+    assert!(workspace.ticket(ticket).is_some());
+}
+
+#[test]
+fn validation_rejects_bad_tags() {
+    let (mut workspace, ticket, child, front, _) = tagged();
+    workspace.set_ticket_tag(ticket, front, true).expect("on");
+    let json = serde_json::to_value(&workspace).expect("json");
+    let broken = |edit: &dyn Fn(&mut serde_json::Value)| {
+        let mut json = json.clone();
+        edit(&mut json);
+        serde_json::from_value::<Workspace>(json)
+            .expect("parse")
+            .validate()
+    };
+
+    // Unknown tag on a ticket, and on a sub-ticket.
+    let unknown = TagId::new().to_string();
+    assert!(matches!(
+        broken(&|j| j["profiles"][0]["tickets"][0]["tags"] = serde_json::json!([unknown])),
+        Err(WorkspaceError::TagNotFound(_))
+    ));
+    assert!(matches!(
+        broken(&|j| j["profiles"][0]["tickets"][0]["children"][0]["tags"] =
+            serde_json::json!([unknown])),
+        Err(WorkspaceError::TagNotFound(_))
+    ));
+    // Same tag twice on one ticket.
+    assert!(matches!(
+        broken(&|j| j["profiles"][0]["tickets"][0]["tags"] =
+            serde_json::json!([front.to_string(), front.to_string()])),
+        Err(WorkspaceError::DuplicateId(_))
+    ));
+    // Duplicate tag names, ignoring case.
+    assert!(matches!(
+        broken(&|j| j["tags"][1]["name"] = serde_json::json!("FRONTEND")),
+        Err(WorkspaceError::DuplicateTagName(_))
+    ));
+    // A tag id shared with another entity.
+    assert!(matches!(
+        broken(&|j| j["tags"][1]["id"] = serde_json::json!(child.to_string())),
+        Err(WorkspaceError::DuplicateId(_))
+    ));
+}
+
+#[test]
+fn tags_are_left_out_of_the_json_until_used() {
+    let (mut workspace, ticket, _, front, _) = tagged();
+    let empty = serde_json::to_string(&work().0).expect("json");
+    assert!(!empty.contains("\"tags\""), "{empty}");
+
+    workspace.set_ticket_tag(ticket, front, true).expect("on");
+    let json = serde_json::to_string(&workspace).expect("json");
+    assert!(json.contains("\"tags\""));
+    let back: Workspace = serde_json::from_str(&json).expect("parse");
+    assert_eq!(back, workspace);
+}

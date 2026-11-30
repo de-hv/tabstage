@@ -1,8 +1,8 @@
-//! The workspace: profiles that hold tickets and notes, and the statuses
-//! tickets move through.
+//! The workspace: profiles that hold tickets and notes, the statuses
+//! tickets move through, and the tags that label them.
 //!
 //! A profile holds tickets and notes. A ticket holds sub-tickets (one
-//! level: a sub-ticket holds none). Statuses are shared by every profile. Order is the position in each `Vec`, so there
+//! level: a sub-ticket holds none). Statuses and tags are shared by every profile. Order is the position in each `Vec`, so there
 //! are no order fields that can get out of sync. Every change goes through a
 //! [`Workspace`] method that checks its references and returns a
 //! [`WorkspaceError`] instead of panicking.
@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::icon::Icon;
-use crate::ids::{NoteId, ProfileId, StatusId, TicketId};
+use crate::ids::{NoteId, ProfileId, StatusId, TagId, TicketId};
 use crate::profile::{DEFAULT_PROFILE_NAME, Profile, ProfileColor};
 use crate::url::TabUrl;
 
@@ -36,6 +36,9 @@ pub struct Ticket {
     /// What kind of work it is, such as a task or a bug.
     #[serde(default, skip_serializing_if = "TicketKind::is_ticket")]
     pub kind: TicketKind,
+    /// Labels on the ticket, in the order they were added.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<TagId>,
     /// Custom icon; the UI shows the icon of its kind without one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
@@ -96,6 +99,17 @@ pub struct Status {
     pub color: ProfileColor,
 }
 
+/// A label that can be put on any number of tickets, shared by every profile.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Tag {
+    /// Stable id.
+    pub id: TagId,
+    /// Name shown in the UI; unique ignoring case.
+    pub name: String,
+    /// Color of its chip.
+    pub color: ProfileColor,
+}
+
 /// Where a ticket goes: directly in a profile, or under a ticket as a
 /// sub-ticket.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -153,6 +167,12 @@ pub enum WorkspaceError {
     /// No status has this id.
     #[error("status {0} not found")]
     StatusNotFound(StatusId),
+    /// No tag has this id.
+    #[error("tag {0} not found")]
+    TagNotFound(TagId),
+    /// Another tag already has this name, ignoring case.
+    #[error("a tag named {0:?} already exists")]
+    DuplicateTagName(String),
     /// A name was empty or only whitespace.
     #[error("name is empty")]
     EmptyName,
@@ -177,12 +197,15 @@ pub enum WorkspaceError {
 /// Result type for workspace changes.
 pub type Result<T> = std::result::Result<T, WorkspaceError>;
 
-/// Everything a user keeps: statuses, profiles and what they hold.
+/// Everything a user keeps: statuses, tags, profiles and what they hold.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Workspace {
     /// The workflow, in order.
     #[serde(default)]
     statuses: Vec<Status>,
+    /// Labels tickets can carry.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    tags: Vec<Tag>,
     profiles: Vec<Profile>,
     /// Items shown in the sidebar's "Pinned" section, in order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -196,11 +219,12 @@ impl Default for Workspace {
 }
 
 impl Workspace {
-    /// A workspace with one empty profile and no statuses.
+    /// A workspace with one empty profile, no statuses and no tags.
     #[must_use]
     pub fn new() -> Self {
         Self {
             statuses: Vec::new(),
+            tags: Vec::new(),
             profiles: vec![Profile {
                 id: ProfileId::new(),
                 name: DEFAULT_PROFILE_NAME.to_owned(),
@@ -212,12 +236,13 @@ impl Workspace {
         }
     }
 
-    /// A workspace with these statuses and profiles. Call
+    /// A workspace with these statuses and profiles, and no tags. Call
     /// [`Workspace::validate`] before trusting it.
     #[must_use]
     pub fn from_parts(statuses: Vec<Status>, profiles: Vec<Profile>) -> Self {
         Self {
             statuses,
+            tags: Vec::new(),
             profiles,
             pinned: Vec::new(),
         }
@@ -417,6 +442,110 @@ impl Workspace {
         Ok(self.statuses.remove(index))
     }
 
+    // ---- tags -----------------------------------------------------------
+
+    /// Tags in the order they were created.
+    #[must_use]
+    pub fn tags(&self) -> &[Tag] {
+        &self.tags
+    }
+
+    /// The tag with this id.
+    #[must_use]
+    pub fn tag(&self, id: TagId) -> Option<&Tag> {
+        self.tags.iter().find(|tag| tag.id == id)
+    }
+
+    /// Adds a tag at the end.
+    ///
+    /// # Errors
+    ///
+    /// [`WorkspaceError::EmptyName`] or [`WorkspaceError::DuplicateTagName`].
+    pub fn add_tag(&mut self, name: &str, color: ProfileColor) -> Result<TagId> {
+        self.add_tag_as(TagId::new(), name, color)
+    }
+
+    /// Adds a tag with an id chosen by the caller, so the UI can show it
+    /// right away.
+    ///
+    /// # Errors
+    ///
+    /// As [`Workspace::add_tag`], or [`WorkspaceError::DuplicateId`] when the
+    /// id is taken.
+    pub fn add_tag_as(&mut self, id: TagId, name: &str, color: ProfileColor) -> Result<TagId> {
+        let name = clean_name(name)?;
+        self.ensure_tag_name_free(&name, None)?;
+        if self.tag(id).is_some() {
+            return Err(WorkspaceError::DuplicateId(id.to_string()));
+        }
+        self.tags.push(Tag { id, name, color });
+        Ok(id)
+    }
+
+    /// Renames a tag. Changing only its case is fine.
+    ///
+    /// # Errors
+    ///
+    /// [`WorkspaceError::EmptyName`], [`WorkspaceError::TagNotFound`] or
+    /// [`WorkspaceError::DuplicateTagName`].
+    pub fn rename_tag(&mut self, id: TagId, name: &str) -> Result<()> {
+        let name = clean_name(name)?;
+        self.ensure_tag(id)?;
+        self.ensure_tag_name_free(&name, Some(id))?;
+        self.tag_mut(id)?.name = name;
+        Ok(())
+    }
+
+    /// Changes a tag's color.
+    ///
+    /// # Errors
+    ///
+    /// [`WorkspaceError::TagNotFound`].
+    pub fn set_tag_color(&mut self, id: TagId, color: ProfileColor) -> Result<()> {
+        self.tag_mut(id)?.color = color;
+        Ok(())
+    }
+
+    /// Removes a tag, taking it off every ticket and sub-ticket.
+    ///
+    /// # Errors
+    ///
+    /// [`WorkspaceError::TagNotFound`].
+    pub fn remove_tag(&mut self, id: TagId) -> Result<Tag> {
+        let index = self
+            .tags
+            .iter()
+            .position(|tag| tag.id == id)
+            .ok_or(WorkspaceError::TagNotFound(id))?;
+        let strip = |ticket: &mut Ticket| ticket.tags.retain(|tag| *tag != id);
+        for ticket in self
+            .profiles
+            .iter_mut()
+            .flat_map(|profile| &mut profile.tickets)
+        {
+            ticket.children.iter_mut().for_each(strip);
+            strip(ticket);
+        }
+        Ok(self.tags.remove(index))
+    }
+
+    /// Puts a tag on a ticket or sub-ticket, or takes it off. Doing what is
+    /// already done changes nothing; new tags go at the end.
+    ///
+    /// # Errors
+    ///
+    /// [`WorkspaceError::TicketNotFound`] or [`WorkspaceError::TagNotFound`].
+    pub fn set_ticket_tag(&mut self, ticket: TicketId, tag: TagId, on: bool) -> Result<()> {
+        self.ensure_tag(tag)?;
+        let ticket = self.ticket_mut(ticket)?;
+        if !on {
+            ticket.tags.retain(|existing| *existing != tag);
+        } else if !ticket.tags.contains(&tag) {
+            ticket.tags.push(tag);
+        }
+        Ok(())
+    }
+
     // ---- tickets --------------------------------------------------------
 
     /// Finds a ticket or sub-ticket with its profile and parent.
@@ -487,6 +616,7 @@ impl Workspace {
             url: None,
             status,
             kind: TicketKind::default(),
+            tags: Vec::new(),
             icon: None,
             note: None,
             children: Vec::new(),
@@ -797,13 +927,16 @@ impl Workspace {
     }
 
     /// Checks the invariants a deserialized workspace must hold: at least
-    /// one profile, unique ids, one level of sub-tickets and known statuses.
+    /// one profile, unique ids, one level of sub-tickets, known statuses and
+    /// tags, and unique tag names.
     ///
     /// # Errors
     ///
     /// [`WorkspaceError::NoProfiles`], the first
     /// [`WorkspaceError::DuplicateId`], [`WorkspaceError::NestedTicket`] or
-    /// [`WorkspaceError::StatusNotFound`].
+    /// [`WorkspaceError::StatusNotFound`], [`WorkspaceError::TagNotFound`] or
+    /// [`WorkspaceError::DuplicateTagName`]. A tag repeated on one ticket is a
+    /// [`WorkspaceError::DuplicateId`].
     pub fn validate(&self) -> Result<()> {
         if self.profiles.is_empty() {
             return Err(WorkspaceError::NoProfiles);
@@ -818,6 +951,13 @@ impl Workspace {
         };
         for status in &self.statuses {
             unique(status.id.to_string())?;
+        }
+        let mut names = HashSet::new();
+        for tag in &self.tags {
+            unique(tag.id.to_string())?;
+            if !names.insert(tag.name.to_lowercase()) {
+                return Err(WorkspaceError::DuplicateTagName(tag.name.clone()));
+            }
         }
         for profile in &self.profiles {
             unique(profile.id.to_string())?;
@@ -848,6 +988,13 @@ impl Workspace {
         if let Some(status) = ticket.status {
             self.ensure_status(status)?;
         }
+        let mut seen = HashSet::new();
+        for tag in &ticket.tags {
+            self.ensure_tag(*tag)?;
+            if !seen.insert(*tag) {
+                return Err(WorkspaceError::DuplicateId(tag.to_string()));
+            }
+        }
         Ok(())
     }
 
@@ -876,6 +1023,32 @@ impl Workspace {
             .iter_mut()
             .find(|status| status.id == id)
             .ok_or(WorkspaceError::StatusNotFound(id))
+    }
+
+    fn ensure_tag(&self, id: TagId) -> Result<()> {
+        self.tag(id)
+            .map(drop)
+            .ok_or(WorkspaceError::TagNotFound(id))
+    }
+
+    /// Fails when another tag (not `except`) has this name, ignoring case.
+    fn ensure_tag_name_free(&self, name: &str, except: Option<TagId>) -> Result<()> {
+        let lower = name.to_lowercase();
+        if self
+            .tags
+            .iter()
+            .any(|tag| Some(tag.id) != except && tag.name.to_lowercase() == lower)
+        {
+            return Err(WorkspaceError::DuplicateTagName(name.to_owned()));
+        }
+        Ok(())
+    }
+
+    fn tag_mut(&mut self, id: TagId) -> Result<&mut Tag> {
+        self.tags
+            .iter_mut()
+            .find(|tag| tag.id == id)
+            .ok_or(WorkspaceError::TagNotFound(id))
     }
 
     fn ticket_mut(&mut self, id: TicketId) -> Result<&mut Ticket> {

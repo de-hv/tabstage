@@ -5,7 +5,7 @@ import type { AppError, Command, Profile, Snapshot, Ticket } from '../api/types'
 import { profileOpensIn } from '../lib/browsers';
 import { pressable } from '../lib/pressable';
 import { profileColor } from '../lib/profileColors';
-import { type Lane, findStatus, lanes } from '../lib/workspace';
+import { type Lane, findStatus, lanes, tagsOf } from '../lib/workspace';
 import type { ItemActions, Selection } from '../state/selection';
 import { useClickOrDoubleClick } from '../state/useClickOrDoubleClick';
 import { useDrag, useDrop } from './DragDrop';
@@ -14,6 +14,7 @@ import { ItemIcon } from './ItemIcon';
 import { ProfileDot } from './ProfileDot';
 import { SetupNote } from './SetupNote';
 import { StatusPill } from './StatusPill';
+import { TagChips } from './TagChip';
 
 interface Props {
   snapshot: Snapshot;
@@ -186,6 +187,7 @@ function Card({ snapshot, profile, lane, ticket, actions, onSelect }: CardProps)
     () => (ticket.url ? actions.openTicket(ticket.id) : onSelect({ kind: 'ticket', id: ticket.id })),
   );
   const children = ticket.children ?? [];
+  const tags = tagsOf(snapshot.workspace, ticket);
   const done = children.filter((child) => findStatus(snapshot.workspace, child.status)?.id === lane.status?.id).length;
   return (
     <div
@@ -201,6 +203,7 @@ function Card({ snapshot, profile, lane, ticket, actions, onSelect }: CardProps)
         {ticket.key && <span className="ticket">{ticket.key}</span>}
       </span>
       <span className="card__title">{ticket.title}</span>
+      {tags.length > 0 && <TagChips tags={tags} limit={2} />}
       {children.length > 0 && (
         <span className="ticket-card__meta">
           {children.length > 0 && (

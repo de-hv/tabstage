@@ -31,4 +31,6 @@ export interface ItemActions {
   select: (selection: Selection) => void;
   /** Opens Settings at the statuses. */
   editStatuses: () => void;
+  /** Opens Settings at the tags. */
+  editTags: () => void;
 }
