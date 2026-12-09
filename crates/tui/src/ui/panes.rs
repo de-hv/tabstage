@@ -6,9 +6,21 @@ use ratatui::text::Span;
 use ratatui::widgets::Block;
 
 use super::{detail, list};
-use crate::app::{App, Pane};
+use crate::app::{App, Current, Pane};
 use crate::layout::inner;
 use crate::tree::count_all;
+
+/// The key of the ticket on screen, else "detail".
+fn detail_title(app: &App) -> String {
+    match app.current() {
+        Some(Current::Ticket(found)) => found
+            .ticket
+            .key
+            .clone()
+            .unwrap_or_else(|| "detail".to_owned()),
+        _ => "detail".to_owned(),
+    }
+}
 
 fn tickets_title(app: &App) -> String {
     app.profile_ref().map_or_else(
@@ -20,13 +32,17 @@ fn tickets_title(app: &App) -> String {
 pub fn render(frame: &mut Frame, app: &App) {
     let areas = app.areas();
     let panes = [
-        (Pane::Pinned, areas.pins, "[1] pinned".to_owned()),
+        (Pane::Profiles, areas.profiles, "[1] profiles".to_owned()),
         (
             Pane::Tickets,
             areas.tickets,
             format!("[2] {}", tickets_title(app)),
         ),
-        (Pane::Detail, areas.detail, "[3] detail".to_owned()),
+        (
+            Pane::Detail,
+            areas.detail,
+            format!("[3] {}", detail_title(app)),
+        ),
     ];
     // The focused pane goes last so its border wins on the shared lines.
     let (rest, focused): (Vec<_>, Vec<_>) = panes
@@ -50,7 +66,7 @@ pub fn render(frame: &mut Frame, app: &App) {
         frame.render_widget(block, area);
         let content: Rect = inner(area);
         match pane {
-            Pane::Pinned => list::render_pins(frame, content, app),
+            Pane::Profiles => list::render_profiles(frame, content, app),
             Pane::Tickets => list::render_tickets(frame, content, app),
             Pane::Detail => detail::render(frame, content, app),
         }

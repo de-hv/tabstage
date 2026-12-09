@@ -2,12 +2,12 @@
 source: crates/tui/src/tests/settings.rs
 expression: fixture.screen()
 ---
- tabstage   Trabajo  Cliente Acme  Personal   [ ]                                                workspace.json · saved
-┌ [1] pinned ───────────────┌ settings keys ───────────────────────────────────────────────┐───────────────────────────┐
-│ v2 PAY-200 Ch…      In Dev│ Move                                                         │try replay                 │
-│ 🔥 PAY-231 Do…      In STG│ Move down                                              j · ↓ │S-43 · in Trabajo          │
-│ ≡ Standu┌ sections ───────│ Move up                                                k · ↑ │─────────────────┐         │
-│ ✗ ACM-5 │ 1 Theme         │ Go to first                                                g │                 │         │
+ tabstage                                                                                        workspace.json · saved
+┌ [1] profiles ──────┬ [2] T┌ settings keys ───────────────────────────────────────────────┐───────────────────────────┐
+│ ● Trabajo       23 │ ▾ To │ Move                                                         │try replay                 │
+│ ● Cliente Acme   7 │     ◇│ Move down                                              j · ↓ │S-43 · in Trabajo          │
+│ ● Person┌ sections ───────│ Move up                                                k · ↑ │─────────────────┐         │
+│         │ 1 Theme         │ Go to first                                                g │                 │         │
 │         │ 2 Statuses      │ Go to last                                                 G │                 │         │
 │         │ 3 Tags          │ Jump to a section                      1 · 2 · 3 · 4 · 5 · 6 │                 │.com/br… │
 │         │ 4 Profiles      │ Go to the section                                  ⏎ · l · → │                 │         │
@@ -28,7 +28,7 @@ expression: fixture.screen()
 │         │                 │                                                              │                 │         │
 │         └─────────────────│ Data file                                                    │─────────────────┘         │
 │          j/k move  1–6 sec│ Show the data file in its folder                           o │                           │
-│                           │ Move the data to another folder…                           m │                           │
-│                           │ ? or Esc closes · j/k scrolls                                │                           │
-└───────────────────────────└──────────────────────────────────────────────────────────────┘───────────────────────────┘
- j/k move  h/l fold  ⏎ open  o open link  s status  a add  A sub-ticket  / filter  ? help
+│                    │      │ Move the data to another folder…                           m │                           │
+│                    │ ▾ Rea│ ? or Esc closes · j/k scrolls                                │                           │
+└────────────────────┴──────└──────────────────────────────────────────────────────────────┘───────────────────────────┘
+ j/k move  h/l fold  ⏎ open  o open link  s status  m move to  a add  A sub-ticket  / filter  ? help

@@ -102,7 +102,7 @@ impl Fixture {
             .collect()
     }
 
-    fn profile_names(&self) -> Vec<String> {
+    pub(super) fn profile_names(&self) -> Vec<String> {
         self.service
             .snapshot()
             .workspace
@@ -124,6 +124,15 @@ impl Fixture {
         self.screen()
             .lines()
             .find(|line| line.contains(text))
+            .unwrap_or_else(|| panic!("no line with {text:?}"))
+            .to_owned()
+    }
+
+    /// Like `line_with`, from the bottom: the profiles pane shows the same names above the panel.
+    fn last_line_with(&self, text: &str) -> String {
+        self.screen()
+            .lines()
+            .rfind(|line| line.contains(text))
             .unwrap_or_else(|| panic!("no line with {text:?}"))
             .to_owned()
     }
@@ -637,8 +646,16 @@ fn profiles_are_listed_with_their_browser() {
         browser: Some(BrowserId::parse("com.google.Chrome").expect("id")),
     });
     fixture.open_section('4');
-    assert!(fixture.line_with("● Trabajo").contains("· Google Chrome"));
-    assert!(fixture.line_with("● Personal").contains("· System browser"));
+    assert!(
+        fixture
+            .last_line_with("● Trabajo")
+            .contains("· Google Chrome")
+    );
+    assert!(
+        fixture
+            .last_line_with("● Personal")
+            .contains("· System browser")
+    );
 }
 
 #[test]

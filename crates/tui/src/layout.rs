@@ -4,19 +4,16 @@ use ratatui::layout::{Constraint, Layout, Rect, Spacing};
 
 use crate::app::Pane;
 
-/// Columns from which the pinned pane is shown by default.
+/// Columns from which the profiles column is shown.
 pub const THREE_PANES: u16 = 100;
 /// Columns from which the detail sits beside the tickets.
 pub const TWO_PANES: u16 = 80;
+/// Cells of the profiles column, borders included.
+pub const PROFILES_WIDTH: u16 = 22;
 
-/// Whether the pinned pane is shown: by default from 100 columns, and the
-/// user's toggle swaps it; below 80 it never is.
-pub const fn pins_shown(columns: u16, toggled: bool) -> bool {
-    if columns >= THREE_PANES {
-        !toggled
-    } else {
-        columns >= TWO_PANES && toggled
-    }
+/// Whether the profiles column is shown beside the tickets.
+pub const fn profiles_shown(columns: u16) -> bool {
+    columns >= THREE_PANES
 }
 
 /// Whether one pane fills the window.
@@ -29,13 +26,13 @@ pub const fn is_narrow(columns: u16) -> bool {
 pub struct Areas {
     pub header: Rect,
     pub footer: Rect,
-    pub pins: Option<Rect>,
+    pub profiles: Option<Rect>,
     pub tickets: Option<Rect>,
     pub detail: Option<Rect>,
 }
 
 impl Areas {
-    pub fn compute(area: Rect, pins: bool, focus: Pane) -> Self {
+    pub fn compute(area: Rect, focus: Pane) -> Self {
         let [header, body, footer] = Layout::vertical([
             Constraint::Length(1),
             Constraint::Fill(1),
@@ -45,25 +42,25 @@ impl Areas {
         let mut areas = Self {
             header,
             footer,
-            pins: None,
+            profiles: None,
             tickets: None,
             detail: None,
         };
         if is_narrow(area.width) {
-            if focus == Pane::Detail {
-                areas.detail = Some(body);
-            } else {
-                areas.tickets = Some(body);
+            match focus {
+                Pane::Profiles => areas.profiles = Some(body),
+                Pane::Detail => areas.detail = Some(body),
+                Pane::Tickets => areas.tickets = Some(body),
             }
-        } else if pins {
-            let [pinned, tickets, detail] = Layout::horizontal([
-                Constraint::Percentage(25),
+        } else if profiles_shown(area.width) {
+            let [profiles, tickets, detail] = Layout::horizontal([
+                Constraint::Length(PROFILES_WIDTH),
                 Constraint::Fill(1),
                 Constraint::Percentage(35),
             ])
             .spacing(Spacing::Overlap(1))
             .areas(body);
-            areas.pins = Some(pinned);
+            areas.profiles = Some(profiles);
             areas.tickets = Some(tickets);
             areas.detail = Some(detail);
         } else {

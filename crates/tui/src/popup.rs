@@ -30,6 +30,7 @@ pub enum Choice {
     Link(Link),
     /// The n-th option of a list the Settings panel keeps the meaning of.
     Index(usize),
+    Profile(ProfileId),
 }
 
 /// A row of a list popup.
@@ -92,6 +93,16 @@ pub struct List {
     pub toggles: bool,
     /// First row drawn, kept so the cursor stays in view.
     pub offset: Cell<usize>,
+    /// Typing narrows a long list instead of picking by digit.
+    pub filter: Option<Filter>,
+}
+
+/// What a list that is filtered as you type remembers of the full list.
+#[derive(Debug)]
+pub struct Filter {
+    text: String,
+    all: Vec<Item>,
+    title: String,
 }
 
 impl List {
@@ -111,7 +122,69 @@ impl List {
             index,
             toggles: false,
             offset: Cell::new(0),
+            filter: None,
         }
+    }
+
+    /// Makes the list narrow by what is typed, over the items it has now.
+    pub fn filterable(mut self) -> Self {
+        self.filter = Some(Filter {
+            text: String::new(),
+            all: std::mem::take(&mut self.items),
+            title: self.title.clone(),
+        });
+        self.apply_filter();
+        self
+    }
+
+    pub fn filter_text(&self) -> &str {
+        self.filter
+            .as_ref()
+            .map_or("", |filter| filter.text.as_str())
+    }
+
+    /// Applies a key to the filter; arrows move, Esc clears, text narrows.
+    pub fn filter_key(&mut self, key: KeyEvent) {
+        let Some(filter) = &mut self.filter else {
+            return;
+        };
+        match key.code {
+            KeyCode::Down => self.step(1),
+            KeyCode::Up => self.step(-1),
+            KeyCode::Esc => {
+                filter.text.clear();
+                self.apply_filter();
+            }
+            KeyCode::Backspace => {
+                filter.text.pop();
+                self.apply_filter();
+            }
+            KeyCode::Char(c) => {
+                filter.text.push(c);
+                self.apply_filter();
+            }
+            _ => {}
+        }
+    }
+
+    fn apply_filter(&mut self) {
+        let Some(filter) = &self.filter else {
+            return;
+        };
+        let needle = filter.text.to_lowercase();
+        self.items = filter
+            .all
+            .iter()
+            .filter(|item| item.label.to_lowercase().contains(&needle))
+            .cloned()
+            .collect();
+        self.title = if needle.is_empty() {
+            filter.title.clone()
+        } else {
+            format!("{} · {}", filter.title, filter.text)
+        };
+        self.index = 0;
+        self.offset.set(0);
     }
 
     pub fn step(&mut self, delta: isize) {
@@ -373,13 +446,13 @@ pub fn icon_list(current: Option<&Icon>, subject: Target) -> List {
 
 /// Profiles and, for a ticket, the tickets that can hold it.
 pub fn move_list(workspace: &Workspace, subject: Target) -> List {
-    let mut places: Vec<(TicketPlace, String)> = Vec::new();
+    let mut places: Vec<(TicketPlace, String, Option<String>)> = Vec::new();
     let moving = match subject {
         Target::Ticket(id) => workspace.ticket(id).map(|found| found.ticket),
         Target::Note(_) => None,
     };
     for profile in workspace.profiles() {
-        places.push((TicketPlace::Profile(profile.id), profile.name.clone()));
+        places.push((TicketPlace::Profile(profile.id), profile.name.clone(), None));
         let Some(moving) = moving else { continue };
         let mut stack: Vec<&Ticket> = profile.tickets.iter().rev().collect();
         while let Some(ticket) = stack.pop() {
@@ -395,16 +468,41 @@ pub fn move_list(workspace: &Workspace, subject: Target) -> List {
                 places.push((
                     TicketPlace::Ticket(ticket.id),
                     format!("↳ {key}{}", ticket.title),
+                    Some(profile.name.clone()),
                 ));
             }
         }
     }
+    // Digits reach nine items; a longer list is narrowed by typing instead.
+    let long = places.len() > 9;
     let items = places
         .into_iter()
         .enumerate()
-        .map(|(at, (place, label))| Item::new(digit(at), label, Choice::Place(place)))
+        .map(|(at, (place, label, owner))| {
+            // A filtered row has lost the profile row that headed its group.
+            let label = match owner.filter(|_| long) {
+                Some(owner) => format!("{label} · {owner}"),
+                None => label,
+            };
+            Item::new(
+                if long { None } else { digit(at) },
+                label,
+                Choice::Place(place),
+            )
+        })
         .collect();
-    List::new("move to", "1–9 move · Esc close", Some(subject), items, 0)
+    if long {
+        List::new(
+            "move to",
+            "type to filter · ↑/↓ move · ⏎ pick · Esc close",
+            Some(subject),
+            items,
+            0,
+        )
+        .filterable()
+    } else {
+        List::new("move to", "1–9 move · Esc close", Some(subject), items, 0)
+    }
 }
 
 /// The links of the note on screen, to pick one to follow.

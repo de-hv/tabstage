@@ -3,7 +3,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use tabstage_core::{Icon, Target, Ticket, TicketKind, Workspace};
+use tabstage_core::{Icon, Ticket, TicketKind, Workspace};
 
 use super::*;
 use crate::clipboard::Clipboard;
@@ -11,16 +11,16 @@ use crate::popup::{Choice, List, Popup, Prompt};
 
 impl Fixture {
     /// What the service has saved.
-    fn saved(&self) -> Workspace {
+    pub(super) fn saved(&self) -> Workspace {
         self.service.snapshot().workspace
     }
 
-    fn data(&self, key: &str) -> Ticket {
+    pub(super) fn data(&self, key: &str) -> Ticket {
         let id = self.ticket(key);
         self.saved().ticket(id).expect("ticket").ticket.clone()
     }
 
-    fn status_name(&self, key: &str) -> Option<String> {
+    pub(super) fn status_name(&self, key: &str) -> Option<String> {
         let saved = self.saved();
         self.data(key)
             .status
@@ -28,7 +28,7 @@ impl Fixture {
             .map(|status| status.name.clone())
     }
 
-    fn by_title(&self, title: &str) -> TicketId {
+    pub(super) fn by_title(&self, title: &str) -> TicketId {
         self.find(|ticket| ticket.title == title)
     }
 
@@ -37,21 +37,21 @@ impl Fixture {
         self.app.handle_key(key, &mut self.service);
     }
 
-    fn list(&self) -> &List {
+    pub(super) fn list(&self) -> &List {
         match &self.app.popup {
             Some(Popup::List(list)) => list,
             other => panic!("expected a list, found {other:?}"),
         }
     }
 
-    fn prompt(&self) -> &Prompt {
+    pub(super) fn prompt(&self) -> &Prompt {
         match &self.app.popup {
             Some(Popup::Prompt(prompt)) => prompt,
             other => panic!("expected a prompt, found {other:?}"),
         }
     }
 
-    fn labels(&self) -> Vec<String> {
+    pub(super) fn labels(&self) -> Vec<String> {
         self.list()
             .items
             .iter()
@@ -60,7 +60,12 @@ impl Fixture {
     }
 
     /// Moves to the item with this label and picks it with Enter.
-    fn choose_label(&mut self, label: &str) {
+    pub(super) fn choose_label(&mut self, label: &str) {
+        if self.list().filter.is_some() {
+            self.type_text(label);
+            self.press(KeyCode::Enter);
+            return;
+        }
         let at = self
             .list()
             .items
@@ -73,12 +78,12 @@ impl Fixture {
         self.press(KeyCode::Enter);
     }
 
-    fn submit(&mut self, text: &str) {
+    pub(super) fn submit(&mut self, text: &str) {
         self.type_text(text);
         self.press(KeyCode::Enter);
     }
 
-    fn profile_name_of(&self, id: TicketId) -> String {
+    pub(super) fn profile_name_of(&self, id: TicketId) -> String {
         let saved = self.saved();
         saved.ticket(id).expect("ticket").profile.name.clone()
     }
@@ -375,16 +380,16 @@ fn r_renames_a_note() {
 }
 
 #[test]
-fn capital_k_sets_and_clears_the_key() {
+fn hash_sets_and_clears_the_key() {
     let mut fixture = Fixture::new(120, 30);
     fixture.select("PAY-230");
-    fixture.press(KeyCode::Char('K'));
+    fixture.press(KeyCode::Char('#'));
     assert_eq!(fixture.prompt().editor.text(), "PAY-230");
     fixture.ctrl('u');
     fixture.submit("PAY-999");
     assert_eq!(fixture.data("PAY-999").title, "Load test checkout");
 
-    fixture.press(KeyCode::Char('K'));
+    fixture.press(KeyCode::Char('#'));
     fixture.ctrl('u');
     fixture.press(KeyCode::Enter);
     assert!(fixture.app.popup.is_none());
@@ -501,7 +506,11 @@ fn m_moves_a_ticket_under_a_parent_that_can_hold_it() {
     fixture.select("PAY-230");
     fixture.press(KeyCode::Char('m'));
     let labels = fixture.labels();
-    assert!(labels.contains(&"↳ PAY-220 Apple Pay".to_owned()));
+    assert!(
+        labels
+            .iter()
+            .any(|label| label.starts_with("↳ PAY-220 Apple Pay"))
+    );
     assert!(
         !labels.iter().any(|label| label.contains("PAY-231")),
         "a task cannot hold a task"
@@ -668,20 +677,7 @@ fn n_adds_a_note_to_the_current_profile() {
     );
 }
 
-// ---- pin, copy, open ------------------------------------------------------
-
-#[test]
-fn p_pins_and_unpins() {
-    let mut fixture = Fixture::new(120, 30);
-    fixture.select("PAY-230");
-    let target = Target::Ticket(fixture.ticket("PAY-230"));
-    fixture.press(KeyCode::Char('p'));
-    assert!(fixture.saved().pinned().contains(&target));
-    assert_eq!(fixture.app.notice.as_deref(), Some("Pinned"));
-    fixture.press(KeyCode::Char('p'));
-    assert!(!fixture.saved().pinned().contains(&target));
-    assert_eq!(fixture.app.notice.as_deref(), Some("Unpinned"));
-}
+// ---- copy, open ------------------------------------------------------
 
 #[test]
 fn y_copies_the_link_or_says_it_could_not() {
@@ -752,8 +748,8 @@ fn u_takes_back_each_change_in_turn() {
 fn undo_remembers_at_most_fifty_changes() {
     let mut fixture = Fixture::new(120, 30);
     fixture.select("PAY-230");
-    for _ in 0..52 {
-        fixture.press(KeyCode::Char('p'));
+    for step in 0..52 {
+        fixture.press(KeyCode::Char(if step % 2 == 0 { 'J' } else { 'K' }));
     }
     for _ in 0..50 {
         fixture.press(KeyCode::Char('u'));
@@ -877,17 +873,12 @@ fn keep_mine_overwrites_the_file_and_saves_the_edit() {
 fn esc_leaves_the_conflict_without_saving() {
     let mut fixture = Fixture::new(120, 30);
     fixture.select("PAY-230");
+    let before = fixture.status_name("PAY-230");
     touch_file(&fixture);
-    fixture.press(KeyCode::Char('p'));
+    fixture.press(KeyCode::Char('>'));
     fixture.press(KeyCode::Esc);
     assert!(fixture.app.popup.is_none());
-    assert!(fixture.saved().pinned().len() < 5);
-    assert!(
-        !fixture
-            .saved()
-            .pinned()
-            .contains(&Target::Ticket(fixture.ticket("PAY-230")))
-    );
+    assert_eq!(fixture.status_name("PAY-230"), before);
 }
 
 // ---- mouse ----------------------------------------------------------------

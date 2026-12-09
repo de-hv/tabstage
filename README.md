@@ -21,7 +21,9 @@ the keys for the pane you are in. Everything has a key. The mouse works too.
   and spikes; a story holds tasks, bugs and spikes; the rest hold nothing. Three levels at most.
 - **Notes:** standalone Markdown notes sit in a profile beside its tickets. A note that
   mentions a ticket key shows up in that ticket's detail.
-- **Pinned:** pin any ticket or note, from any profile, to keep it one key away.
+- **Profiles column:** every profile is one row with its color and ticket count; moving
+  through them switches the profile live. Create, rename, recolor, reorder, bind a browser to
+  and delete profiles without opening Settings.
 - **Open in the browser:** <kbd>o</kbd> opens a ticket's link in its profile's browser and
   focuses the tab when it is already open. This works on macOS for Safari and Chromium browsers
   (Chrome, Edge, Brave, Vivaldi, Arc) through AppleScript. Firefox and Linux browsers do not
@@ -40,17 +42,19 @@ footer.
 
 | Pane | Key | Holds |
 | --- | --- | --- |
-| Pinned | <kbd>1</kbd> | Pinned tickets and notes of every profile. |
-| Tickets | <kbd>2</kbd> | The profile's tickets by nesting, then its notes. |
-| Detail | <kbd>3</kbd> | The selected item: fields, note, sub-tickets, mentions. |
+| Profiles | <kbd>1</kbd> | One row per profile: color dot, name, ticket count. The active one is selected. |
+| Tickets | <kbd>2</kbd> | The profile's tickets by nesting, with their `#tags`, then its notes. |
+| Detail | <kbd>3</kbd> | The selected item: fields, note, sub-tickets, mentions. Titled with its key. |
 
 <kbd>Tab</kbd> moves to the next pane. Click a pane to focus it, a row to select it, a
 double-click to open it, and a footer hint to run it. The layout follows the terminal's width
 and changes live when you resize:
 
-- 100 columns or more: three panes. <kbd>Ctrl \</kbd> hides the pinned pane.
-- 80 to 99 columns: two panes. <kbd>Ctrl \</kbd> shows the pinned pane.
-- Fewer than 80 columns: one pane. <kbd>Enter</kbd> opens the detail, <kbd>Esc</kbd> goes back.
+- 100 columns or more: profiles, tickets and detail.
+- 80 to 99 columns: tickets and detail. <kbd>1</kbd> lists the profiles in a popup;
+  <kbd>[</kbd> and <kbd>]</kbd> cycle them.
+- Fewer than 80 columns: one pane; <kbd>1</kbd>, <kbd>2</kbd> and <kbd>3</kbd> switch panes.
+  <kbd>Enter</kbd> opens the detail, <kbd>Esc</kbd> goes back.
 
 ## Keys
 
@@ -64,8 +68,7 @@ palette (<kbd>:</kbd> or <kbd>Ctrl K</kbd>) runs any action by name. This table 
 | <kbd>l</kbd> · <kbd>→</kbd> / <kbd>h</kbd> · <kbd>←</kbd> | Expand, or go to first child / collapse, or go to parent (tickets and lane headers) |
 | <kbd>g</kbd> / <kbd>G</kbd> | Go to first / last |
 | <kbd>Tab</kbd> | Next pane |
-| <kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd> | Focus pinned / tickets / detail |
-| <kbd>Ctrl \</kbd> | Show or hide pinned |
+| <kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd> | Focus profiles / tickets / detail |
 | <kbd>⏎</kbd> | Open detail, jump, or edit note; folds a lane header |
 | <kbd>Esc</kbd> | Close, clear filter, or go back |
 | <kbd>o</kbd> | Open link in browser |
@@ -78,10 +81,10 @@ palette (<kbd>:</kbd> or <kbd>Ctrl K</kbd>) runs any action by name. This table 
 | <kbd>f</kbd> | Follow a link in the note (detail pane) |
 | <kbd>r</kbd> | Rename |
 | <kbd>L</kbd> | Edit link |
-| <kbd>K</kbd> | Edit key |
+| <kbd>#</kbd> | Edit key |
 | <kbd>y</kbd> | Copy link |
-| <kbd>p</kbd> | Pin or unpin |
-| <kbd>m</kbd> | Move to… |
+| <kbd>m</kbd> | Move to another parent or profile (long lists filter as you type) |
+| <kbd>J</kbd> / <kbd>K</kbd> | Move the item down / up among its neighbours: its status lane, its siblings, or the notes (tickets pane) |
 | <kbd>d</kbd> | Delete |
 | <kbd>a</kbd> | Add ticket or note beside |
 | <kbd>A</kbd> | Add sub-ticket |
@@ -95,7 +98,11 @@ palette (<kbd>:</kbd> or <kbd>Ctrl K</kbd>) runs any action by name. This table 
 | <kbd>?</kbd> | Help |
 | <kbd>q</kbd> · <kbd>Ctrl C</kbd> | Quit |
 
-Item keys work in any pane, on the selected item. Delete asks first (<kbd>y</kbd> confirms) and
+In the profiles pane: <kbd>a</kbd> new profile, <kbd>r</kbd> rename, <kbd>d</kbd> delete (asks who
+takes its tickets), <kbd>J</kbd> / <kbd>K</kbd> reorder, <kbd>c</kbd> color (<kbd>#</kbd> for a hex), <kbd>b</kbd>
+browser, <kbd>⏎</kbd> / <kbd>l</kbd> go to the tickets.
+
+Item keys work in the tickets and detail panes, on the selected item. Delete asks first (<kbd>y</kbd> confirms) and
 <kbd>u</kbd> undoes the last change.
 
 In the note editor <kbd>Esc</kbd>, <kbd>Ctrl S</kbd> or <kbd>Alt ⏎</kbd> save, and <kbd>Ctrl G</kbd>

@@ -227,6 +227,12 @@ pub fn render(frame: &mut Frame, app: &App) {
     let Some(state) = &app.settings else {
         return;
     };
+    if state.overlay {
+        if let Some(dialog) = &state.dialog {
+            render_popup(frame, app, &dialog.popup);
+        }
+        return;
+    }
     let theme = &app.theme;
     let area = panel(frame.area());
     frame.render_widget(Clear, area);

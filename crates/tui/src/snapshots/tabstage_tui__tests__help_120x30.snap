@@ -2,33 +2,33 @@
 source: crates/tui/src/tests.rs
 expression: fixture.screen()
 ---
- tabstage   Trabajo  Cliente Acme  Personal   [ ]                                                workspace.json · saved
-┌ [1] pinned ────────────────┬ [2] Trabajo · 23 ──────────────────────────────┬ [3] detail ────────────────────────────┐
-│ v2┌ keys ────────────────────────────────────────────────────────────────────────────────────────────────────────┐   │
-│ 🔥│ Move                                                   Create                                                │   │
-│ ≡ │ Move down                                      j · ↓   Add ticket or note beside                          a  │   │
-│ ✗ │ Move up                                        k · ↑   Add sub-ticket                                     A  │   │
+ tabstage                                                                                        workspace.json · saved
+┌ [1] profiles ──────┬ [2] Trabajo · 23 ──────────────────────────────────────┬ [3] OPS-43 ────────────────────────────┐
+│ ● ┌ keys ────────────────────────────────────────────────────────────────────────────────────────────────────────┐   │
+│ ● │ Move                                                   Create                                                │   │
+│ ● │ Move down                                      j · ↓   Add ticket or note beside                          a  │   │
+│   │ Move up                                        k · ↑   Add sub-ticket                                     A  │   │
 │   │ Expand, or go to first child                   l · →   New status                                         S  │   │
 │   │ Collapse, or go to parent                      h · ←   New note                                           n  │r… │
 │   │ Go to first                                        g   Undo                                               u  │   │
 │   │ Go to last                                         G                                                         │   │
-│   │                                                        Find                                                  │it │
-│   │ Panes                                                  Filter                                             /  │   │
-│   │ Next pane                                        Tab   Command palette                               ^K · :  │   │
-│   │ Focus pinned                                       1   Previous profile                                   [  │   │
-│   │ Focus tickets                                      2   Next profile                                       ]  │   │
-│   │ Focus detail                                       3                                                         │   │
-│   │ Show or hide pinned                               ^\   App                                                   │   │
-│   │ Open detail, jump, or edit note                    ⏎   Settings                                           ,  │   │
-│   │ Close, clear filter, or go back                  Esc   Help                                               ?  │   │
-│   │                                                        Quit                                               q  │   │
-│   │ Item                                                                                                         │   │
-│   │ Open link in browser                               o                                                         │   │
-│   │ Set status                                         s                                                         │   │
-│   │ Previous status                                    <                                                         │   │
-│   │ Next status                                        >                                                         │   │
+│   │                                                        Profiles                                              │it │
+│   │ Panes                                                  New profile                                        a  │   │
+│   │ Next pane                                        Tab   Rename profile                                     r  │   │
+│   │ Focus profiles                                     1   Delete profile                                     d  │   │
+│   │ Focus tickets                                      2   Profile color                                      c  │   │
+│   │ Focus detail                                       3   Profile browser                                    b  │   │
+│   │ Open detail, or edit note                          ⏎   Move profile down                                  J  │   │
+│   │ Close, clear filter, or go back                  Esc   Move profile up                                    K  │   │
+│   │                                                                                                              │   │
+│   │ Item                                                   Find                                                  │   │
+│   │ Open link in browser                               o   Filter                                             /  │   │
+│   │ Set status                                         s   Command palette                               ^K · :  │   │
+│   │ Previous status                                    <   Previous profile                                   [  │   │
+│   │ Next status                                        >   Next profile                                       ]  │   │
 │   │ Edit tags                                          t                                                         │   │
+│   │ Change type                                        T   App                                                   │   │
 │   │ ? or Esc closes · j/k scrolls                                                                                │   │
 │   └──────────────────────────────────────────────────────────────────────────────────────────────────────────────┘   │
-└────────────────────────────┴────────────────────────────────────────────────┴────────────────────────────────────────┘
- j/k move  h/l fold  ⏎ open  o open link  s status  a add  A sub-ticket  / filter  ? help
+└────────────────────┴────────────────────────────────────────────────────────┴────────────────────────────────────────┘
+ j/k move  h/l fold  ⏎ open  o open link  s status  m move to  a add  A sub-ticket  / filter  ? help

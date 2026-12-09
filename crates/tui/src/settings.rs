@@ -99,6 +99,9 @@ pub struct Settings {
     pub dialog: Option<Dialog>,
     pub help: bool,
     pub help_scroll: Cell<usize>,
+    /// Only the dialog is shown, over the main screen: the profiles pane
+    /// uses the dialogs of this panel without opening it.
+    pub overlay: bool,
     /// First row of the content drawn, kept so the cursor stays in view.
     pub offset: Cell<usize>,
 }
@@ -112,6 +115,7 @@ impl Settings {
             dialog: None,
             help: false,
             help_scroll: Cell::new(0),
+            overlay: false,
             offset: Cell::new(0),
         }
     }

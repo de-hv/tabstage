@@ -2,33 +2,33 @@
 source: crates/tui/src/tests/notes.rs
 expression: fixture.screen()
 ---
- tabstage   Trabajo  Cliente Acme  Personal   [ ]                                                workspace.json · saved
-┌ [1] pinned ────────────────┬ [2] Trabajo · 23 ──────────────────────────────┬ [3] detail ────────────────────────────┐
-│ v2 PAY-200 Ch…      In Dev │   ▾ ◆ WEB-100 Onboarding revamp            0/2 │ Standup notes                          │
-│ 🔥 PAY-231 Do…      In STG │     ▾ ■ WEB-101 Welcome ema… 1/2        In STG │ ≡ note · Trabajo                       │
-│ ≡ Standup notes            │         □ WEB-102 Copy in Spani… Ready to PROD │                                        │
-│ ✗ ACM-5 Layou… In Progress │         □ WEB-103 Email templates              │ ── note                                │
-│                            │       ■ WEB-106 Progress checkl…        In Dev │ ## Mon 8 Dec                           │
-│                            │     □ DATA-7 Weekly revenue export             │ - PAY-210 in TEST                      │
-│                            │ ▾ In Dev · 2                                   │ - Blocked on PSP sandbox (PAY-223)     │
-│                            │   ▾ v2 PAY-200 Checkout v2                 1/5 │                                        │
-│                            │     ▾ ■ PAY-210 Saved cards  1/3       In TEST │ ## Fri 5 Dec                           │
-│                            │         □ PAY-211 Tokenize card… Ready to PROD │ - Shipped WEB-102                      │
-│                            │         □ PAY-212 Card list UI                 │ - one more line                        │
-│                            │         ✗ PAY-213 Expired cards…        In Dev │                                        │
-│                            │     ▾ ■ PAY-220 Apple Pay    0/3   In Progress │ Esc or Ctrl+S saves · Ctrl+G discards… │
-│                            │         □ PAY-221 Merchant ID s…  Ready to STG │                                        │
-│                            │         □ PAY-222 Payment sheet button         │                                        │
-│                            │         □ PAY-223 Domain verifi…         To Do │                                        │
-│                            │       □ PAY-230 Load test check…         To Do │                                        │
-│                            │       🔥 PAY-231 Double charge …        In STG │                                        │
-│                            │       ◇ PAY-232 Evaluate 3DS2 p… Ready to PROD │                                        │
-│                            │   ▾ ■ OPS-40 Migrate CI to new runners     0/2 │                                        │
-│                            │       □ OPS-41 Cache dependenci…  Ready to STG │                                        │
-│                            │       🐞 OPS-42 Flaky e2e on Sa…       In TEST │                                        │
-│                            │ ▾ Ready to STG · 1                             │                                        │
-│                            │     ✗ WEB-120 Footer overlaps the cookie bann… │                                        │
-│                            │ ── notes                                       │                                        │
-│                            │   ≡ Standup notes                              │                                        │
-└────────────────────────────┴────────────────────────────────────────────────┴────────────────────────────────────────┘
+ tabstage                                                                                        workspace.json · saved
+┌ [1] profiles ──────┬ [2] Trabajo · 23 ──────────────────────────────────────┬ [3] detail ────────────────────────────┐
+│ ● Trabajo       23 │   ▾ ◆ WEB-100 Onboarding revamp #frontend          0/2 │ Standup notes                          │
+│ ● Cliente Acme   7 │     ▾ ■ WEB-101 Welcome email series 1/2        In STG │ ≡ note · Trabajo                       │
+│ ● Personal       6 │         □ WEB-102 Copy in Spanish        Ready to PROD │                                        │
+│                    │         □ WEB-103 Email templates #frontend            │ ── note                                │
+│                    │       ■ WEB-106 Progress checklist +1           In Dev │ ## Mon 8 Dec                           │
+│                    │     □ DATA-7 Weekly revenue export #data               │ - PAY-210 in TEST                      │
+│                    │ ▾ In Dev · 2                                           │ - Blocked on PSP sandbox (PAY-223)     │
+│                    │   ▾ v2 PAY-200 Checkout v2 #backend #frontend      1/5 │                                        │
+│                    │     ▾ ■ PAY-210 Saved cards #backend 1/3       In TEST │ ## Fri 5 Dec                           │
+│                    │         □ PAY-211 Tokenize card on s… +1 Ready to PROD │ - Shipped WEB-102                      │
+│                    │         □ PAY-212 Card list UI #frontend               │ - one more line                        │
+│                    │         ✗ PAY-213 Expired cards are … +2        In Dev │                                        │
+│                    │     ▾ ■ PAY-220 Apple Pay #mobile    0/3   In Progress │ Esc or Ctrl+S saves · Ctrl+G discards… │
+│                    │         □ PAY-221 Merchant ID setup +1    Ready to STG │                                        │
+│                    │         □ PAY-222 Payment sheet button #frontend +1    │                                        │
+│                    │         □ PAY-223 Domain verificatio… +1         To Do │                                        │
+│                    │       □ PAY-230 Load test checkout +1            To Do │                                        │
+│                    │       🔥 PAY-231 Double charge on re… +2        In STG │                                        │
+│                    │       ◇ PAY-232 Evaluate 3DS2 provider   Ready to PROD │                                        │
+│                    │   ▾ ■ OPS-40 Migrate CI to new runners #tech debt  0/2 │                                        │
+│                    │       □ OPS-41 Cache dependencies +1      Ready to STG │                                        │
+│                    │       🐞 OPS-42 Flaky e2e on Safari +1         In TEST │                                        │
+│                    │ ▾ Ready to STG · 1                                     │                                        │
+│                    │     ✗ WEB-120 Footer overlaps the cookie banner +1     │                                        │
+│                    │ ── notes                                               │                                        │
+│                    │   ≡ Standup notes                                      │                                        │
+└────────────────────┴────────────────────────────────────────────────────────┴────────────────────────────────────────┘
  Esc save  Ctrl+S save  Ctrl+G discard

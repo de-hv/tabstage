@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use tabstage_core::{Note, NoteId, Profile, Status, StatusId, Target, Ticket, TicketId, Workspace};
+use tabstage_core::{Note, NoteId, Profile, Status, StatusId, Ticket, TicketId, Workspace};
 
 /// Longest status column, in cells.
 pub const STATUS_MAX_WIDTH: usize = 14;
@@ -283,40 +283,6 @@ pub fn status_width<'a>(statuses: impl IntoIterator<Item = Option<&'a Status>>) 
         .max()
         .unwrap_or(0)
         .min(STATUS_MAX_WIDTH)
-}
-
-/// A pinned item that still exists, with what the sidebar shows of it.
-pub enum Pinned<'a> {
-    Ticket {
-        ticket: &'a Ticket,
-        status: Option<&'a Status>,
-    },
-    Note(&'a Note),
-}
-
-/// The pinned items that still exist, in order.
-pub fn pinned_items(workspace: &Workspace) -> Vec<(Target, Pinned<'_>)> {
-    workspace
-        .pinned()
-        .iter()
-        .filter_map(|target| match *target {
-            Target::Ticket(id) => workspace.ticket(id).map(|found| {
-                (
-                    *target,
-                    Pinned::Ticket {
-                        ticket: found.ticket,
-                        status: found
-                            .ticket
-                            .status
-                            .and_then(|status| workspace.status(status)),
-                    },
-                )
-            }),
-            Target::Note(id) => workspace
-                .note(id)
-                .map(|(_, note)| (*target, Pinned::Note(note))),
-        })
-        .collect()
 }
 
 /// The notes that mention a ticket's key, in any profile.

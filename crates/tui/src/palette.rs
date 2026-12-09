@@ -63,22 +63,12 @@ impl Hit {
 struct Candidate {
     hit: Hit,
     text: String,
-    /// Pinned items first, then the profile on screen, then the others.
+    /// The profile on screen first, then the others.
     rank: usize,
 }
 
 fn candidates(workspace: &Workspace, profile: Option<ProfileId>) -> Vec<Candidate> {
-    let pinned = workspace.pinned();
-    let rank = |target: Target, owner: ProfileId| {
-        pinned
-            .iter()
-            .position(|item| *item == target)
-            .unwrap_or(if Some(owner) == profile {
-                pinned.len()
-            } else {
-                pinned.len() + 1
-            })
-    };
+    let rank = |owner: ProfileId| usize::from(Some(owner) != profile);
     let mut items = Vec::new();
     for owner in workspace.profiles() {
         let mut stack: Vec<(&Ticket, Option<&Ticket>)> = owner
@@ -119,7 +109,7 @@ fn candidates(workspace: &Workspace, profile: Option<ProfileId>) -> Vec<Candidat
             .collect::<Vec<_>>()
             .join(" ");
             items.push(Candidate {
-                rank: rank(Target::Ticket(ticket.id), owner.id),
+                rank: rank(owner.id),
                 hit: Hit::Ticket {
                     id: ticket.id,
                     kind: ticket.kind,
@@ -136,7 +126,7 @@ fn candidates(workspace: &Workspace, profile: Option<ProfileId>) -> Vec<Candidat
     for owner in workspace.profiles() {
         for note in &owner.notes {
             items.push(Candidate {
-                rank: rank(Target::Note(note.id), owner.id),
+                rank: rank(owner.id),
                 hit: Hit::Note {
                     id: note.id,
                     icon: note.icon.clone(),

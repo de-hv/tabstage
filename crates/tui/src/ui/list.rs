@@ -1,4 +1,4 @@
-//! The tickets pane (lanes, nested tickets, notes) and the pinned pane.
+//! The tickets pane (lanes, nested tickets, notes) and the profiles pane.
 
 use std::cell::Cell;
 
@@ -9,10 +9,10 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use tabstage_core::{Icon, Note, Status, Ticket, TicketKind, Workspace};
 
-use super::text::{filled, fit, pad, pad_left, spans_width};
+use super::text::{filled, fit, pad, pad_left, spans_width, width};
 use crate::app::{App, Pane};
 use crate::theme::Theme;
-use crate::tree::{self, Pinned, Row};
+use crate::tree::{self, Row};
 
 /// The glyph of a kind in its color, or the custom icon when the item has
 /// one (icons from the desktop icon set have no terminal form and fall back
@@ -70,16 +70,71 @@ struct Parts {
     left: Vec<Span<'static>>,
     title: String,
     title_style: Style,
+    /// `#name` of each tag, in its color, shown after the title.
+    tags: Vec<(String, Style)>,
     right: Vec<Span<'static>>,
 }
 
-fn assemble(parts: Parts, cells: usize, fill: Style) -> Line<'static> {
+/// Title chars kept before the `+N` of hidden tags gives up its room.
+const MIN_TITLE: usize = 8;
+
+/// The title and its tags in `room` cells. Tags go first when it is tight,
+/// from the last one, leaving `+N`; then the title is cut with `…`, down to
+/// `MIN_TITLE` chars before `+N` goes too.
+pub fn title_with_tags(
+    theme: &Theme,
+    title: &str,
+    title_style: Style,
+    tags: &[(String, Style)],
+    room: usize,
+) -> Vec<Span<'static>> {
+    let title_cells = width(title);
+    let more = |shown: usize| format!(" +{}", tags.len() - shown);
+    let tags_cells = |shown: usize| {
+        let own: usize = tags[..shown].iter().map(|(name, _)| 1 + width(name)).sum();
+        own + if shown < tags.len() {
+            width(&more(shown))
+        } else {
+            0
+        }
+    };
+    let fits = (0..=tags.len())
+        .rev()
+        .find(|shown| title_cells + tags_cells(*shown) <= room);
+    let (shown, show_more, title_room) = match fits {
+        Some(shown) => (shown, shown < tags.len(), title_cells),
+        None => {
+            let left = room.saturating_sub(tags_cells(0));
+            if !tags.is_empty() && left >= MIN_TITLE.min(title_cells) {
+                (0, true, left)
+            } else {
+                (0, false, room)
+            }
+        }
+    };
+    let mut spans = vec![Span::styled(fit(title, title_room), title_style)];
+    for (name, style) in &tags[..shown] {
+        spans.push(Span::raw(" "));
+        spans.push(Span::styled(name.clone(), *style));
+    }
+    if show_more {
+        spans.push(dim(theme, more(shown)));
+    }
+    let used = spans_width(&spans);
+    spans.push(Span::raw(" ".repeat(room.saturating_sub(used))));
+    spans
+}
+
+fn assemble(theme: &Theme, parts: Parts, cells: usize, fill: Style) -> Line<'static> {
     let fixed = spans_width(&parts.left) + spans_width(&parts.right) + 1;
     let room = cells.saturating_sub(fixed);
     let mut spans = parts.left;
-    spans.push(Span::styled(
-        pad(&fit(&parts.title, room), room),
+    spans.extend(title_with_tags(
+        theme,
+        &parts.title,
         parts.title_style,
+        &parts.tags,
+        room,
     ));
     spans.extend(parts.right);
     spans.push(Span::raw(" "));
@@ -97,6 +152,16 @@ struct Band {
     fill: Style,
     /// Cells of the status column in this list.
     column: usize,
+}
+
+fn count_text(workspace: &Workspace, ticket: &Ticket) -> Option<String> {
+    (!ticket.children.is_empty()).then(|| {
+        format!(
+            "{}/{}",
+            tree::done_count(workspace, ticket),
+            ticket.children.len()
+        )
+    })
 }
 
 fn ticket_row(
@@ -120,12 +185,7 @@ fn ticket_row(
         left.push(Span::raw(" "));
     }
     let mut right = Vec::new();
-    if !ticket.children.is_empty() {
-        let count = format!(
-            "{}/{}",
-            tree::done_count(workspace, ticket),
-            ticket.children.len()
-        );
+    if let Some(count) = count_text(workspace, ticket) {
         right.push(Span::raw(" "));
         right.push(dim(theme, count));
     }
@@ -137,11 +197,24 @@ fn ticket_row(
         right.push(Span::raw(" "));
         right.push(status_word(theme, Some(status), band.column));
     }
+    let tags = ticket
+        .tags
+        .iter()
+        .filter_map(|tag| workspace.tag(*tag))
+        .map(|tag| {
+            (
+                format!("#{}", tag.name),
+                Style::new().fg(theme.color(tag.color)),
+            )
+        })
+        .collect();
     assemble(
+        theme,
         Parts {
             left,
             title: ticket.title.clone(),
             title_style: Style::new(),
+            tags,
             right,
         },
         band.cells,
@@ -178,6 +251,7 @@ fn lane_row(
 
 fn note_row(theme: &Theme, note: &Note, cells: usize, fill: Style) -> Line<'static> {
     assemble(
+        theme,
         Parts {
             left: vec![
                 Span::raw("   "),
@@ -186,6 +260,7 @@ fn note_row(theme: &Theme, note: &Note, cells: usize, fill: Style) -> Line<'stat
             ],
             title: note.title.clone(),
             title_style: Style::new(),
+            tags: Vec::new(),
             right: Vec::new(),
         },
         cells,
@@ -301,86 +376,40 @@ pub fn render_tickets(frame: &mut Frame, area: Rect, app: &App) {
     paint(frame, area, lines, Style::new());
 }
 
-pub fn render_pins(frame: &mut Frame, area: Rect, app: &App) {
+pub fn render_profiles(frame: &mut Frame, area: Rect, app: &App) {
     let theme = &app.theme;
-    let workspace = &app.snapshot.workspace;
-    let items = tree::pinned_items(workspace);
-    if items.is_empty() {
-        frame.render_widget(
-            Paragraph::new(Line::styled(
-                " No pinned items · p pins one",
-                Style::new().fg(theme.dim),
-            )),
-            area,
-        );
-        return;
-    }
-    let at = app.pin_cursor();
+    let profiles = app.snapshot.workspace.profiles();
     let height = usize::from(area.height);
-    let start = keep_visible(&app.pins_offset, at, items.len(), height);
+    let start = keep_visible(&app.profiles_offset, app.profile, profiles.len(), height);
     let cells = usize::from(area.width);
-    let band = if app.pane() == Pane::Pinned {
+    let band = if app.pane() == Pane::Profiles {
         theme.sel_focus
     } else {
         theme.sel
     };
-    let column = tree::status_width(items.iter().map(|(_, item)| match item {
-        Pinned::Ticket { status, .. } => *status,
-        Pinned::Note(_) => None,
-    }));
-    let lines = items
+    let lines = profiles
         .iter()
         .enumerate()
         .skip(start)
         .take(height)
-        .map(|(index, (_, item))| {
-            let fill = if index == at {
+        .map(|(index, profile)| {
+            let fill = if index == app.profile {
                 Style::new().bg(band)
             } else {
                 Style::new()
             };
-            match item {
-                Pinned::Ticket { ticket, status } => {
-                    let mut left = vec![
-                        Span::raw(" "),
-                        glyph(theme, ticket.kind, ticket.icon.as_ref()),
-                        Span::raw(" "),
-                    ];
-                    if let Some(key) = &ticket.key {
-                        left.push(dim(theme, key.clone()));
-                        left.push(Span::raw(" "));
-                    }
-                    let mut right = Vec::new();
-                    if status.is_some() {
-                        right.push(Span::raw(" "));
-                        right.push(status_word(theme, *status, column));
-                    }
-                    assemble(
-                        Parts {
-                            left,
-                            title: ticket.title.clone(),
-                            title_style: Style::new(),
-                            right,
-                        },
-                        cells,
-                        fill,
-                    )
-                }
-                Pinned::Note(note) => assemble(
-                    Parts {
-                        left: vec![
-                            Span::raw(" "),
-                            note_glyph(theme, note.icon.as_ref()),
-                            Span::raw(" "),
-                        ],
-                        title: note.title.clone(),
-                        title_style: Style::new(),
-                        right: Vec::new(),
-                    },
-                    cells,
-                    fill,
-                ),
-            }
+            let count = tree::count_all(&profile.tickets).to_string();
+            let left = vec![
+                Span::raw(" "),
+                Span::styled("●", Style::new().fg(theme.color(profile.color))),
+                Span::raw(" "),
+            ];
+            let room = cells.saturating_sub(spans_width(&left) + width(&count) + 2);
+            let mut spans = left;
+            spans.push(Span::raw(pad(&fit(&profile.name, room), room)));
+            spans.push(Span::raw(" "));
+            spans.push(dim(theme, count));
+            filled(spans, cells, fill)
         })
         .collect();
     paint(frame, area, lines, Style::new());

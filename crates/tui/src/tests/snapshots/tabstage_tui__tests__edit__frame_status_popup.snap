@@ -2,33 +2,33 @@
 source: crates/tui/src/tests/edit.rs
 expression: fixture.screen()
 ---
- tabstage   Trabajo  Cliente Acme  Personal   [ ]                                                workspace.json · saved
-┌ [1] pinned ────────────────┬ [2] Trabajo · 23 ──────────────────────────────┬ [3] detail ────────────────────────────┐
-│ v2 PAY-200 Ch…      In Dev │ ▾ To Do · 1                                    │ Double charge on retry                 │
-│ 🔥 PAY-231 Do…      In STG │     ◇ OPS-43 Evaluate Sentry replay            │ ✗ bug · PAY-231 · in PAY-200           │
-│ ≡ Standup notes            │ ▾ In Progress · 2                              │                                        │
-│ ✗ ACM-5 Layou… In Progress │   ▾ ◆ WEB-100 Onboarding revamp            0/2 │ status    In STG                       │
-│                            │     ▾ ■ WEB-101 Welcome ema… 1/2        In STG │ tags      #urgent #backend             │
-│                            │         □ WEB-102 Copy in Spani… Ready to PROD │ link      https://jira.example.com/br… │
-│                            │         □ WEB-103 Email templates              │ opens in  no browser · Trabajo         │
-│                            │       ■ W┌ status ──────────────────────────────┐                                       │
-│                            │     □ DAT│ 1 To Do                              │── note                         e edit │
-│                            │ ▾ In Dev │ 2 In Progress                        │Repro                                  │
-│                            │   ▾ v2 PA│ 3 In Dev                             │Retry after a 504 from the PSP.        │
-│                            │     ▾ ■ P│ 4 In TEST                            │                                       │
-│                            │         □│ 5 Ready to STG                       │Fix                                    │
-│                            │         □│ 6 In STG ●                           │Idempotency key per attempt. Verified  │
-│                            │         ✗│ 7 Ready to PROD                      │in STG with 200 retries.               │
-│                            │     ▾ ■ P│ 0 none                               │                                       │
-│                            │         □│ n + new status…                      │── mentioned in                        │
-│                            │         □│ j/k · 1–9 set · 0 clear · n new · Esc│≡ Retro ideas                          │
-│                            │         □└──────────────────────────────────────┘                                       │
-│                            │       □ PAY-230 Load test check…         To Do │                                        │
-│                            │       🔥 PAY-231 Double charge …        In STG │                                        │
-│                            │       ◇ PAY-232 Evaluate 3DS2 p… Ready to PROD │                                        │
-│                            │   ▾ ■ OPS-40 Migrate CI to new runners     0/2 │                                        │
-│                            │       □ OPS-41 Cache dependenci…  Ready to STG │                                        │
-│                            │       🐞 OPS-42 Flaky e2e on Sa…       In TEST │                                        │
-│                            │ ▾ Ready to STG · 1                             │                                        │
-└────────────────────────────┴────────────────────────────────────────────────┴────────────────────────────────────────┘
- j/k move  h/l fold  ⏎ open  o open link  s status  a add  A sub-ticket  / filter  ? help
+ tabstage                                                                                        workspace.json · saved
+┌ [1] profiles ──────┬ [2] Trabajo · 23 ──────────────────────────────────────┬ [3] PAY-231 ───────────────────────────┐
+│ ● Trabajo       23 │ ▾ To Do · 1                                            │ Double charge on retry                 │
+│ ● Cliente Acme   7 │     ◇ OPS-43 Evaluate Sentry replay                    │ ✗ bug · PAY-231 · in PAY-200           │
+│ ● Personal       6 │ ▾ In Progress · 2                                      │                                        │
+│                    │   ▾ ◆ WEB-100 Onboarding revamp #frontend          0/2 │ status    In STG                       │
+│                    │     ▾ ■ WEB-101 Welcome email series 1/2        In STG │ tags      #urgent #backend             │
+│                    │         □ WEB-102 Copy in Spanish        Ready to PROD │ link      https://jira.example.com/br… │
+│                    │         □ WEB-103 Email templates #frontend            │ opens in  no browser · Trabajo         │
+│                    │       ■ WEB-106 P┌ status ──────────────────────────────┐                                       │
+│                    │     □ DATA-7 Week│ 1 To Do                              │── note                         e edit │
+│                    │ ▾ In Dev · 2     │ 2 In Progress                        │Repro                                  │
+│                    │   ▾ v2 PAY-200 Ch│ 3 In Dev                             │Retry after a 504 from the PSP.        │
+│                    │     ▾ ■ PAY-210 S│ 4 In TEST                            │                                       │
+│                    │         □ PAY-211│ 5 Ready to STG                       │Fix                                    │
+│                    │         □ PAY-212│ 6 In STG ●                           │Idempotency key per attempt. Verified  │
+│                    │         ✗ PAY-213│ 7 Ready to PROD                      │in STG with 200 retries.               │
+│                    │     ▾ ■ PAY-220 A│ 0 none                               │                                       │
+│                    │         □ PAY-221│ n + new status…                      │── mentioned in                        │
+│                    │         □ PAY-222│ j/k · 1–9 set · 0 clear · n new · Esc│≡ Retro ideas                          │
+│                    │         □ PAY-223└──────────────────────────────────────┘                                       │
+│                    │       □ PAY-230 Load test checkout +1            To Do │                                        │
+│                    │       🔥 PAY-231 Double charge on re… +2        In STG │                                        │
+│                    │       ◇ PAY-232 Evaluate 3DS2 provider   Ready to PROD │                                        │
+│                    │   ▾ ■ OPS-40 Migrate CI to new runners #tech debt  0/2 │                                        │
+│                    │       □ OPS-41 Cache dependencies +1      Ready to STG │                                        │
+│                    │       🐞 OPS-42 Flaky e2e on Safari +1         In TEST │                                        │
+│                    │ ▾ Ready to STG · 1                                     │                                        │
+└────────────────────┴────────────────────────────────────────────────────────┴────────────────────────────────────────┘
+ j/k move  h/l fold  ⏎ open  o open link  s status  m move to  a add  A sub-ticket  / filter  ? help

@@ -57,6 +57,24 @@ impl App {
         self.settings = Some(state);
     }
 
+    /// Opens a dialog of the profiles section for the active profile, over
+    /// the main screen.
+    pub(super) fn open_profile_dialog(&mut self, action: &str) {
+        let mut state = Settings::new(Section::Profiles, true);
+        state.overlay = true;
+        state.set_at(Section::Profiles, self.profile);
+        match action {
+            "profileNew" => state.dialog = self.add_dialog(Section::Profiles),
+            "profileRename" => self.settings_rename(&mut state),
+            "profileDelete" => state.dialog = self.delete_dialog(&mut state),
+            "profileColor" => state.dialog = self.color_dialog(&state),
+            _ => state.dialog = self.browser_dialog(&state),
+        }
+        if state.dialog.is_some() {
+            self.settings = Some(state);
+        }
+    }
+
     /// Pasted text goes to the prompt of Settings when one is open.
     pub(super) fn settings_paste(&mut self, text: &str) -> bool {
         let Some(settings) = &mut self.settings else {
@@ -79,6 +97,14 @@ impl App {
         };
         let open = self.settings_step(&mut state, key, service);
         self.clamp_cursors(&mut state);
+        if state.overlay && state.dialog.is_none() {
+            let last = self.snapshot.workspace.profiles().len().saturating_sub(1);
+            let at = state.at().min(last);
+            if at != self.profile {
+                self.land_on_profile(at);
+            }
+            return;
+        }
         if open && self.settings.is_none() {
             self.settings = Some(state);
         }

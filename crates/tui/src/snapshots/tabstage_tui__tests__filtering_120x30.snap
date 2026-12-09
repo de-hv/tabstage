@@ -2,33 +2,33 @@
 source: crates/tui/src/tests.rs
 expression: fixture.screen()
 ---
- tabstage   Trabajo  Cliente Acme  Personal   [ ]                                                workspace.json · saved
-┌ [1] pinned ────────────────┬ [2] Trabajo · 23 ──────────────────────────────┬ [3] detail ────────────────────────────┐
-│ v2 PAY-200 Ch…      In Dev │ ▾ In Dev · 1                                   │ Checkout v2                            │
-│ 🔥 PAY-231 Do…      In STG │   ▾ v2 PAY-200 Checkout v2                 1/5 │ ◆ epic · PAY-200 · in Trabajo          │
-│ ≡ Standup notes            │     ▾ ■ PAY-210 Saved cards  1/3       In TEST │                                        │
-│ ✗ ACM-5 Layou… In Progress │         □ PAY-211 Tokenize card… Ready to PROD │ status    In Dev                       │
-│                            │         □ PAY-212 Card list UI                 │ tags      #backend #frontend           │
-│                            │         ✗ PAY-213 Expired cards…        In Dev │ link      https://jira.example.com/br… │
-│                            │                                                │ opens in  no browser · Trabajo         │
-│                            │                                                │                                        │
-│                            │                                                │ ── sub-tickets 1/5 ▰▰▱▱▱▱▱▱▱▱          │
-│                            │                                                │ ■ PAY-210 Saved cards          In TEST │
-│                            │                                                │ ■ PAY-220 Apple Pay        In Progress │
-│                            │                                                │ □ PAY-230 Load test che…         To Do │
-│                            │                                                │ 🔥 PAY-231 Double charg…        In STG │
-│                            │                                                │ ◇ PAY-232 Evaluate 3DS2… Ready to PROD │
-│                            │                                                │                                        │
-│                            │                                                │ ── note                         e edit │
-│                            │                                                │ Goal                                   │
-│                            │                                                │ One-page checkout with saved cards and │
-│                            │                                                │ Apple Pay.                             │
-│                            │                                                │                                        │
-│                            │                                                │ Milestones                             │
-│                            │                                                │ ☑ Kickoff with design                  │
-│                            │                                                │ ☑ API contract signed off              │
-│                            │                                                │ ☐ Rollout plan for EU                  │
-│                            │                                                │ ☐ Load test with QA                    │
-│                            │                                                │                                        │
-└────────────────────────────┴────────────────────────────────────────────────┴────────────────────────────────────────┘
+ tabstage                                                                                        workspace.json · saved
+┌ [1] profiles ──────┬ [2] Trabajo · 23 ──────────────────────────────────────┬ [3] PAY-200 ───────────────────────────┐
+│ ● Trabajo       23 │ ▾ In Dev · 1                                           │ Checkout v2                            │
+│ ● Cliente Acme   7 │   ▾ v2 PAY-200 Checkout v2 #backend #frontend      1/5 │ ◆ epic · PAY-200 · in Trabajo          │
+│ ● Personal       6 │     ▾ ■ PAY-210 Saved cards #backend 1/3       In TEST │                                        │
+│                    │         □ PAY-211 Tokenize card on s… +1 Ready to PROD │ status    In Dev                       │
+│                    │         □ PAY-212 Card list UI #frontend               │ tags      #backend #frontend           │
+│                    │         ✗ PAY-213 Expired cards are … +2        In Dev │ link      https://jira.example.com/br… │
+│                    │                                                        │ opens in  no browser · Trabajo         │
+│                    │                                                        │                                        │
+│                    │                                                        │ ── sub-tickets 1/5 ▰▰▱▱▱▱▱▱▱▱          │
+│                    │                                                        │ ■ PAY-210 Saved cards          In TEST │
+│                    │                                                        │ ■ PAY-220 Apple Pay        In Progress │
+│                    │                                                        │ □ PAY-230 Load test che…         To Do │
+│                    │                                                        │ 🔥 PAY-231 Double charg…        In STG │
+│                    │                                                        │ ◇ PAY-232 Evaluate 3DS2… Ready to PROD │
+│                    │                                                        │                                        │
+│                    │                                                        │ ── note                         e edit │
+│                    │                                                        │ Goal                                   │
+│                    │                                                        │ One-page checkout with saved cards and │
+│                    │                                                        │ Apple Pay.                             │
+│                    │                                                        │                                        │
+│                    │                                                        │ Milestones                             │
+│                    │                                                        │ ☑ Kickoff with design                  │
+│                    │                                                        │ ☑ API contract signed off              │
+│                    │                                                        │ ☐ Rollout plan for EU                  │
+│                    │                                                        │ ☐ Load test with QA                    │
+│                    │                                                        │                                        │
+└────────────────────┴────────────────────────────────────────────────────────┴────────────────────────────────────────┘
  /pay-21                                                                                       Enter keeps · Esc clears

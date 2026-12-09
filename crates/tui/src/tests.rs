@@ -10,6 +10,7 @@ use tabstage_store::FileStore;
 
 use crate::app::{App, Flow, Pane};
 use crate::keymap::{self, Ctx};
+use crate::popup::Popup;
 use crate::prefs::Store;
 use crate::theme::Theme;
 use crate::tree::{Row, RowId};
@@ -154,6 +155,11 @@ impl Fixture {
             .expect("ticket in the fixture")
     }
 
+    fn select_title(&mut self, title: &str) {
+        let id = self.find(|ticket| ticket.title == title);
+        self.app.select(RowId::Ticket(id));
+    }
+
     fn select(&mut self, key: &str) {
         let id = self.ticket(key);
         self.app.select(RowId::Ticket(id));
@@ -222,7 +228,7 @@ fn frame_120x30() {
 }
 
 #[test]
-fn frame_90x30_hides_pinned() {
+fn frame_90x30_hides_the_profiles_column() {
     let fixture = Fixture::new(90, 30);
     insta::assert_snapshot!(fixture.screen());
 }
@@ -479,57 +485,149 @@ fn profile_switch_remembers_the_selection_of_each_profile() {
 fn focus_keys_and_tab_follow_the_visible_panes() {
     let mut fixture = Fixture::new(120, 30);
     fixture.press(KeyCode::Char('1'));
-    assert_eq!(fixture.app.focus, Pane::Pinned);
+    assert_eq!(fixture.app.focus, Pane::Profiles);
     fixture.press(KeyCode::Tab);
     assert_eq!(fixture.app.focus, Pane::Tickets);
     fixture.press(KeyCode::Tab);
     assert_eq!(fixture.app.focus, Pane::Detail);
     fixture.press(KeyCode::Tab);
-    assert_eq!(fixture.app.focus, Pane::Pinned);
+    assert_eq!(fixture.app.focus, Pane::Profiles);
     fixture.press(KeyCode::Char('3'));
     fixture.press(KeyCode::Esc);
     assert_eq!(fixture.app.focus, Pane::Tickets);
 
-    let mut narrow = Fixture::new(90, 30);
-    narrow.press(KeyCode::Char('1'));
-    assert_eq!(narrow.app.focus, Pane::Tickets);
-    narrow.press(KeyCode::Tab);
-    assert_eq!(narrow.app.focus, Pane::Detail);
-    narrow.press(KeyCode::Tab);
-    assert_eq!(narrow.app.focus, Pane::Tickets);
+    let mut medium = Fixture::new(90, 30);
+    medium.press(KeyCode::Tab);
+    assert_eq!(medium.app.focus, Pane::Detail);
+    medium.press(KeyCode::Tab);
+    assert_eq!(medium.app.focus, Pane::Tickets);
 }
 
+// ---- profiles pane --------------------------------------------------------
+
 #[test]
-fn pinned_pane_lists_targets_and_enter_jumps_to_the_item() {
-    let mut fixture = Fixture::new(120, 30);
+fn the_profiles_pane_lists_each_profile_with_its_ticket_count() {
+    let fixture = Fixture::new(120, 30);
     let screen = fixture.screen();
-    assert!(screen.contains("ACM-5"));
-    fixture.press(KeyCode::Char('1'));
-    fixture.press(KeyCode::Char('G'));
-    assert_eq!(fixture.selected_title(), "Layout shift on hero");
-    fixture.press(KeyCode::Enter);
-    assert_eq!(fixture.app.focus, Pane::Tickets);
-    assert_eq!(fixture.app.profile, 1);
-    assert_eq!(fixture.selected_title(), "Layout shift on hero");
+    assert!(screen.contains("[1] profiles"));
+    assert!(screen.contains("● Trabajo"));
+    assert!(screen.contains("● Cliente Acme"));
+    assert!(screen.contains("● Personal"));
+    let line = screen
+        .lines()
+        .find(|line| line.contains("● Personal"))
+        .expect("row");
+    assert!(line.contains("6 │"), "count is right-aligned: {line}");
 }
 
 #[test]
-fn ctrl_backslash_swaps_the_pinned_pane_and_is_remembered() {
+fn j_and_k_in_the_profiles_pane_switch_the_profile_live() {
+    let mut fixture = Fixture::new(120, 30);
+    fixture.press(KeyCode::Char('1'));
+    fixture.press(KeyCode::Char('j'));
+    assert_eq!(fixture.app.profile, 1);
+    assert_eq!(fixture.app.focus, Pane::Profiles);
+    assert!(fixture.screen().contains("[2] Cliente Acme · "));
+    assert_eq!(fixture.selected_title(), "New pricing page");
+    fixture.press(KeyCode::Char('G'));
+    assert_eq!(fixture.app.profile, 2);
+    fixture.press(KeyCode::Char('j'));
+    assert_eq!(fixture.app.profile, 2);
+    fixture.press(KeyCode::Char('g'));
+    assert_eq!(fixture.app.profile, 0);
+}
+
+#[test]
+fn enter_and_l_in_the_profiles_pane_focus_the_tree() {
+    for key in [KeyCode::Enter, KeyCode::Char('l'), KeyCode::Right] {
+        let mut fixture = Fixture::new(120, 30);
+        fixture.press(KeyCode::Char('1'));
+        fixture.press(key);
+        assert_eq!(fixture.app.focus, Pane::Tickets);
+    }
+}
+
+#[test]
+fn clicking_a_profile_selects_it() {
+    let mut fixture = Fixture::new(120, 30);
+    let area = fixture.app.areas().profiles.expect("profiles pane");
+    let inner = crate::layout::inner(area);
+    fixture.click(inner.x + 2, inner.y + 1);
+    assert_eq!(fixture.app.profile, 1);
+    assert_eq!(fixture.app.focus, Pane::Profiles);
+}
+
+#[test]
+fn the_header_has_no_profile_tabs() {
+    let fixture = Fixture::new(120, 30);
+    let header = fixture.screen().lines().next().expect("header").to_owned();
+    assert!(header.starts_with(" tabstage"));
+    assert!(header.ends_with("workspace.json · saved"));
+    assert!(!header.contains("Trabajo"));
+    assert!(!header.contains("[ ]"));
+}
+
+#[test]
+fn the_layout_is_responsive_at_100_90_and_70_columns() {
+    let wide = Fixture::new(100, 30);
+    let areas = wide.app.areas();
+    assert_eq!(areas.profiles.map(|area| area.width), Some(22));
+    assert!(areas.tickets.is_some() && areas.detail.is_some());
+
+    let medium = Fixture::new(99, 30);
+    let areas = medium.app.areas();
+    assert!(areas.profiles.is_none());
+    assert!(areas.tickets.is_some() && areas.detail.is_some());
+    assert!(!medium.screen().contains("[1]"));
+
+    let mut narrow = Fixture::new(70, 20);
+    assert!(narrow.app.areas().profiles.is_none());
+    assert!(narrow.app.areas().detail.is_none());
+    narrow.press(KeyCode::Char('1'));
+    assert_eq!(narrow.app.focus, Pane::Profiles);
+    let areas = narrow.app.areas();
+    assert!(areas.profiles.is_some() && areas.tickets.is_none());
+    assert!(narrow.screen().contains("● Trabajo"));
+    narrow.press(KeyCode::Char('j'));
+    assert_eq!(narrow.app.profile, 1);
+    narrow.press(KeyCode::Esc);
+    assert_eq!(narrow.app.focus, Pane::Tickets);
+}
+
+#[test]
+fn one_lists_the_profiles_in_a_popup_while_the_column_is_hidden() {
+    let mut fixture = Fixture::new(90, 30);
+    fixture.press(KeyCode::Char('1'));
+    assert_eq!(fixture.app.focus, Pane::Tickets);
+    let Some(Popup::List(list)) = &fixture.app.popup else {
+        panic!("expected the profiles list");
+    };
+    assert_eq!(list.title, "profiles");
+    assert_eq!(list.items.len(), 3);
+    fixture.press(KeyCode::Char('3'));
+    assert!(fixture.app.popup.is_none());
+    assert_eq!(fixture.app.profile, 2);
+    assert!(fixture.screen().contains("[2] Personal · "));
+}
+
+#[test]
+fn the_detail_title_is_the_key_of_the_ticket() {
+    let mut fixture = Fixture::new(120, 30);
+    fixture.select("PAY-200");
+    assert!(fixture.screen().contains("[3] PAY-200"));
+    fixture.press(KeyCode::Char('2'));
+    fixture.press(KeyCode::Char(']'));
+    fixture.press(KeyCode::Char(']'));
+    fixture.select_title("Learn ratatui");
+    assert!(fixture.screen().contains("[3] detail"));
+}
+
+#[test]
+fn a_ctrl_backslash_does_nothing_now() {
     let mut fixture = Fixture::new(120, 30);
     let ctrl = KeyEvent::new(KeyCode::Char('\\'), KeyModifiers::CONTROL);
     fixture.app.handle_key(ctrl, &mut fixture.service);
-    assert!(!fixture.app.pins_shown());
-    let app = App::new(
-        fixture.service.snapshot(),
-        Theme::default(),
-        Store::load(fixture.dir.path().join("tui.json")),
-    );
-    assert!(app.prefs.prefs.pins_toggled);
-
-    let mut medium = Fixture::new(90, 30);
-    assert!(!medium.app.pins_shown());
-    medium.app.handle_key(ctrl, &mut medium.service);
-    assert!(medium.app.pins_shown());
+    assert!(fixture.app.areas().profiles.is_some());
 }
 
 #[test]
@@ -539,7 +637,7 @@ fn single_pane_enter_opens_the_detail_and_esc_returns() {
     fixture.press(KeyCode::Enter);
     assert_eq!(fixture.app.focus, Pane::Detail);
     let screen = fixture.screen();
-    assert!(screen.contains("[3] detail"));
+    assert!(screen.contains("[3] OPS-43"));
     assert!(!screen.contains("[2]"));
     assert!(screen.contains("Evaluate Sentry replay"));
     fixture.press(KeyCode::Esc);
@@ -563,6 +661,7 @@ fn footer_hints_follow_the_pane_and_the_lane_header() {
             "⏎ open",
             "o open link",
             "s status",
+            "m move to",
             "a add",
             "A sub-ticket",
             "/ filter",
@@ -588,8 +687,18 @@ fn footer_hints_follow_the_pane_and_the_lane_header() {
         ]
     );
     assert_eq!(
-        hints(Ctx::Pinned, false),
-        ["j/k move", "⏎ open", "o open link", "p unpin", "? help"]
+        hints(Ctx::Profiles, false),
+        [
+            "j/k move",
+            "⏎ open",
+            "a new",
+            "r rename",
+            "d delete",
+            "c color",
+            "b browser",
+            "J/K reorder",
+            "? help"
+        ]
     );
 }
 
@@ -617,7 +726,6 @@ fn every_action_of_the_original_keymap_is_in_the_table() {
         "pane1",
         "pane2",
         "pane3",
-        "togglePins",
         "enter",
         "escape",
         "open",
@@ -632,7 +740,15 @@ fn every_action_of_the_original_keymap_is_in_the_table() {
         "link",
         "key",
         "copy",
-        "pin",
+        "profileNew",
+        "profileRename",
+        "profileDelete",
+        "profileColor",
+        "profileBrowser",
+        "profileUp",
+        "profileDown",
+        "reorderUp",
+        "reorderDown",
         "move",
         "delete",
         "add",
@@ -702,14 +818,6 @@ fn clicking_a_header_or_a_twisty_toggles_it() {
     let y = fixture.row_y(&epic);
     fixture.click(area.x + 1 + 1 + 2, y);
     assert!(fixture.app.rows().len() < rows);
-}
-
-#[test]
-fn clicking_a_profile_tab_switches_profile() {
-    let mut fixture = Fixture::new(120, 30);
-    let (x, _, _) = ui::header::tabs(&fixture.app)[1];
-    fixture.click(x + 1, 0);
-    assert_eq!(fixture.app.profile, 1);
 }
 
 #[test]
@@ -799,12 +907,13 @@ fn every_line_has_the_same_display_width_even_with_emoji_icons() {
 }
 
 mod edit;
+mod layout;
 mod notes;
 mod settings;
 
 #[test]
 fn a_key_means_one_action_in_each_pane() {
-    for pane in [Ctx::Pinned, Ctx::Tickets, Ctx::Detail] {
+    for pane in [Ctx::Profiles, Ctx::Tickets, Ctx::Detail] {
         let mut seen = std::collections::BTreeMap::new();
         for entry in keymap::KEYMAP {
             let applies = entry

@@ -1,4 +1,4 @@
-//! Preferences of this terminal UI: theme, fold state and the pinned pane.
+//! Preferences of this terminal UI: theme and fold state.
 //!
 //! They live in `tui.json` next to `config.json` instead of inside it:
 //! `AppService` owns that file and rewrites it from its own copy, so extra
@@ -21,8 +21,6 @@ pub struct Prefs {
     /// Name of the theme; `None` means the default one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub theme: Option<String>,
-    /// The user swapped the pinned pane from its default for the width.
-    pub pins_toggled: bool,
     /// Fold state of lanes (`lane:<profile>:<status>`) and tickets, by id.
     /// Anything missing is expanded.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]

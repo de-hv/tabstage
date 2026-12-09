@@ -6,7 +6,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 /// Where a key works: the focused pane, or everywhere.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Ctx {
-    Pinned,
+    Profiles,
     Tickets,
     Detail,
     Global,
@@ -99,8 +99,10 @@ impl Entry {
     }
 }
 
-const ITEM: &[Ctx] = &[Ctx::Pinned, Ctx::Tickets, Ctx::Detail];
+const NAV: &[Ctx] = &[Ctx::Profiles, Ctx::Tickets, Ctx::Detail];
+const ITEM: &[Ctx] = &[Ctx::Tickets, Ctx::Detail];
 const TREE: &[Ctx] = &[Ctx::Tickets];
+const PROFILES: &[Ctx] = &[Ctx::Profiles];
 const TREE_DETAIL: &[Ctx] = &[Ctx::Tickets, Ctx::Detail];
 const DETAIL: &[Ctx] = &[Ctx::Detail];
 const GLOBAL: &[Ctx] = &[Ctx::Global];
@@ -110,7 +112,7 @@ pub const QUIT: &str = "quit";
 
 /// Every action, in the order the help lists them.
 pub const KEYMAP: &[Entry] = &[
-    Entry::new("down", &["j", "ArrowDown"], "Move down", "Move", ITEM)
+    Entry::new("down", &["j", "ArrowDown"], "Move down", "Move", NAV)
         .footer()
         .hint(HintSpec {
             keys: Some("j/k"),
@@ -119,7 +121,7 @@ pub const KEYMAP: &[Entry] = &[
         })
         .quiet()
         .done(),
-    Entry::new("up", &["k", "ArrowUp"], "Move up", "Move", ITEM)
+    Entry::new("up", &["k", "ArrowUp"], "Move up", "Move", NAV)
         .quiet()
         .done(),
     Entry::new(
@@ -127,12 +129,13 @@ pub const KEYMAP: &[Entry] = &[
         &["l", "ArrowRight"],
         "Expand, or go to first child",
         "Move",
-        TREE,
+        &[Ctx::Profiles, Ctx::Tickets],
     )
     .footer()
     .hint(HintSpec {
         keys: Some("h/l"),
         label: Some("fold"),
+        panes: Some(TREE),
         ..HintSpec::NONE
     })
     .quiet()
@@ -146,16 +149,16 @@ pub const KEYMAP: &[Entry] = &[
     )
     .quiet()
     .done(),
-    Entry::new("first", &["g"], "Go to first", "Move", ITEM)
+    Entry::new("first", &["g"], "Go to first", "Move", NAV)
         .quiet()
         .done(),
-    Entry::new("last", &["G"], "Go to last", "Move", ITEM)
+    Entry::new("last", &["G"], "Go to last", "Move", NAV)
         .quiet()
         .done(),
     Entry::new("nextPane", &["Tab"], "Next pane", "Panes", GLOBAL)
         .quiet()
         .done(),
-    Entry::new("pane1", &["1"], "Focus pinned", "Panes", GLOBAL)
+    Entry::new("pane1", &["1"], "Focus profiles", "Panes", GLOBAL)
         .quiet()
         .done(),
     Entry::new("pane2", &["2"], "Focus tickets", "Panes", GLOBAL)
@@ -165,19 +168,11 @@ pub const KEYMAP: &[Entry] = &[
         .quiet()
         .done(),
     Entry::new(
-        "togglePins",
-        &["mod+\\"],
-        "Show or hide pinned",
-        "Panes",
-        GLOBAL,
-    )
-    .done(),
-    Entry::new(
         "enter",
         &["Enter"],
-        "Open detail, jump, or edit note",
+        "Open detail, or edit note",
         "Panes",
-        ITEM,
+        NAV,
     )
     .footer()
     .hint(HintSpec {
@@ -195,7 +190,7 @@ pub const KEYMAP: &[Entry] = &[
         &["Escape"],
         "Close, clear filter, or go back",
         "Panes",
-        ITEM,
+        NAV,
     )
     .footer()
     .hint(HintSpec {
@@ -256,17 +251,22 @@ pub const KEYMAP: &[Entry] = &[
             ..HintSpec::NONE
         })
         .done(),
-    Entry::new("key", &["K"], "Edit key", "Item", ITEM).done(),
+    Entry::new("key", &["#"], "Edit key", "Item", ITEM).done(),
     Entry::new("copy", &["y"], "Copy link", "Item", ITEM).done(),
-    Entry::new("pin", &["p"], "Pin or unpin", "Item", ITEM)
-        .footer()
-        .hint(HintSpec {
-            label: Some("unpin"),
-            panes: Some(&[Ctx::Pinned]),
-            ..HintSpec::NONE
-        })
-        .done(),
-    Entry::new("move", &["m"], "Move to…", "Item", ITEM).done(),
+    Entry::new(
+        "move",
+        &["m"],
+        "Move to another parent or profile",
+        "Item",
+        ITEM,
+    )
+    .footer()
+    .hint(HintSpec {
+        label: Some("move to"),
+        panes: Some(TREE),
+        ..HintSpec::NONE
+    })
+    .done(),
     Entry::new("delete", &["d"], "Delete", "Item", ITEM).done(),
     Entry::new(
         "add",
@@ -296,6 +296,82 @@ pub const KEYMAP: &[Entry] = &[
         .done(),
     Entry::new("newStatus", &["S"], "New status", "Create", TREE_DETAIL).done(),
     Entry::new("newNote", &["n"], "New note", "Create", TREE_DETAIL).done(),
+    Entry::new("reorderDown", &["J"], "Move down in its list", "Item", TREE).done(),
+    Entry::new("reorderUp", &["K"], "Move up in its list", "Item", TREE).done(),
+    Entry::new("profileNew", &["a"], "New profile", "Profiles", PROFILES)
+        .footer()
+        .hint(HintSpec {
+            label: Some("new"),
+            ..HintSpec::NONE
+        })
+        .done(),
+    Entry::new(
+        "profileRename",
+        &["r"],
+        "Rename profile",
+        "Profiles",
+        PROFILES,
+    )
+    .footer()
+    .hint(HintSpec {
+        label: Some("rename"),
+        ..HintSpec::NONE
+    })
+    .done(),
+    Entry::new(
+        "profileDelete",
+        &["d"],
+        "Delete profile",
+        "Profiles",
+        PROFILES,
+    )
+    .footer()
+    .hint(HintSpec {
+        label: Some("delete"),
+        ..HintSpec::NONE
+    })
+    .done(),
+    Entry::new(
+        "profileColor",
+        &["c"],
+        "Profile color",
+        "Profiles",
+        PROFILES,
+    )
+    .footer()
+    .hint(HintSpec {
+        label: Some("color"),
+        ..HintSpec::NONE
+    })
+    .done(),
+    Entry::new(
+        "profileBrowser",
+        &["b"],
+        "Profile browser",
+        "Profiles",
+        PROFILES,
+    )
+    .footer()
+    .hint(HintSpec {
+        label: Some("browser"),
+        ..HintSpec::NONE
+    })
+    .done(),
+    Entry::new(
+        "profileDown",
+        &["J"],
+        "Move profile down",
+        "Profiles",
+        PROFILES,
+    )
+    .footer()
+    .hint(HintSpec {
+        keys: Some("J/K"),
+        label: Some("reorder"),
+        ..HintSpec::NONE
+    })
+    .done(),
+    Entry::new("profileUp", &["K"], "Move profile up", "Profiles", PROFILES).done(),
     Entry::new("undo", &["u"], "Undo", "Create", GLOBAL).done(),
     Entry::new("filter", &["/"], "Filter", "Find", TREE)
         .footer()
@@ -457,8 +533,25 @@ pub fn footer_for(pane: Ctx, on_lane: bool) -> Vec<Hint> {
 /// Footer hints from the most to the least worth keeping when the window is
 /// narrow; `help` is always kept.
 const HINT_PRIORITY: &[&str] = &[
-    "enter", "add", "status", "escape", "filter", "addChild", "tags", "editNote", "link", "pin",
-    "open", "expand", "down",
+    "enter",
+    "add",
+    "profileNew",
+    "status",
+    "escape",
+    "filter",
+    "addChild",
+    "tags",
+    "editNote",
+    "link",
+    "move",
+    "profileRename",
+    "profileDelete",
+    "profileColor",
+    "profileDown",
+    "profileBrowser",
+    "open",
+    "expand",
+    "down",
 ];
 
 /// Space between hints.

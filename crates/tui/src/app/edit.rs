@@ -188,7 +188,6 @@ impl App {
             "link" => self.act_text_field("link"),
             "key" => self.act_text_field("key"),
             "copy" => self.act_copy(),
-            "pin" => self.act_pin(service),
             "move" => {
                 if let Some(target) = self.item_or_notice() {
                     let list = popup::move_list(&self.snapshot.workspace, target);
@@ -367,21 +366,6 @@ impl App {
         }
     }
 
-    fn act_pin<S: System>(&mut self, service: &mut AppService<S>) {
-        let Some(target) = self.item_or_notice() else {
-            return;
-        };
-        let pinned = self.snapshot.workspace.pinned().contains(&target);
-        let command = if pinned {
-            Command::Unpin { target }
-        } else {
-            Command::Pin { target }
-        };
-        if self.apply(service, command) {
-            self.notify(if pinned { "Unpinned" } else { "Pinned" });
-        }
-    }
-
     fn act_delete(&mut self) {
         let Some(target) = self.item_or_notice() else {
             return;
@@ -439,7 +423,7 @@ impl App {
                 .cloned()
         });
         if self.apply(service, command) {
-            if let (Some(neighbor), Pane::Tickets) = (neighbor, self.source()) {
+            if let Some(neighbor) = neighbor {
                 self.select(neighbor);
             }
             self.notify("Deleted · u to undo");
@@ -677,6 +661,18 @@ impl App {
             self.popup = Some(Popup::List(list));
             return;
         }
+        if list.filter.is_some() {
+            match key.code {
+                KeyCode::Esc if list.filter_text().is_empty() => return,
+                KeyCode::Enter => {
+                    let index = list.index;
+                    return self.choose(list, index, service);
+                }
+                _ => list.filter_key(key),
+            }
+            self.popup = Some(Popup::List(list));
+            return;
+        }
         match key.code {
             KeyCode::Esc => return,
             KeyCode::Char('j') | KeyCode::Down => list.step(1),
@@ -706,6 +702,18 @@ impl App {
             self.popup = Some(Popup::List(list));
             return;
         };
+        if let Choice::Profile(profile) = item.choice {
+            let at = self
+                .snapshot
+                .workspace
+                .profiles()
+                .iter()
+                .position(|candidate| candidate.id == profile);
+            if let Some(at) = at {
+                self.switch_profile(at);
+            }
+            return;
+        }
         let Some(subject) = list.subject else {
             return;
         };

@@ -29,7 +29,7 @@ Not a tracker replacement: a fast personal layer over the trackers the user alre
 - Profiles hold tickets and notes. Statuses and tags are shared by every profile.
 - Ticket hierarchy follows its kind: an epic holds stories, tasks, bugs or spikes; a story holds tasks, bugs or spikes; the rest hold nothing (three levels at most).
 - Tickets have a key (such as `PAY-214`), a link, a status, any number of tags, an icon, a Markdown note.
-- Pinned items, a search palette, open-in-browser with tab focus.
+- A profiles column, a search palette, open-in-browser with tab focus.
 - Every action must be reachable from the keyboard with a single predefined key; the mouse is an accelerator, never required.
 - No board view.
 

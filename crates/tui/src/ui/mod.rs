@@ -4,7 +4,7 @@ pub mod detail;
 pub mod footer;
 pub mod header;
 mod help;
-mod list;
+pub mod list;
 pub mod palette;
 mod panes;
 pub mod popup;
@@ -54,9 +54,13 @@ fn dim_screen(frame: &mut Frame, theme: &Theme) {
 
 /// Whether what is open covers the screen enough to dim it.
 fn wants_backdrop(app: &App) -> bool {
+    let asking =
+        |popup: Option<&Popup>| matches!(popup, Some(Popup::Palette(_) | Popup::Confirm(_)));
     app.help_open
-        || app.settings.is_some()
-        || matches!(app.popup, Some(Popup::Palette(_) | Popup::Confirm(_)))
+        || app.settings.as_ref().is_some_and(|settings| {
+            !settings.overlay || asking(settings.dialog.as_ref().map(|dialog| &dialog.popup))
+        })
+        || asking(app.popup.as_ref())
 }
 
 /// Draws the whole screen.

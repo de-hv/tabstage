@@ -3,11 +3,11 @@ source: crates/tui/src/tests/settings.rs
 expression: stable(&fixture.screen())
 ---
 <path line>
-┌ [1] pinned ────────────────┬ [2] Trabajo · 23 ──────────────────────────────┬ [3] detail ────────────────────────────┐
-│ v2 PAY-200 Ch…      In Dev │ ▾ To Do · 1                                    │ Evaluate Sentry replay                 │
-│ 🔥 PAY-231 Do…      In STG │     ◇ OPS-43 Evaluate Sentry replay            │ ◇ spike · OPS-43 · in Trabajo          │
-│ ≡ Standu┌ sections ────────┬ data file ────────────────────────────────────────────────────────────────────┐         │
-│ ✗ ACM-5 │ 1 Theme          │ On this Mac                                                                   │         │
+┌ [1] profiles ──────┬ [2] Trabajo · 23 ──────────────────────────────────────┬ [3] OPS-43 ────────────────────────────┐
+│ ● Trabajo       23 │ ▾ To Do · 1                                            │ Evaluate Sentry replay                 │
+│ ● Cliente Acme   7 │     ◇ OPS-43 Evaluate Sentry replay                    │ ◇ spike · OPS-43 · in Trabajo          │
+│ ● Person┌ sections ────────┬ data file ────────────────────────────────────────────────────────────────────┐         │
+│         │ 1 Theme          │ On this Mac                                                                   │         │
 │         │ 2 Statuses       │ A local file. Changes save instantly.                                         │         │
 <path line>
 │         │ 4 Profiles       │                                                                               │         │
@@ -28,7 +28,7 @@ expression: stable(&fixture.screen())
 │         │                  │                                                                               │         │
 │         └──────────────────┴───────────────────────────────────────────────────────────────────────────────┘         │
 │          j/k move  h/Esc back  o show  m move  ⏎ run  ? help                                                         │
-│                            │       🐞 OPS-42 Flaky e2e on Sa…       In TEST │                                        │
-│                            │ ▾ Ready to STG · 1                             │                                        │
-└────────────────────────────┴────────────────────────────────────────────────┴────────────────────────────────────────┘
- j/k move  h/l fold  ⏎ open  o open link  s status  a add  A sub-ticket  / filter  ? help
+│                    │       🐞 OPS-42 Flaky e2e on Safari +1         In TEST │                                        │
+│                    │ ▾ Ready to STG · 1                                     │                                        │
+└────────────────────┴────────────────────────────────────────────────────────┴────────────────────────────────────────┘
+ j/k move  h/l fold  ⏎ open  o open link  s status  m move to  a add  A sub-ticket  / filter  ? help

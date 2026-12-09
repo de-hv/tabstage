@@ -19,7 +19,7 @@ Chosen in Settings, or with `--theme` for one run; the name is kept in `tui.json
 | `bg` | Window and popups | `#0e1110` | `#16161e` | `#f4f1ea` |
 | `fg` | Text | `#d7dcd8` | `#c0caf5` | `#2a2a2a` |
 | `dim` | Secondary text, keys of rows, borders of titles | `#959f99` | `#939cc8` | `#6a6558` |
-| `main` | Focus: pane border and title, keys, active tab, links | `#7fd69a` | `#7aa2f7` | `#2b4c7e` |
+| `main` | Focus: pane border and title, keys, links | `#7fd69a` | `#7aa2f7` | `#2b4c7e` |
 | `acc` | Epics, filter, messages, errors | `#f2b45a` | `#bb9af7` | `#a4471f` |
 | `bd` | Unfocused borders | `#2c3530` | `#2a2e42` | `#cfc8b8` |
 | `sel` | Selected row, pane not focused | `#19201c` | `#1e2030` | `#eae5d9` |
@@ -64,36 +64,50 @@ A status is shown as its name in its color, right-aligned in a column. A custom 
 ## Cell grid
 
 - Everything is counted in cells. Padding is one cell on rows, header, footer and popups; gaps are one cell; indent is two cells per level.
-- The status column is as wide as the longest status name actually shown in that list (at most 14 cells): pinned rows and sub-tickets take their own width, so titles keep the rest. Top-level tickets leave it empty (their lane says the status); a sub-ticket fills it only when its status differs from its parent's.
+- The status column is as wide as the longest status name actually shown in that list (at most 14 cells): sub-tickets take their own width, so titles keep the rest. Top-level tickets leave it empty (their lane says the status); a sub-ticket fills it only when its status differs from its parent's.
 - Text that does not fit is cut with `…`; paths keep both ends (`/Users/me/…/workspace.json`).
 
 ## Layout
 
 One header row, a body and one footer row.
 
-- Header: app name, profile tabs (the active one in reverse: `main` background, `bg` text), `[ ]` hint.
-- Body: three panes, lazygit style. Neighbouring panes share one line (merged borders).
+- Header: app name on the left, the data file and its save state on the right.
+- Body: three panes, lazygit style: profiles, tickets and detail. Neighbouring panes share one line (merged borders).
 - Footer: key hints, or the filter field while filtering.
 
 | Columns | Layout |
 | --- | --- |
-| 100 or more | Pinned, tickets and detail. |
-| 80 to 99 | Tickets and detail; `Ctrl+\` swaps in the pinned pane. |
-| Under 80 | One pane; Enter opens the detail, Esc goes back. |
+| 100 or more | Profiles (22 cells, fixed), tickets (flexible) and detail (35 %). |
+| 80 to 99 | Tickets and detail. The profiles column is hidden: `1` opens a popup list of profiles, `[` and `]` cycle them, and the tree title keeps the active name. |
+| Under 80 | One pane; `1`, `2` and `3` switch panes, Enter opens the detail, Esc goes back. |
 
-`Ctrl+\` toggles the pinned pane in wide windows too, and the choice is remembered. The layout is recomputed on every resize.
+The layout is recomputed on every resize.
 
 ## Panes
 
-- A pane is a bordered block with its title on the top line: `[n] title`. Numbers 1 to 3 are the focus keys.
+- A pane is a bordered block with its title on the top line: `[n] title`. Numbers 1 to 3 are the focus keys. Titles: `[1] profiles`, `[2] <profile> · <ticket count>`, `[3] <ticket key, or detail>`.
 - The focused pane draws its border and title in `main`; the others in `bd` and `dim`. It is drawn last so its border wins on shared lines.
 - Panes keep their positions. Narrow terminals drop panes instead of squeezing them.
-- Empty states say what is missing and name the next key: `No tickets yet · a adds one`, `No pinned items · p pins one`.
+- Empty states say what is missing and name the next key: `No tickets yet · a adds one`.
 
 ## Selection
 
 - The selected row is a full-width background band: `sel` when its pane is not focused, `sel_focus` when it is.
-- No outline and no reverse video on rows. The active profile tab is the one reverse-video element.
+- No outline and no reverse video on rows.
+
+## Profiles pane
+
+One row per profile: a `●` in the profile's color, the name, and the total ticket count (sub-tickets included) dim and right-aligned. The active profile is the selected row, so `j`/`k` switch the profile live and the tree and detail follow. Names that do not fit are cut with `…`. Enter, `l` or `→` focus the tree. The actions are the Settings profile dialogs, shown over the main screen: `a` new (next unused color), `r` rename, `d` delete (asks which profile takes the tickets; the last profile cannot go), `J`/`K` reorder, `c` color (`#` for a hex), `b` browser. A click selects a profile.
+
+## Tags in rows
+
+After the title, each tag is `#name` in its color, one space apart. When the row is too narrow, tags are dropped from the end and replaced by a dim `+N`; then the title is cut with `…`, down to 8 characters, before `+N` is dropped too. The done/total count and the status stay at the right. Sub-tickets follow the same rule.
+
+## Reordering and moving
+
+`J`/`K` in the tree move the selected item one place: a top-level ticket among the tickets of its own status lane (tickets of other statuses between them do not count), a sub-ticket among its siblings, a note among the notes. At an edge the footer says `Already first in <status>`; on a lane header nothing moves. Each press is one undo step.
+
+`m` opens the move list: the top level of each profile, then every ticket in it that may hold the item (by kind, never itself or its descendants). A list of more than nine places is filtered by typing instead of by digits; `↑`/`↓` move and Enter picks.
 
 ## Kind glyphs
 
@@ -132,7 +146,7 @@ The status popup (`s`) ends with `+ new status…`, which asks for a name, adds 
 
 - Left: key hints of the focused pane, from the keymap, as `key label` with the key in `main` and the label in `dim`. Clicking a hint runs it.
 - Right: the active filter and short messages (`acc`). A message goes away on the next key or after four seconds. While filtering, the footer is the filter field. While a note is edited it shows the editor keys.
-- Hints are priority-ordered. When they do not fit the columns (minus the filter text and message), the lowest priority ones are dropped first and `? help` is always kept, last. Priority, highest first: `⏎ open`, add, status, back, filter, sub-ticket, tags, edit note, link, pin, open link, fold, move.
+- Hints are priority-ordered. When they do not fit the columns (minus the filter text and message), the lowest priority ones are dropped first and `? help` is always kept, last. Priority, highest first: `⏎ open`, add, new profile, status, back, filter, sub-ticket, tags, edit note, link, move to, the profile actions, open link, fold, move.
 
 ## Keymap
 
@@ -141,7 +155,7 @@ The status popup (`s`) ends with `+ new status…`, which asks for a name, adds 
 - A key is used once per pane, global keys included (a test checks it). Alt combinations are left to the global shortcut, except in the note editor.
 - Navigation entries (move, fold, first and last, panes) are quiet: they are noise in the palette. Every other action appears there with its keys.
 - A terminal has no ⌘: `Ctrl+K` and `Ctrl+\` are written `^K` and `^\`. The desktop window maps ⌘K to `Ctrl+K`, ⌘, to `,`, ⌘Enter to `Alt+Enter` and ⌘S to `Ctrl+S`.
-- Palette order with an empty query: pinned, tickets and notes of the current profile, those of other profiles, then actions. With a query, items match first unless a command label starts with it.
+- Palette order with an empty query: tickets and notes of the current profile, those of other profiles, then actions. With a query, items match first unless a command label starts with it.
 
 ## Copy
 

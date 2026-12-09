@@ -36,6 +36,18 @@ Fase 5:
 - **Release/CI:** `scripts/build-tui-sidecar.mjs` acepta `--target <triple>` y, para `universal-apple-darwin`, compila aarch64 y x86_64 y las une con `lipo` (también deja las dos por arquitectura). `release.yml` ejecuta el script antes de `tauri-action` con `sidecar-target` por matriz (universal macOS, x86_64 y aarch64 Linux). Los workflows no se ejecutaron.
 - **Docs:** README reescrito para la TUI; `ui/DESIGN.md` → `docs/DESIGN.md` (reescrito), `ui/PRODUCT.md` → `docs/PRODUCT.md`.
 
+## Ajustes tras revisión 1
+
+Layout "opción C, estilo lazygit" tras revisar la TUI:
+- **Perfiles sustituye a fijados.** Fuera: panel, tecla `p` (`pin`), `Ctrl+\` (`togglePins`), `Prefs.pins_toggled`, orden "fijados primero" de la paleta y `tree::pinned_items`. El formato de datos no cambia: `workspace.pinned` sigue en el archivo y ningún comando de la TUI lo toca. Nuevo panel `[1] profiles` (22 columnas con bordes): `●` en el color del perfil, nombre y total de tickets (con sub-tickets) a la derecha; el activo es la fila seleccionada. `j`/`k`/`g`/`G` cambian de perfil en vivo; Enter, `l` y `→` enfocan el árbol; clic selecciona. Acciones `a r d J K c b` reutilizan los diálogos de Settings: `Settings.overlay` dibuja solo el diálogo sobre la pantalla principal (`App::open_profile_dialog`); ids nuevos en el keymap `profileNew/Rename/Delete/Color/Browser/Up/Down` (también en la paleta: "New profile"…). `App::refresh` conserva el perfil activo por id (deshacer una reordenación ya no cambia de perfil).
+- **Cabecera** sin pestañas: `tabstage` a la izquierda, archivo y estado a la derecha. Títulos: `[1] profiles`, `[2] <perfil> · N`, `[3] <clave o detail>`.
+- **Responsive** (`layout.rs`): ≥100 perfiles + árbol + detalle (35 %); 80–99 sin columna de perfiles y `1` abre un popup con la lista (`Choice::Profile`); <80 un solo panel y `1/2/3` cambian de panel (`1` muestra los perfiles a pantalla completa).
+- **Tags en las filas** (`ui/list.rs::title_with_tags`): `#nombre` en el color de la tag tras el título; si no cabe, se quitan tags desde el final dejando `+N` dim y después se corta el título con `…` (mínimo 8 caracteres antes de quitar también el `+N`). Igual en sub-tickets.
+- **`J`/`K` en el árbol** (`app/profiles.rs::reorder_item`): ticket de primer nivel entre los de su misma lane (índice en `profile.tickets` = posición del vecino de la lane, porque `MoveTicket` inserta tras quitar el ticket), sub-ticket entre hermanos, nota entre notas; en el borde avisa "Already first/last in <status|notes>"; en una lane avisa y no hace nada. Un paso de undo cada vez, la selección sigue al ticket.
+- **`m`**: la lista ya mostraba el primer nivel de cada perfil y los tickets que pueden contener el elemento (sin él ni sus descendientes), agrupados por perfil. Ahora, con más de 9 destinos, se filtra al teclear (`List::filterable`; dígitos desactivados, `↑/↓` mueven, Esc borra el filtro y luego cierra; las filas de ticket llevan ` · perfil`). Hint `m move to` en el footer del árbol y texto de ayuda "Move to another parent or profile".
+- **Desviación:** `K` ya no es "editar key" (choca con `K` reordenar en el árbol): ahora es `#`.
+- Tests nuevos en `tests/layout.rs` (perfiles a/r/d/J/K/c/b, J/K, tags y `+N`, lista de mover) y en `tests.rs` (cabecera sin pestañas, 100/99/70 columnas, `1` con la columna oculta). Snapshots regenerados (`frame_90x30_hides_the_profiles_column` sustituye a `..._hides_pinned`).
+
 ## Pendiente / verificar a mano
 
 No se lanzó la GUI ni los workflows. Para comprobar con el .app / en terminales reales:

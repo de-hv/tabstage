@@ -3,6 +3,7 @@
 mod edit;
 mod notes;
 mod palette;
+mod profiles;
 mod settings;
 
 use std::cell::Cell;
@@ -32,7 +33,7 @@ use crate::ui;
 /// The three panes, in focus-key order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Pane {
-    Pinned,
+    Profiles,
     Tickets,
     Detail,
 }
@@ -40,7 +41,7 @@ pub enum Pane {
 impl Pane {
     pub const fn ctx(self) -> Ctx {
         match self {
-            Self::Pinned => Ctx::Pinned,
+            Self::Profiles => Ctx::Profiles,
             Self::Tickets => Ctx::Tickets,
             Self::Detail => Ctx::Detail,
         }
@@ -80,9 +81,6 @@ pub struct App {
     pub size: Rect,
     /// Selected row of the tickets pane; `None` until one is chosen.
     pub selected: Option<RowId>,
-    pub pin_index: usize,
-    /// The list the detail follows when it has focus.
-    pub last_list: Pane,
     pub filter: String,
     pub filtering: bool,
     pub help_open: bool,
@@ -99,7 +97,7 @@ pub struct App {
     /// Selection each profile had when it was left.
     remembered: BTreeMap<ProfileId, RowId>,
     pub tickets_offset: Cell<usize>,
-    pub pins_offset: Cell<usize>,
+    pub profiles_offset: Cell<usize>,
     pub detail_scroll: Cell<usize>,
     pub help_scroll: Cell<usize>,
     last_click: Option<(Instant, u16, u16)>,
@@ -114,8 +112,6 @@ impl App {
             profile: 0,
             size: Rect::new(0, 0, 120, 30),
             selected: None,
-            pin_index: 0,
-            last_list: Pane::Tickets,
             filter: String::new(),
             filtering: false,
             help_open: false,
@@ -129,7 +125,7 @@ impl App {
             prefs,
             remembered: BTreeMap::new(),
             tickets_offset: Cell::new(0),
-            pins_offset: Cell::new(0),
+            profiles_offset: Cell::new(0),
             detail_scroll: Cell::new(0),
             help_scroll: Cell::new(0),
             last_click: None,
@@ -138,10 +134,19 @@ impl App {
 
     /// Takes the state the service has after an action.
     pub fn refresh(&mut self, snapshot: Snapshot) {
+        let active = self.profile_ref().map(|profile| profile.id);
         self.snapshot = snapshot;
-        self.profile = self
-            .profile
-            .min(self.snapshot.workspace.profiles().len().saturating_sub(1));
+        let last = self.snapshot.workspace.profiles().len().saturating_sub(1);
+        // Stay on the same profile when others move or go; else keep the place.
+        self.profile = active
+            .and_then(|id| {
+                self.snapshot
+                    .workspace
+                    .profiles()
+                    .iter()
+                    .position(|profile| profile.id == id)
+            })
+            .unwrap_or_else(|| self.profile.min(last));
     }
 
     pub fn set_size(&mut self, width: u16, height: u16) {
@@ -184,13 +189,15 @@ impl App {
             .or_else(|| items.first().and_then(|row| row.row_id()))
     }
 
-    pub fn pins_shown(&self) -> bool {
-        layout::pins_shown(self.size.width, self.prefs.prefs.pins_toggled)
+    /// Whether the profiles pane can be focused: its column is shown, or the
+    /// window is narrow enough to show one pane at a time.
+    pub fn profiles_visible(&self) -> bool {
+        layout::profiles_shown(self.size.width) || layout::is_narrow(self.size.width)
     }
 
-    /// The focused pane, falling back to the tickets while pinned is hidden.
+    /// The focused pane, falling back to the tickets while profiles is hidden.
     pub fn pane(&self) -> Pane {
-        if self.focus == Pane::Pinned && !self.pins_shown() {
+        if self.focus == Pane::Profiles && !self.profiles_visible() {
             Pane::Tickets
         } else {
             self.focus
@@ -198,29 +205,10 @@ impl App {
     }
 
     pub fn areas(&self) -> Areas {
-        Areas::compute(self.size, self.pins_shown(), self.pane())
-    }
-
-    /// The list the current item comes from.
-    pub fn source(&self) -> Pane {
-        match self.pane() {
-            Pane::Detail if self.pins_shown() => self.last_list,
-            Pane::Detail => Pane::Tickets,
-            pane => pane,
-        }
-    }
-
-    pub fn pin_cursor(&self) -> usize {
-        let count = tree::pinned_items(&self.snapshot.workspace).len();
-        self.pin_index.min(count.saturating_sub(1))
+        Areas::compute(self.size, self.pane())
     }
 
     pub fn current_target(&self) -> Option<Target> {
-        if self.source() == Pane::Pinned {
-            return tree::pinned_items(&self.snapshot.workspace)
-                .get(self.pin_cursor())
-                .map(|(target, _)| *target);
-        }
         match self.selected_id(&self.rows())? {
             RowId::Ticket(id) => Some(Target::Ticket(id)),
             RowId::Note(id) => Some(Target::Note(id)),
@@ -239,10 +227,9 @@ impl App {
         }
     }
 
-    /// Whether the tickets pane is the source and a lane header is selected.
+    /// Whether a lane header is selected in the tickets pane.
     pub fn on_lane(&self) -> bool {
-        self.source() == Pane::Tickets
-            && matches!(self.selected_id(&self.rows()), Some(RowId::Lane(_)))
+        matches!(self.selected_id(&self.rows()), Some(RowId::Lane(_)))
     }
 
     // ---- keys -------------------------------------------------------------
@@ -334,10 +321,9 @@ impl App {
             "expand" => self.expand(),
             "collapse" => self.collapse(),
             "nextPane" => self.next_pane(),
-            "pane1" => self.focus_pane(Pane::Pinned),
+            "pane1" => self.focus_pane(Pane::Profiles),
             "pane2" => self.focus_pane(Pane::Tickets),
             "pane3" => self.focus_pane(Pane::Detail),
-            "togglePins" => self.toggle_pins(),
             "enter" => self.enter(),
             "escape" => self.escape(),
             "filter" => self.filtering = true,
@@ -349,25 +335,31 @@ impl App {
             }
             "palette" => self.open_palette(),
             "settings" => self.open_settings(),
+            "profileNew" | "profileRename" | "profileDelete" | "profileColor"
+            | "profileBrowser" => self.open_profile_dialog(id),
+            "profileUp" => self.reorder_profile(-1, service),
+            "profileDown" => self.reorder_profile(1, service),
+            "reorderUp" => self.reorder_item(-1, service),
+            "reorderDown" => self.reorder_item(1, service),
             other => self.edit_action(other, service),
         }
         Flow::Continue
     }
 
+    /// Focuses a pane. While the profiles column is hidden, 1 lists the
+    /// profiles in a popup instead.
     fn focus_pane(&mut self, pane: Pane) {
-        if pane == Pane::Pinned && !self.pins_shown() {
+        if pane == Pane::Profiles && !self.profiles_visible() {
+            self.open_profiles_list();
             return;
-        }
-        if pane != Pane::Detail {
-            self.last_list = pane;
         }
         self.focus = pane;
     }
 
     fn next_pane(&mut self) {
-        let order: Vec<Pane> = [Pane::Pinned]
+        let order: Vec<Pane> = [Pane::Profiles]
             .into_iter()
-            .filter(|_| self.pins_shown())
+            .filter(|_| self.profiles_visible())
             .chain([Pane::Tickets, Pane::Detail])
             .collect();
         let at = order
@@ -377,21 +369,8 @@ impl App {
         self.focus_pane(order[(at + 1) % order.len()]);
     }
 
-    fn toggle_pins(&mut self) {
-        if self.pins_shown() && self.focus == Pane::Pinned {
-            self.focus_pane(Pane::Tickets);
-        }
-        self.prefs.prefs.pins_toggled = !self.prefs.prefs.pins_toggled;
-        self.prefs.save();
-    }
-
     pub fn select(&mut self, id: RowId) {
         self.selected = Some(id);
-        self.detail_scroll.set(0);
-    }
-
-    fn select_pin(&mut self, index: usize) {
-        self.pin_index = index;
         self.detail_scroll.set(0);
     }
 
@@ -425,10 +404,10 @@ impl App {
                     (None, None) => {}
                 }
             }
-            Pane::Pinned => {
-                let count = tree::pinned_items(&self.snapshot.workspace).len();
+            Pane::Profiles => {
+                let count = self.snapshot.workspace.profiles().len();
                 if count > 0 {
-                    self.select_pin(target(self.pin_cursor(), count));
+                    self.switch_profile(target(self.profile, count));
                 }
             }
             Pane::Tickets => {
@@ -473,6 +452,10 @@ impl App {
     }
 
     fn expand(&mut self) {
+        if self.pane() == Pane::Profiles {
+            self.focus = Pane::Tickets;
+            return;
+        }
         if self.pane() != Pane::Tickets {
             return;
         }
@@ -564,11 +547,7 @@ impl App {
                     None => {}
                 }
             }
-            Pane::Pinned => {
-                if let Some(target) = self.current_target() {
-                    self.reveal(target, Pane::Tickets);
-                }
-            }
+            Pane::Profiles => self.focus = Pane::Tickets,
             Pane::Detail => self.start_note_edit(),
         }
     }
@@ -577,7 +556,7 @@ impl App {
         if !self.filter.is_empty() {
             self.clear_filter();
         } else if self.pane() != Pane::Tickets {
-            self.focus_pane(Pane::Tickets);
+            self.focus = Pane::Tickets;
         }
     }
 
@@ -649,6 +628,11 @@ impl App {
             return;
         }
         self.remember_selection();
+        self.land_on_profile(index);
+    }
+
+    /// Shows a profile with the row that was selected the last time there.
+    fn land_on_profile(&mut self, index: usize) {
         self.profile = index;
         self.selected = self
             .profile_ref()
@@ -689,15 +673,10 @@ impl App {
             MouseEventKind::Down(MouseButton::Left) => {
                 self.notice = None;
                 let double = self.is_double_click(at);
-                if event.row == areas.header.y {
-                    self.click_tab(event.column);
-                } else if event.row == areas.footer.y {
+                if event.row == areas.footer.y {
                     self.click_footer(event.column, service);
-                } else if let Some(area) = inside(areas.pins) {
-                    self.click_pins(area, event.row);
-                    if double {
-                        self.enter();
-                    }
+                } else if let Some(area) = inside(areas.profiles) {
+                    self.click_profiles(area, event.row);
                 } else if let Some(area) = inside(areas.tickets) {
                     self.click_tickets(area, event.column, event.row, double, service);
                 } else if let Some(area) = inside(areas.detail) {
@@ -707,8 +686,8 @@ impl App {
             MouseEventKind::ScrollDown | MouseEventKind::ScrollUp => {
                 let down = matches!(event.kind, MouseEventKind::ScrollDown);
                 let delta = if down { 1 } else { -1 };
-                if inside(areas.pins).is_some() {
-                    self.wheel_list(Pane::Pinned, delta);
+                if inside(areas.profiles).is_some() {
+                    self.wheel_list(Pane::Profiles, delta);
                 } else if inside(areas.tickets).is_some() {
                     self.wheel_list(Pane::Tickets, delta);
                 } else if inside(areas.detail).is_some() {
@@ -744,15 +723,6 @@ impl App {
         self.focus = previous;
     }
 
-    fn click_tab(&mut self, column: u16) {
-        let hit = ui::header::tabs(self)
-            .into_iter()
-            .find(|(x, width, _)| (*x..x + width).contains(&column));
-        if let Some((_, _, index)) = hit {
-            self.switch_profile(index);
-        }
-    }
-
     fn click_footer<S: System>(&mut self, column: u16, service: &mut AppService<S>) {
         if self.filtering {
             return;
@@ -765,16 +735,14 @@ impl App {
         }
     }
 
-    fn click_pins(&mut self, area: Rect, row: u16) {
-        self.focus_pane(Pane::Pinned);
+    fn click_profiles(&mut self, area: Rect, row: u16) {
+        self.focus = Pane::Profiles;
         let inner = layout::inner(area);
         if row < inner.y {
             return;
         }
-        let index = self.pins_offset.get() + usize::from(row - inner.y);
-        if index < tree::pinned_items(&self.snapshot.workspace).len() {
-            self.select_pin(index);
-        }
+        let index = self.profiles_offset.get() + usize::from(row - inner.y);
+        self.switch_profile(index);
     }
 
     fn click_tickets<S: System>(
