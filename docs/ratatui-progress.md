@@ -12,8 +12,8 @@ Reglas de trabajo:
 
 | Fase | Estado | Commit | Notas |
 |---|---|---|---|
-| 0 · Esqueleto | hecha | (este commit) | binario arranca, chrome estático, 3 temas, snapshots |
-| 1 · Navegación y lectura | pendiente | | |
+| 0 · Esqueleto | hecha | 634a9f8 | binario arranca, chrome estático, 3 temas, snapshots |
+| 1 · Navegación y lectura | hecha | (este commit) | lanes, pinned, detalle, filtro, ayuda, responsive, ratón |
 | 2 · Edición | pendiente | | |
 | 3 · Notas, paleta y settings | pendiente | | |
 | 4 · Ventana Tauri con terminal | pendiente | | |
@@ -26,6 +26,17 @@ Reglas de trabajo:
 3. Continuar con la primera fase no terminada, siguiendo ratatui-plan.md.
 
 ## Notas de la última fase
+
+Fase 1:
+- `keymap.rs`: tabla única (id, teclas, label, grupo, contextos, footer, hint de lane, palette, `implemented`). Footer y `?` salen de ella; acciones de fases futuras avisan "not available yet". `fit_hints` + `HINT_PRIORITY` portados.
+- `tree.rs`: filas (lanes en orden de workflow, "No status" al final, vacías ocultas, sub-tickets, `── notes`), filtro, `lane_id`, pinned, menciones, `done_count`, `status_width`.
+- `layout.rs`: breakpoints y `Areas::compute`, compartido por render y ratón. `Ctrl+\` alterna pinned.
+- Prefs en `tui.json` junto a `config.json` (`prefs.rs`): tema, plegados, pinned. No en `AppConfig` porque `AppService` reescribe ese archivo entero.
+- Fase 2: `handle_key` debe recibir `&mut AppService` y llamar `App::refresh(snapshot)` tras cada `apply`. Ya existen `App::select`, `reveal` y helpers de plegado.
+- Tests: `Fixture` (copia temporal de `crates/tui/src/fixtures/workspace.json` + `NoBrowsers`), `draw()` vía `TestBackend` sin colores; snapshots con `INSTA_UPDATE=always`.
+- Desviaciones: iconos `Symbol` caen al glifo del tipo; nota en texto plano (markdown real en fase 3); `opens in` sin botón "choose".
+- Mejora pendiente: la columna de status usa el ancho del nombre más largo (14); en pinned deja poco título. Ajustar al más largo visible.
+
 
 Fase 0:
 - `crates/tui` (binario `tabstage-tui`): `main.rs` (args `--data`, `--theme`, `-h`, `-V`), `terminal.rs` (raw mode, alt screen, ratón, paste, panic hook), `app.rs` (estado: snapshot cacheado, tema, foco, perfil), `theme.rs`, `ui/{mod,header,panes,footer}.rs`, `tests.rs` + snapshots insta (`draw(app,w,h)` con `TestBackend`; no cubre colores).

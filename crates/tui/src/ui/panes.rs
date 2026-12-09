@@ -1,60 +1,40 @@
 use ratatui::Frame;
-use ratatui::layout::{Constraint, Layout, Rect, Spacing};
+use ratatui::layout::Rect;
 use ratatui::style::Style;
 use ratatui::symbols::merge::MergeStrategy;
-use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, Paragraph};
-use tabstage_core::Ticket;
+use ratatui::text::Span;
+use ratatui::widgets::Block;
 
+use super::{detail, list};
 use crate::app::{App, Pane};
+use crate::layout::inner;
+use crate::tree::count_all;
 
-fn count(tickets: &[Ticket]) -> usize {
-    tickets
-        .iter()
-        .map(|ticket| 1 + count(&ticket.children))
-        .sum()
+fn tickets_title(app: &App) -> String {
+    app.profile_ref().map_or_else(
+        || "tickets".to_owned(),
+        |profile| format!("{} · {}", profile.name, count_all(&profile.tickets)),
+    )
 }
 
-pub fn render(frame: &mut Frame, area: Rect, app: &App) {
-    let profile = app.snapshot.workspace.profiles().get(app.profile);
-    let tickets_title = profile.map_or_else(
-        || "tickets".to_owned(),
-        |profile| format!("{} · {}", profile.name, count(&profile.tickets)),
-    );
-    let total = profile.map_or(0, |profile| count(&profile.tickets));
-    let tickets_empty = if total == 0 {
-        "No tickets yet · a adds one".to_owned()
-    } else {
-        format!("{total} tickets")
-    };
+pub fn render(frame: &mut Frame, app: &App) {
+    let areas = app.areas();
     let panes = [
-        (Pane::Pinned, "[1] pinned".to_owned(), "No pinned items"),
+        (Pane::Pinned, areas.pins, "[1] pinned".to_owned()),
         (
             Pane::Tickets,
-            format!("[2] {tickets_title}"),
-            tickets_empty.as_str(),
+            areas.tickets,
+            format!("[2] {}", tickets_title(app)),
         ),
-        (Pane::Detail, "[3] detail".to_owned(), "Nothing selected"),
+        (Pane::Detail, areas.detail, "[3] detail".to_owned()),
     ];
-    let areas: [Rect; 3] = Layout::horizontal([
-        Constraint::Percentage(25),
-        Constraint::Fill(1),
-        Constraint::Percentage(35),
-    ])
-    .spacing(Spacing::Overlap(1))
-    .areas(area);
-
     // The focused pane goes last so its border wins on the shared lines.
-    let order = panes
-        .iter()
-        .zip(areas)
-        .filter(|((pane, ..), _)| *pane != app.focus);
-    let focused = panes
-        .iter()
-        .zip(areas)
-        .filter(|((pane, ..), _)| *pane == app.focus);
-    for ((pane, title, empty), area) in order.chain(focused) {
-        let is_focused = *pane == app.focus;
+    let (rest, focused): (Vec<_>, Vec<_>) = panes
+        .into_iter()
+        .filter_map(|(pane, area, title)| area.map(|area| (pane, area, title)))
+        .partition(|(pane, ..)| *pane != app.pane());
+    for (pane, area, title) in rest.into_iter().chain(focused) {
+        let is_focused = pane == app.pane();
         let (border, title_color) = if is_focused {
             (app.theme.main, app.theme.main)
         } else {
@@ -67,14 +47,12 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
                 format!(" {title} "),
                 Style::new().fg(title_color),
             ));
-        let inner = block.inner(area);
         frame.render_widget(block, area);
-        frame.render_widget(
-            Paragraph::new(Line::styled(
-                format!(" {empty}"),
-                Style::new().fg(app.theme.dim),
-            )),
-            inner,
-        );
+        let content: Rect = inner(area);
+        match pane {
+            Pane::Pinned => list::render_pins(frame, content, app),
+            Pane::Tickets => list::render_tickets(frame, content, app),
+            Pane::Detail => detail::render(frame, content, app),
+        }
     }
 }

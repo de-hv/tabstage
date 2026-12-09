@@ -1,0 +1,34 @@
+---
+source: crates/tui/src/tests.rs
+expression: fixture.screen()
+---
+ tabstage   Trabajo  Cliente Acme  Personal   [ ]                                                workspace.json · saved
+┌ [1] pinned ────────────────┬ [2] Cliente Acme · 7 ──────────────────────────┬ [3] detail ────────────────────────────┐
+│ v2 PAY-200 …        In Dev │ ▾ To Do · 1                                    │ New pricing page                       │
+│ 🔥 PAY-231 …        In STG │     ■ ACM-9 New pricing page                   │ ■ story · ACM-9 · in Cliente Acme      │
+│ ≡ Standup notes            │ ▾ In Dev · 1                                   │                                        │
+│ ✗ ACM-5 Lay…   In Progress │   ▾ 🚀 ACM-1 Landing performance           0/2 │ status    To Do                        │
+│                            │     ▾ ■ ACM-2 Image pipeline 1/2       In TEST │ tags      #needs design                │
+│                            │         □ ACM-3 AVIF conversion  Ready to PROD │ link      https://acme.atlassian.net/… │
+│                            │         □ ACM-4 Lazy load below the fold       │ opens in  no browser · Cliente Acme    │
+│                            │       ✗ ACM-5 Layout shift on h…   In Progress │                                        │
+│                            │ ▾ Ready to PROD · 1                            │ ── sub-tickets                         │
+│                            │     □ ACM-8 Monthly report                     │ No sub-tickets · A adds one            │
+│                            │ ── notes                                       │                                        │
+│                            │   ≡ Meeting 2 Dec                              │ ── note                         e edit │
+│                            │                                                │ No note · e writes one                 │
+│                            │                                                │                                        │
+│                            │                                                │                                        │
+│                            │                                                │                                        │
+│                            │                                                │                                        │
+│                            │                                                │                                        │
+│                            │                                                │                                        │
+│                            │                                                │                                        │
+│                            │                                                │                                        │
+│                            │                                                │                                        │
+│                            │                                                │                                        │
+│                            │                                                │                                        │
+│                            │                                                │                                        │
+│                            │                                                │                                        │
+└────────────────────────────┴────────────────────────────────────────────────┴────────────────────────────────────────┘
+ j/k move  h/l fold  ⏎ open  o open link  s status  a add  A sub-ticket  / filter  ? help

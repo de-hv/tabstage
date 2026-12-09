@@ -23,12 +23,9 @@ const fn rgb(hex: u32) -> Color {
 }
 
 /// Named color each of the 20 palette indexes maps to (see `--profile-n`).
-#[expect(dead_code, reason = "phase 1 colors statuses and tags")]
 const PALETTE_TO_NAMED: [usize; 20] = [7, 0, 0, 1, 1, 2, 2, 3, 3, 3, 4, 4, 5, 5, 5, 6, 6, 6, 7, 7];
 
-#[expect(dead_code, reason = "phase 1 draws bug glyphs")]
 const NAMED_ORANGE: usize = 1;
-#[expect(dead_code, reason = "phase 1 draws spike glyphs")]
 const NAMED_VIOLET: usize = 6;
 
 impl Theme {
@@ -105,7 +102,6 @@ impl Theme {
         }
     }
 
-    #[expect(dead_code, reason = "phase 1 colors statuses and tags")]
     /// Color of a profile, status or tag; custom colors are used as they are.
     pub fn color(&self, color: ProfileColor) -> Color {
         match color {
@@ -120,13 +116,11 @@ impl Theme {
         }
     }
 
-    #[expect(dead_code, reason = "phase 1 draws bug glyphs")]
     /// `--st-test`: bugs.
     pub fn test(&self) -> Color {
         self.named[NAMED_ORANGE]
     }
 
-    #[expect(dead_code, reason = "phase 1 draws spike glyphs")]
     /// `--st-review`: spikes.
     pub fn review(&self) -> Color {
         self.named[NAMED_VIOLET]

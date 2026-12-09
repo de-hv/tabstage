@@ -22,6 +22,7 @@ tracing = "0.1"
 ratatui = "0.30"
 crossterm = "0.29"
 dirs = "6"
+unicode-width = "0.2"
 insta = { version = "1", features = ["json", "redactions"] }
 tabstage-core = { path = "crates/core" }
 tabstage-store = { path = "crates/store" }

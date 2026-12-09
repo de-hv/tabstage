@@ -4279,11 +4279,14 @@ dependencies = [
  "dirs",
  "insta",
  "ratatui",
+ "serde",
+ "serde_json",
  "tabstage-app",
  "tabstage-browsers",
  "tabstage-core",
  "tabstage-store",
  "tempfile",
+ "unicode-width",
 ]
 
 [[package]]

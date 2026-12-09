@@ -1,11 +1,14 @@
-//! Rendering: header, panes and footer.
+//! Rendering: header, panes, footer and the help popup.
 
-mod footer;
-mod header;
+pub mod detail;
+pub mod footer;
+pub mod header;
+mod help;
+mod list;
 mod panes;
+mod text;
 
 use ratatui::Frame;
-use ratatui::layout::{Constraint, Layout};
 use ratatui::style::Style;
 use ratatui::widgets::Block;
 
@@ -18,13 +21,11 @@ pub fn render(frame: &mut Frame, app: &App) {
         Block::new().style(Style::new().fg(theme.fg).bg(theme.bg)),
         frame.area(),
     );
-    let [header, body, footer] = Layout::vertical([
-        Constraint::Length(1),
-        Constraint::Fill(1),
-        Constraint::Length(1),
-    ])
-    .areas(frame.area());
-    header::render(frame, header, app);
-    panes::render(frame, body, app);
-    footer::render(frame, footer, app);
+    let areas = app.areas();
+    header::render(frame, areas.header, app);
+    panes::render(frame, app);
+    footer::render(frame, areas.footer, app);
+    if app.help_open {
+        help::render(frame, app);
+    }
 }
