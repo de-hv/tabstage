@@ -46,6 +46,16 @@ pub fn data_file_in(folder: &Path) -> PathBuf {
     folder.join(DATA_FILE_NAME)
 }
 
+/// The data file to open: the one the config points at, or the default one
+/// inside `default_folder`.
+#[must_use]
+pub fn resolve_data_path(config: &AppConfig, default_folder: &Path) -> PathBuf {
+    config
+        .data_path
+        .clone()
+        .unwrap_or_else(|| data_file_in(default_folder))
+}
+
 /// Reads the config. A missing or unreadable file gives the defaults, so a
 /// broken config never keeps the app from starting.
 #[must_use]

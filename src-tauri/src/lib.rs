@@ -14,7 +14,7 @@ mod window;
 use std::sync::Mutex;
 
 use tabstage_app::AppService;
-use tabstage_app::config::{data_file_in, load_config};
+use tabstage_app::config::{load_config, resolve_data_path};
 use tabstage_browsers::Platform;
 use tabstage_browsers::system::System;
 use tabstage_store::FileStore;
@@ -55,10 +55,7 @@ pub fn run() {
         .setup(|app| {
             let config_path = app.path().app_config_dir()?.join("config.json");
             let config = load_config(&config_path);
-            let data_path = match config.data_path {
-                Some(path) => path,
-                None => data_file_in(&app.path().app_data_dir()?),
-            };
+            let data_path = resolve_data_path(&config, &app.path().app_data_dir()?);
             tracing::info!(path = %data_path.display(), "loading workspace");
             let service = AppService::start(
                 System,

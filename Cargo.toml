@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/store", "crates/browsers", "crates/app", "src-tauri"]
+members = ["crates/core", "crates/store", "crates/browsers", "crates/app", "crates/tui", "src-tauri"]
 
 [workspace.package]
 version = "0.8.0"
@@ -19,6 +19,9 @@ proptest = "1"
 tempfile = "3"
 plist = "1"
 tracing = "0.1"
+ratatui = "0.30"
+crossterm = "0.29"
+dirs = "6"
 insta = { version = "1", features = ["json", "redactions"] }
 tabstage-core = { path = "crates/core" }
 tabstage-store = { path = "crates/store" }
