@@ -1,157 +1,91 @@
-/* Tokens shared with the Tabstage extension (assets/theme.css): Catppuccin
-   Latte in light mode, Mocha in dark, IBM Plex Sans bundled locally. */
+/* Terminal themes. The palette colors of profiles, statuses and tags map to
+   eight named colors per theme, each at least 4.5:1 against that theme's
+   --bg, --sel and --selF. */
 
-@import '@fontsource/ibm-plex-sans/latin-400.css';
-@import '@fontsource/ibm-plex-sans/latin-500.css';
-@import '@fontsource/ibm-plex-sans/latin-600.css';
-@import '@fontsource/ibm-plex-sans-condensed/latin-500.css';
-@import '@fontsource/ibm-plex-sans-condensed/latin-600.css';
+:root,
+[data-theme='phosphor'] {
+  color-scheme: dark;
+  --bg: #0e1110;
+  --fg: #d7dcd8;
+  --dim: #959f99;
+  --main: #7fd69a;
+  --acc: #f2b45a;
+  --bd: #2c3530;
+  --sel: #19201c;
+  --selF: #22392b;
+  --c-red: #f28b82;
+  --c-orange: #f2a65a;
+  --c-yellow: #e5d36a;
+  --c-green: #7fd69a;
+  --c-cyan: #6fd3d0;
+  --c-blue: #7db4f2;
+  --c-violet: #b79cf2;
+  --c-pink: #f29cc8;
+}
+
+[data-theme='tokyo'] {
+  color-scheme: dark;
+  --bg: #16161e;
+  --fg: #c0caf5;
+  --dim: #939cc8;
+  --main: #7aa2f7;
+  --acc: #bb9af7;
+  --bd: #2a2e42;
+  --sel: #1e2030;
+  --selF: #283457;
+  --c-red: #f7768e;
+  --c-orange: #ff9e64;
+  --c-yellow: #e0af68;
+  --c-green: #9ece6a;
+  --c-cyan: #7dcfff;
+  --c-blue: #7aa2f7;
+  --c-violet: #bb9af7;
+  --c-pink: #ff8fd0;
+}
+
+[data-theme='paper'] {
+  color-scheme: light;
+  --bg: #f4f1ea;
+  --fg: #2a2a2a;
+  --dim: #6a6558;
+  --main: #2b4c7e;
+  --acc: #a4471f;
+  --bd: #cfc8b8;
+  --sel: #eae5d9;
+  --selF: #dce3ee;
+  --c-red: #a82019;
+  --c-orange: #97490a;
+  --c-yellow: #6e5800;
+  --c-green: #25602b;
+  --c-cyan: #0a6068;
+  --c-blue: #2b4c7e;
+  --c-violet: #63399a;
+  --c-pink: #9a2a66;
+}
 
 :root {
-  color-scheme: light dark;
-  font-family: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  font-size: 13px;
-  line-height: 1.4;
-  font-synthesis: none;
-  -webkit-font-smoothing: antialiased;
-  --font-condensed: 'IBM Plex Sans Condensed', 'IBM Plex Sans', system-ui, sans-serif;
+  --st-test: var(--c-orange);
+  --st-review: var(--c-violet);
 
-  /* Latte */
-  --crust: #dce0e8;
-  --mantle: #e6e9ef;
-  --base: #eff1f5;
-  --surface0: #ccd0da;
-  --surface1: #bcc0cc;
-  --surface2: #acb0be;
-  --overlay0: #9ca0b0;
-  --overlay1: #8c8fa1;
-  --subtext0: #6c6f85;
-  --text: #4c4f69;
-  --shadow: 0 8px 24px rgb(76 79 105 / 0.18);
-
-  --c-lavender: #7287fd;
-  --c-blue: #1e66f5;
-  --c-sky: #04a5e5;
-  --c-teal: #179299;
-  --c-green: #40a02b;
-  --c-yellow: #df8e1d;
-  --c-peach: #fe640b;
-  --c-red: #d20f39;
-  --c-pink: #ea76cb;
-  --c-mauve: #8839ef;
-
-  --focus: var(--c-mauve);
-  --danger: var(--c-red);
-  --motion: 120ms;
-
-  /* Profile colors: 20 hues every 18° at the same lightness and chroma. */
-  --profile-0: oklch(0.66 0.13 0);
-  --profile-1: oklch(0.66 0.13 18);
-  --profile-2: oklch(0.66 0.13 36);
-  --profile-3: oklch(0.66 0.13 54);
-  --profile-4: oklch(0.66 0.13 72);
-  --profile-5: oklch(0.66 0.13 90);
-  --profile-6: oklch(0.66 0.13 108);
-  --profile-7: oklch(0.66 0.13 126);
-  --profile-8: oklch(0.66 0.13 144);
-  --profile-9: oklch(0.66 0.13 162);
-  --profile-10: oklch(0.66 0.13 180);
-  --profile-11: oklch(0.66 0.13 198);
-  --profile-12: oklch(0.66 0.13 216);
-  --profile-13: oklch(0.66 0.13 234);
-  --profile-14: oklch(0.66 0.13 252);
-  --profile-15: oklch(0.66 0.13 270);
-  --profile-16: oklch(0.66 0.13 288);
-  --profile-17: oklch(0.66 0.13 306);
-  --profile-18: oklch(0.66 0.13 324);
-  --profile-19: oklch(0.66 0.13 342);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    /* Mocha */
-    --crust: #11111b;
-    --mantle: #181825;
-    --base: #1e1e2e;
-    --surface0: #313244;
-    --surface1: #45475a;
-    --surface2: #585b70;
-    --overlay0: #6c7086;
-    --overlay1: #7f849c;
-    --subtext0: #a6adc8;
-    --text: #cdd6f4;
-    --shadow: 0 8px 24px rgb(0 0 0 / 0.5);
-
-    --c-lavender: #b4befe;
-    --c-blue: #89b4fa;
-    --c-sky: #89dceb;
-    --c-teal: #94e2d5;
-    --c-green: #a6e3a1;
-    --c-yellow: #f9e2af;
-    --c-peach: #fab387;
-    --c-red: #f38ba8;
-    --c-pink: #f5c2e7;
-    --c-mauve: #cba6f7;
-
-    --profile-0: oklch(0.78 0.12 0);
-    --profile-1: oklch(0.78 0.12 18);
-    --profile-2: oklch(0.78 0.12 36);
-    --profile-3: oklch(0.78 0.12 54);
-    --profile-4: oklch(0.78 0.12 72);
-    --profile-5: oklch(0.78 0.12 90);
-    --profile-6: oklch(0.78 0.12 108);
-    --profile-7: oklch(0.78 0.12 126);
-    --profile-8: oklch(0.78 0.12 144);
-    --profile-9: oklch(0.78 0.12 162);
-    --profile-10: oklch(0.78 0.12 180);
-    --profile-11: oklch(0.78 0.12 198);
-    --profile-12: oklch(0.78 0.12 216);
-    --profile-13: oklch(0.78 0.12 234);
-    --profile-14: oklch(0.78 0.12 252);
-    --profile-15: oklch(0.78 0.12 270);
-    --profile-16: oklch(0.78 0.12 288);
-    --profile-17: oklch(0.78 0.12 306);
-    --profile-18: oklch(0.78 0.12 324);
-    --profile-19: oklch(0.78 0.12 342);
-  }
-}
-
-* {
-  box-sizing: border-box;
-}
-
-html,
-body,
-#root {
-  height: 100%;
-}
-
-body {
-  margin: 0;
-  background: var(--base);
-  color: var(--text);
-}
-
-::selection {
-  background: color-mix(in srgb, var(--c-mauve) 28%, transparent);
-}
-
-button,
-input {
-  font: inherit;
-  color: inherit;
-}
-
-:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 1px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    transition-duration: 0s !important;
-    animation-duration: 0s !important;
-  }
+  /* The 20 palette colors, by hue (see lib/profileColors.ts). */
+  --profile-0: var(--c-pink);
+  --profile-1: var(--c-red);
+  --profile-2: var(--c-red);
+  --profile-3: var(--c-orange);
+  --profile-4: var(--c-orange);
+  --profile-5: var(--c-yellow);
+  --profile-6: var(--c-yellow);
+  --profile-7: var(--c-green);
+  --profile-8: var(--c-green);
+  --profile-9: var(--c-green);
+  --profile-10: var(--c-cyan);
+  --profile-11: var(--c-cyan);
+  --profile-12: var(--c-blue);
+  --profile-13: var(--c-blue);
+  --profile-14: var(--c-blue);
+  --profile-15: var(--c-violet);
+  --profile-16: var(--c-violet);
+  --profile-17: var(--c-violet);
+  --profile-18: var(--c-pink);
+  --profile-19: var(--c-pink);
 }

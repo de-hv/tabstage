@@ -132,31 +132,260 @@ fn a_ticket_without_its_own_address_has_none_to_open() {
     );
 }
 
-#[test]
-fn sub_tickets_go_one_level_deep() {
-    let (mut workspace, profile, _, ticket) = work();
-    let child = workspace
-        .add_ticket(TicketPlace::Ticket(ticket), "CAR-6020", None)
-        .expect("child");
+const KINDS: [TicketKind; 5] = [
+    TicketKind::Epic,
+    TicketKind::Story,
+    TicketKind::Task,
+    TicketKind::Bug,
+    TicketKind::Spike,
+];
 
-    let found = workspace.ticket(child).expect("child");
-    assert_eq!(found.parent.map(|parent| parent.id), Some(ticket));
+/// A profile with one ticket of each kind in `kinds`, nested in a chain: the
+/// first is in the profile, each next one under the one before.
+fn chain(kinds: &[TicketKind]) -> (Workspace, Vec<TicketId>) {
+    let mut workspace = Workspace::new();
+    let profile = first_profile(&workspace);
+    let mut place = TicketPlace::Profile(profile);
+    let mut ids = Vec::new();
+    for (index, kind) in kinds.iter().enumerate() {
+        let id = workspace
+            .add_ticket(TicketPlace::Profile(profile), &format!("T{index}"), None)
+            .expect("ticket");
+        workspace.set_ticket_kind(id, *kind).expect("kind");
+        workspace.move_ticket(id, place, 0).expect("move");
+        place = TicketPlace::Ticket(id);
+        ids.push(id);
+    }
+    (workspace, ids)
+}
+
+#[test]
+fn each_kind_allows_exactly_its_children() {
+    use TicketKind::{Bug, Epic, Spike, Story, Task};
+    assert_eq!(Epic.allowed_children(), [Story, Task, Bug, Spike]);
+    assert_eq!(Story.allowed_children(), [Task, Bug, Spike]);
+    for leaf in [Task, Bug, Spike] {
+        assert!(leaf.allowed_children().is_empty());
+        assert_eq!(leaf.default_child(), None);
+    }
+    assert_eq!(Epic.default_child(), Some(Story));
+    assert_eq!(Story.default_child(), Some(Task));
+    assert_eq!(TicketKind::default(), Story);
+    assert_eq!(Epic.to_string(), "epic");
+}
+
+#[test]
+fn every_pair_of_kinds_is_checked_when_adding_changing_and_moving() {
+    for parent in KINDS {
+        for child in KINDS {
+            let allowed = parent.allowed_children().contains(&child);
+            let expected = if allowed {
+                Ok(())
+            } else {
+                Err(WorkspaceError::KindCannotHold { parent, child })
+            };
+            let (mut workspace, ids) = chain(&[parent]);
+            let profile = first_profile(&workspace);
+            let other = workspace
+                .add_ticket(TicketPlace::Profile(profile), "Other", None)
+                .expect("other");
+            workspace.set_ticket_kind(other, child).expect("kind");
+
+            assert_eq!(
+                workspace.move_ticket(other, TicketPlace::Ticket(ids[0]), 0),
+                expected,
+                "move {child} under {parent}"
+            );
+            assert!(workspace.validate().is_ok());
+        }
+    }
+}
+
+#[test]
+fn a_new_sub_ticket_gets_the_default_child_kind_or_is_refused() {
+    let (mut workspace, ids) = chain(&[TicketKind::Epic, TicketKind::Story, TicketKind::Task]);
+    let story = workspace
+        .add_ticket(TicketPlace::Ticket(ids[0]), "Story", None)
+        .expect("story");
+    let task = workspace
+        .add_ticket(TicketPlace::Ticket(ids[1]), "Task", None)
+        .expect("task");
     assert_eq!(
-        workspace.add_ticket(TicketPlace::Ticket(child), "Too deep", None),
-        Err(WorkspaceError::NestedTicket)
+        workspace.ticket(story).expect("s").ticket.kind,
+        TicketKind::Story
     );
-    // A ticket with sub-tickets cannot become one.
+    assert_eq!(
+        workspace.ticket(task).expect("t").ticket.kind,
+        TicketKind::Task
+    );
+    assert_eq!(
+        workspace.add_ticket(TicketPlace::Ticket(ids[2]), "Nope", None),
+        Err(WorkspaceError::KindCannotHold {
+            parent: TicketKind::Task,
+            child: TicketKind::Story
+        })
+    );
+}
+
+#[test]
+fn tickets_nest_three_levels_deep_and_are_found_at_any_depth() {
+    let (mut workspace, ids) = chain(&[TicketKind::Epic, TicketKind::Story, TicketKind::Task]);
+    assert!(workspace.validate().is_ok());
+
+    let found = workspace.ticket(ids[2]).expect("task");
+    assert_eq!(found.parent.map(|parent| parent.id), Some(ids[1]));
+    assert_eq!(found.profile.id, first_profile(&workspace));
+
+    workspace
+        .rename(Target::Ticket(ids[2]), "Deep")
+        .expect("rename");
+    workspace.set_ticket_key(ids[2], "X-1").expect("key");
+    workspace.pin(Target::Ticket(ids[2])).expect("pin");
+    assert_eq!(workspace.ticket(ids[2]).expect("task").ticket.title, "Deep");
+
+    workspace.remove_ticket(ids[1]).expect("remove story");
+    assert!(workspace.ticket(ids[2]).is_none());
+    assert!(workspace.pinned().is_empty());
+    assert!(
+        workspace
+            .ticket(ids[0])
+            .expect("epic")
+            .ticket
+            .children
+            .is_empty()
+    );
+}
+
+#[test]
+fn moving_keeps_the_whole_subtree() {
+    let (mut workspace, ids) = chain(&[TicketKind::Epic, TicketKind::Story, TicketKind::Task]);
+    let profile = first_profile(&workspace);
     let other = workspace
-        .add_ticket(TicketPlace::Profile(profile), "Other", None)
+        .add_ticket(TicketPlace::Profile(profile), "Other epic", None)
         .expect("other");
+    workspace
+        .set_ticket_kind(other, TicketKind::Epic)
+        .expect("kind");
+
+    workspace
+        .move_ticket(ids[1], TicketPlace::Ticket(other), 0)
+        .expect("move");
+
+    let task = workspace.ticket(ids[2]).expect("task");
+    assert_eq!(task.parent.map(|parent| parent.id), Some(ids[1]));
     assert_eq!(
-        workspace.move_ticket(ticket, TicketPlace::Ticket(other), 0),
-        Err(WorkspaceError::NestedTicket)
+        workspace
+            .ticket(ids[1])
+            .expect("story")
+            .parent
+            .map(|p| p.id),
+        Some(other)
     );
+    assert!(workspace.validate().is_ok());
+}
+
+#[test]
+fn an_epic_cannot_go_under_a_story_or_itself() {
+    let (mut workspace, ids) = chain(&[TicketKind::Story]);
+    let profile = first_profile(&workspace);
+    let epic = workspace
+        .add_ticket(TicketPlace::Profile(profile), "Epic", None)
+        .expect("epic");
+    workspace
+        .set_ticket_kind(epic, TicketKind::Epic)
+        .expect("kind");
+
     assert_eq!(
-        workspace.move_ticket(other, TicketPlace::Ticket(other), 0),
-        Err(WorkspaceError::NestedTicket)
+        workspace.move_ticket(epic, TicketPlace::Ticket(ids[0]), 0),
+        Err(WorkspaceError::KindCannotHold {
+            parent: TicketKind::Story,
+            child: TicketKind::Epic
+        })
     );
+    assert!(matches!(
+        workspace.move_ticket(epic, TicketPlace::Ticket(epic), 0),
+        Err(WorkspaceError::KindCannotHold { .. })
+    ));
+}
+
+#[test]
+fn changing_a_kind_must_fit_the_parent_and_the_children() {
+    let (mut workspace, ids) = chain(&[TicketKind::Epic, TicketKind::Story, TicketKind::Task]);
+
+    // A story with tasks cannot become a task.
+    assert_eq!(
+        workspace.set_ticket_kind(ids[1], TicketKind::Task),
+        Err(WorkspaceError::KindCannotHold {
+            parent: TicketKind::Task,
+            child: TicketKind::Task
+        })
+    );
+    // A task under a story cannot become a story.
+    assert_eq!(
+        workspace.set_ticket_kind(ids[2], TicketKind::Story),
+        Err(WorkspaceError::KindCannotHold {
+            parent: TicketKind::Story,
+            child: TicketKind::Story
+        })
+    );
+    // An epic holding a story cannot become a story, but a task can be a bug.
+    assert!(
+        workspace
+            .set_ticket_kind(ids[0], TicketKind::Story)
+            .is_err()
+    );
+    workspace
+        .set_ticket_kind(ids[2], TicketKind::Bug)
+        .expect("bug");
+    assert_eq!(
+        workspace.ticket(ids[1]).expect("s").ticket.kind,
+        TicketKind::Story
+    );
+    assert!(workspace.validate().is_ok());
+}
+
+#[test]
+fn validation_rejects_trees_a_kind_cannot_hold() {
+    let (workspace, _) = chain(&[TicketKind::Epic, TicketKind::Story, TicketKind::Task]);
+    let json = serde_json::to_value(&workspace).expect("json");
+    let broken = |edit: &dyn Fn(&mut serde_json::Value)| {
+        let mut json = json.clone();
+        edit(&mut json);
+        serde_json::from_value::<Workspace>(json)
+            .expect("parse")
+            .validate()
+    };
+    let epic = &["profiles", "0", "tickets", "0"];
+    let at = |value: &mut serde_json::Value, path: &[&str], kind: &str| {
+        let mut node = value;
+        for step in path {
+            node = match step.parse::<usize>() {
+                Ok(index) => &mut node[index],
+                Err(_) => &mut node[*step],
+            };
+        }
+        node["kind"] = serde_json::json!(kind);
+    };
+
+    // The story (depth 2) becomes an epic, which an epic cannot hold.
+    assert!(matches!(
+        broken(&|j| at(j, &[epic.as_slice(), &["children", "0"]].concat(), "epic")),
+        Err(WorkspaceError::KindCannotHold { .. })
+    ));
+    // The task (depth 3) becomes a story, which a story cannot hold.
+    assert!(matches!(
+        broken(&|j| at(
+            j,
+            &[epic.as_slice(), &["children", "0", "children", "0"]].concat(),
+            "story"
+        )),
+        Err(WorkspaceError::KindCannotHold { .. })
+    ));
+    // The epic itself becomes a task, which holds nothing.
+    assert!(matches!(
+        broken(&|j| at(j, epic, "task")),
+        Err(WorkspaceError::KindCannotHold { .. })
+    ));
 }
 
 #[test]
@@ -228,8 +457,12 @@ fn tickets_have_a_kind_that_is_saved_only_when_not_the_default() {
         .add_ticket(TicketPlace::Ticket(ticket), "Fix crash", None)
         .expect("child");
     assert_eq!(
+        workspace.ticket(ticket).expect("ticket").ticket.kind,
+        TicketKind::Story
+    );
+    assert_eq!(
         workspace.ticket(child).expect("child").ticket.kind,
-        TicketKind::Ticket
+        TicketKind::Task
     );
 
     workspace
@@ -292,7 +525,7 @@ fn pinning_keeps_order_ignores_repeats_and_reorders() {
 // ---- validation and json -----------------------------------------------------
 
 #[test]
-fn validation_rejects_unknown_statuses_and_deep_tickets() {
+fn validation_rejects_unknown_statuses() {
     let (workspace, _, _, _) = work();
     let mut json = serde_json::to_value(&workspace).expect("json");
     json["statuses"] = serde_json::json!([]);

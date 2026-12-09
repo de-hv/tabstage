@@ -1,3 +1,5 @@
+import '@fontsource/jetbrains-mono/400.css';
+import '@fontsource/jetbrains-mono/500.css';
 import './styles/theme.css';
 import './styles/app.css';
 

@@ -3,7 +3,8 @@
 //! Files from versions 1 to 3 become version 4, so the importer of files
 //! from before tickets reads one shape (see `legacy.rs`). Version 5 files
 //! become version 6 when they are opened (see [`upgrade_v5`]); version 6 only
-//! differs from 7 by tags, so it needs no upgrade.
+//! differs from 7 by tags. Versions 5 to 7 become version 8 by renaming the
+//! kind `ticket` (see [`upgrade_v7`]).
 //!
 //! Version 1 stored a browser on each group (`{"kind":"default"}` or
 //! `{"kind":"specific","browser":id}`) and a synced `settings.defaultBrowser`.
@@ -16,7 +17,7 @@
 //! profile can also hold folders and tabs directly, and drops statuses.
 
 use serde_json::{Map, Value, json};
-use tabstage_core::{BrowserId, DEFAULT_PROFILE_NAME, ProfileColor, ProfileId};
+use tabstage_core::{BrowserId, DEFAULT_PROFILE_NAME, ProfileColor, ProfileId, TicketKind};
 
 /// A browser that a v1 file assigned, now bound to the profile that replaced it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -207,6 +208,73 @@ pub(crate) fn upgrade_v5(file: &mut Value) {
         .and_then(Value::as_array_mut)
     {
         pinned.retain(|target| target.get("link").is_none());
+    }
+}
+
+/// Turns a version 7 file into a version 8 file in place. Version 8 nests
+/// tickets by kind, and has no `ticket` kind: a ticket of kind `ticket`, or
+/// without a kind (which meant the same), becomes a `story`; other kinds keep
+/// theirs, at every depth.
+///
+/// A ticket whose parent cannot hold its kind takes the parent's default
+/// child kind (a story under a story becomes a task), so every old file opens. A top-level ticket that has sub-tickets
+/// but a kind that holds none (such as a task) becomes a story.
+pub(crate) fn upgrade_v7(file: &mut Value) {
+    let Some(profiles) = file
+        .pointer_mut("/workspace/profiles")
+        .and_then(Value::as_array_mut)
+    else {
+        return;
+    };
+    for profile in profiles {
+        let tickets = profile.get_mut("tickets").and_then(Value::as_array_mut);
+        for ticket in tickets.into_iter().flatten() {
+            let kind = mapped_kind(ticket);
+            let has_children = ticket
+                .get("children")
+                .and_then(Value::as_array)
+                .is_some_and(|children| !children.is_empty());
+            let kind = if has_children && kind.default_child().is_none() {
+                TicketKind::Story
+            } else {
+                kind
+            };
+            set_kind(ticket, kind);
+            upgrade_children(ticket, kind);
+        }
+    }
+}
+
+fn upgrade_children(ticket: &mut Value, parent: TicketKind) {
+    let children = ticket.get_mut("children").and_then(Value::as_array_mut);
+    for child in children.into_iter().flatten() {
+        let mut kind = mapped_kind(child);
+        if !kind.fits_under(parent) {
+            // Only reachable under a parent that holds something.
+            kind = parent.default_child().unwrap_or(kind);
+        }
+        set_kind(child, kind);
+        upgrade_children(child, kind);
+    }
+}
+
+/// The version 8 kind an old ticket maps to, before checking its parent.
+fn mapped_kind(ticket: &Value) -> TicketKind {
+    ticket
+        .get("kind")
+        .and_then(|kind| serde_json::from_value(kind.clone()).ok())
+        .unwrap_or_default()
+}
+
+/// Writes `kind`, leaving it out when it is the default, as the format does.
+fn set_kind(ticket: &mut Value, kind: TicketKind) {
+    let Some(fields) = ticket.as_object_mut() else {
+        return;
+    };
+    if kind.is_default() {
+        fields.remove("kind");
+    } else {
+        fields.insert("kind".to_owned(), json!(kind));
     }
 }
 
@@ -484,5 +552,61 @@ mod v5_tests {
         );
         assert_eq!(profile["notes"][0]["body"], "- [Board](<https://c.dev/>)");
         assert_eq!(file["workspace"]["pinned"], json!([{ "ticket": "t" }]));
+    }
+}
+
+#[cfg(test)]
+mod v7_tests {
+    use super::*;
+
+    fn upgraded(tickets: Value) -> Value {
+        let mut file = json!({ "workspace": { "profiles": [{ "tickets": tickets }] } });
+        upgrade_v7(&mut file);
+        file["workspace"]["profiles"][0]["tickets"].take()
+    }
+
+    #[test]
+    fn missing_and_explicit_ticket_kinds_become_stories() {
+        let tickets = upgraded(json!([
+            { "id": "a" },
+            { "id": "b", "kind": "ticket" },
+            { "id": "c", "kind": "bug" }
+        ]));
+        assert!(tickets[0].get("kind").is_none());
+        assert!(tickets[1].get("kind").is_none());
+        assert_eq!(tickets[2]["kind"], "bug");
+    }
+
+    #[test]
+    fn sub_tickets_keep_what_a_story_can_hold_and_lose_the_rest() {
+        let tickets = upgraded(json!([{
+            "id": "a",
+            "children": [
+                { "id": "1", "kind": "task" },
+                { "id": "2", "kind": "bug" },
+                { "id": "3", "kind": "spike" },
+                { "id": "4" },
+                { "id": "5", "kind": "ticket" },
+                { "id": "6", "kind": "story" }
+            ]
+        }]));
+        let kinds: Vec<_> = tickets[0]["children"]
+            .as_array()
+            .expect("children")
+            .iter()
+            .map(|child| child["kind"].clone())
+            .collect();
+        assert_eq!(kinds, ["task", "bug", "spike", "task", "task", "task"]);
+    }
+
+    #[test]
+    fn a_top_level_task_with_sub_tickets_becomes_a_story() {
+        let tickets = upgraded(json!([
+            { "id": "a", "kind": "task", "children": [{ "id": "1", "kind": "bug" }] },
+            { "id": "b", "kind": "task" }
+        ]));
+        assert!(tickets[0].get("kind").is_none());
+        assert_eq!(tickets[0]["children"][0]["kind"], "bug");
+        assert_eq!(tickets[1]["kind"], "task");
     }
 }

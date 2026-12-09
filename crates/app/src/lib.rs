@@ -22,7 +22,7 @@ use tabstage_browsers::{
 
 use tabstage_core::{
     BrowserId, Icon, NoteId, ProfileColor, ProfileId, StatusId, TabUrl, TabUrlError, TagId, Target,
-    TextOwner, TicketId, TicketKind, TicketPlace, Workspace, WorkspaceError,
+    TextOwner, Ticket, TicketId, TicketKind, TicketPlace, Workspace, WorkspaceError,
 };
 use tabstage_store::{
     Document, FileStore, ImportSummary, LegacyTree, Role, Settings, StoreError, import_legacy,
@@ -59,7 +59,8 @@ pub enum Command {
         key: Option<String>,
         /// Its status, if any.
         status: Option<StatusId>,
-        /// What kind of work it is; a plain ticket when absent.
+        /// What kind of work it is; a story in a profile, or the parent's
+        /// default child kind under a ticket, when absent.
         #[serde(default)]
         kind: Option<TicketKind>,
     },
@@ -107,6 +108,11 @@ pub enum Command {
     RemoveTicket {
         /// The ticket.
         ticket: TicketId,
+    },
+    /// Replace the whole workspace, to undo changes. Fails when it is invalid.
+    Restore {
+        /// The workspace to go back to.
+        workspace: Workspace,
     },
     /// Add a note at the end of a profile's notes.
     AddNote {
@@ -284,6 +290,19 @@ pub enum Command {
         /// An installed browser, or `None` for the system browser.
         browser: Option<BrowserId>,
     },
+}
+
+/// A ticket and everything under it.
+fn count_tickets(ticket: &Ticket) -> usize {
+    1 + ticket.children.iter().map(count_tickets).sum::<usize>()
+}
+
+/// The addresses of a ticket and of everything under it, depth first.
+fn collect_urls<'a>(ticket: &'a Ticket, urls: &mut Vec<&'a TabUrl>) {
+    urls.extend(ticket.url.iter());
+    for child in &ticket.children {
+        collect_urls(child, urls);
+    }
 }
 
 /// The status lane a ticket is dropped in.
@@ -470,6 +489,7 @@ impl AppError {
             Self::Workspace(_) => "invalid",
             Self::Store(StoreError::Conflict) => "conflict",
             Self::Store(StoreError::Legacy(_)) => "legacyFile",
+            Self::Store(StoreError::CurrentFormat(_)) => "currentFile",
             Self::Store(StoreError::Io { .. }) | Self::Config(_) => "io",
             Self::Store(_) => "badFile",
             Self::Browser(_) => "browser",
@@ -548,11 +568,7 @@ pub fn inspect_data_file(path: &Path) -> Result<DataFileInfo> {
             .profiles()
             .iter()
             .fold((0, 0), |(tickets, notes), profile| {
-                let in_profile: usize = profile
-                    .tickets
-                    .iter()
-                    .map(|ticket| 1 + ticket.children.len())
-                    .sum();
+                let in_profile: usize = profile.tickets.iter().map(count_tickets).sum();
                 (tickets + in_profile, notes + profile.notes.len())
             })
     });
@@ -860,9 +876,7 @@ impl<S: System> AppService<S> {
             .ticket(ticket)
             .ok_or(WorkspaceError::TicketNotFound(ticket))?;
         let mut urls = Vec::new();
-        for item in std::iter::once(found.ticket).chain(&found.ticket.children) {
-            urls.extend(item.url.iter());
-        }
+        collect_urls(found.ticket, &mut urls);
         self.open_all(found.profile.id, urls.into_iter())
     }
 
@@ -1094,6 +1108,12 @@ impl<S: System> AppService<S> {
                 }
             }
             Command::RemoveTicket { ticket } => workspace.remove_ticket(ticket).map(drop)?,
+            Command::Restore {
+                workspace: restored,
+            } => {
+                restored.validate()?;
+                *workspace = restored;
+            }
             Command::AddNote { id, profile, title } => {
                 workspace
                     .add_note_as(id.unwrap_or_default(), profile, &title)

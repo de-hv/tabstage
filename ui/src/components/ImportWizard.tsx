@@ -3,16 +3,19 @@ import { Folder, Globe, Layers, ShieldCheck } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import type { AppError, ImportPreview, LegacyItem, Role } from '../api/types';
-import { lanes } from '../lib/workspace';
+import { findStatus, statusWidth } from '../lib/workspace';
 import { ProfileDot } from './ProfileDot';
 import { Select } from './Select';
-import { StatusPill } from './StatusPill';
+import { StatusWord } from './ItemRow';
 
 interface Props {
   /** The file to import; `null` is the one set aside at startup, `undefined` keeps the assistant closed. */
   path: string | null | undefined;
   onClose: () => void;
-  previewImport: (path: string | null, roles: Record<string, Role>) => Promise<ImportPreview | AppError>;
+  previewImport: (
+    path: string | null,
+    roles: Record<string, Role>,
+  ) => Promise<ImportPreview | AppError>;
   importLegacy: (path: string | null, roles: Record<string, Role>) => Promise<AppError | null>;
 }
 
@@ -78,12 +81,16 @@ export function ImportWizard({ path, onClose, previewImport, importLegacy }: Pro
         <Dialog.Content className="dialog import" aria-describedby="import-help">
           <Dialog.Title className="dialog__title">Bring in your previous data</Dialog.Title>
           <p id="import-help" className="dialog__text">
-            Tabstage now works with tickets and statuses. Choose what each group, folder and tab becomes; ticket ids, titles,
-            icons and notes come along.
+            Tabstage now works with tickets and statuses. Choose what each group, folder and tab
+            becomes; ticket ids, titles, icons and notes come along.
           </p>
           {failure && (
             <p className="add-form__error" role="alert">
-              {failure.code === 'notFound' ? 'That file is no longer there.' : `This file can't be imported: ${failure.message}`}
+              {failure.code === 'notFound'
+                ? 'That file is no longer there.'
+                : failure.code === 'currentFile'
+                  ? 'This is a current Tabstage data file, so it opens instead of being imported. In Settings, choose Move to another folder… and pick the folder that holds it.'
+                  : `This file can't be imported: ${failure.message}`}
             </p>
           )}
           {preview && (
@@ -102,7 +109,9 @@ export function ImportWizard({ path, onClose, previewImport, importLegacy }: Pro
                           item={item}
                           depth={0}
                           role={(id) => roles[id] ?? preview.summary.roles[id]}
-                          onChange={(id, role) => setRoles((current) => ({ ...current, [id]: role }))}
+                          onChange={(id, role) =>
+                            setRoles((current) => ({ ...current, [id]: role }))
+                          }
                         />
                       ))}
                     </ul>
@@ -111,8 +120,8 @@ export function ImportWizard({ path, onClose, previewImport, importLegacy }: Pro
               </section>
               <section className="import__preview" aria-label="Preview">
                 <p className="import__totals">
-                  {preview.summary.statuses} statuses · {preview.summary.tickets} tickets · {preview.summary.notes} notes ·{' '}
-                  {preview.summary.links} links
+                  {preview.summary.statuses} statuses · {preview.summary.tickets} tickets ·{' '}
+                  {preview.summary.notes} notes · {preview.summary.links} links
                 </p>
                 {preview.preview.profiles.map((profile) => (
                   <div key={profile.id} className="import__profile">
@@ -120,33 +129,30 @@ export function ImportWizard({ path, onClose, previewImport, importLegacy }: Pro
                       <ProfileDot color={profile.color} />
                       {profile.name}
                     </h3>
-                    {lanes(preview.preview, profile)
-                      .filter((lane) => lane.tickets.length > 0)
-                      .map((lane) => (
-                        <div key={lane.status?.id ?? 'none'} className="import__lane">
-                          <StatusPill name={lane.status?.name ?? 'No status'} color={lane.status?.color} />
-                          <ul className="import__tickets">
-                            {lane.tickets.map((ticket) => (
-                              <li key={ticket.id}>
-                                <span className="import__ticket">
-                                  {ticket.key && <span className="ticket">{ticket.key}</span>}
-                                  {ticket.title}
-                                </span>
-                                {(ticket.children?.length ?? 0) > 0 && (
-                                  <ul className="import__children">
-                                    {ticket.children!.map((child) => (
-                                      <li key={child.id} className="import__ticket">
-                                        {child.key && <span className="ticket">{child.key}</span>}
-                                        {child.title}
-                                      </li>
-                                    ))}
-                                  </ul>
-                                )}
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
+                    <ul className="import__tickets">
+                      {profile.tickets.map((ticket) => (
+                        <li key={ticket.id}>
+                          <span className="import__ticket">
+                            {ticket.key && <span className="ticket">{ticket.key}</span>}
+                            {ticket.title}
+                            <StatusWord
+                              status={findStatus(preview.preview, ticket.status)}
+                              width={statusWidth(preview.preview)}
+                            />
+                          </span>
+                          {(ticket.children?.length ?? 0) > 0 && (
+                            <ul className="import__children">
+                              {ticket.children!.map((child) => (
+                                <li key={child.id} className="import__ticket">
+                                  {child.key && <span className="ticket">{child.key}</span>}
+                                  {child.title}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </li>
                       ))}
+                    </ul>
                     {profile.notes.length > 0 && (
                       <div className="import__lane">
                         <span className="lane__label">Notes</span>
@@ -220,13 +226,22 @@ function ImportItem({ item, depth, role, onChange }: ItemProps) {
           label={`What ${item.name || item.url} becomes`}
           value={value}
           onChange={(next) => onChange(item.id, next as Role)}
-          options={options.map((option) => ({ value: option.role, label: option.label }))}
+          options={options.map((option) => ({
+            value: option.role,
+            label: option.label,
+          }))}
         />
       </div>
       {item.children.length > 0 && (
         <ul className="import__items">
           {item.children.map((child) => (
-            <ImportItem key={child.id} item={child} depth={depth + 1} role={role} onChange={onChange} />
+            <ImportItem
+              key={child.id}
+              item={child}
+              depth={depth + 1}
+              role={role}
+              onChange={onChange}
+            />
           ))}
         </ul>
       )}

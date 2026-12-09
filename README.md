@@ -1,27 +1,29 @@
 # Tabstage
 
-Tabs organized in profiles, groups and folders, each profile opening in the browser you choose,
-for macOS and Linux.
+A personal ticket stage for macOS and Linux: Jira-like tickets and Markdown notes, grouped into
+profiles, each profile opening its links in the browser you choose.
 It needs no browser extension, so it also works on machines where extensions are not allowed.
 
-- **Profiles, groups, folders and tabs:** a profile such as *Work*, *Personal* or a client keeps
-  its tabs apart. Inside a profile you are free to organize: groups, folders and tabs can sit
-  directly in it; a group holds folders and tabs; a folder holds tabs.
-- **A tree in the sidebar:** expand profiles, groups and folders down to each tab. Right-click
-  any row (or use its **⋯**) to add what fits inside it, open everything, rename, move or
-  delete. The sidebar resizes by dragging its edge and scrolls when the tree is long.
-- **Groups as statuses:** a profile opens as a board with one column per group (plus one for
-  what sits directly in the profile). Name groups *In progress*, *In TEST*, *Done*, and drag
-  a tab or folder to another column to move it along.
-- **Icons:** every group, folder and tab has a default icon; pick your own from emoji, an icon
-  set, or up to three characters such as a ticket number or a symbol (★, ✓, →).
-- **Tab details:** a click on a tab shows its path and full address, with a button to open it
-  and one to copy the address. A double-click opens it right away.
-- **No duplicate tabs:** opening a tab focuses it when it is already open. This works on
-  macOS for Safari and Chromium browsers (Chrome, Edge, Brave, Vivaldi, Arc) through
-  AppleScript. Firefox and Linux browsers do not expose their tabs, so a new tab is opened.
-- **Drag and drop:** move tabs, folders and groups in the tree, the lists and the board. Every
-  menu also has "Move to…" for the keyboard.
+The interface is a terminal-style desktop app: three panes, monospace text, a footer that shows
+the keys for the pane you are in. Everything has a key. The mouse works too.
+
+- **Profiles:** a profile such as *Work*, *Personal* or a client keeps its tickets and notes
+  apart. Switch with <kbd>[</kbd> and <kbd>]</kbd> or click its tab.
+- **Tickets:** each has a title, a key (such as `PAY-214`), a link, a status, a type, any number
+  of tags, an icon and a Markdown note. Statuses and tags are shared by every profile.
+- **Status lanes:** the tickets pane groups a profile's tickets by status, in workflow order,
+  with *No status* last; empty lanes are hidden. Each lane header shows its count and folds
+  with <kbd>h</kbd>, <kbd>l</kbd> or <kbd>⏎</kbd>; <kbd>a</kbd> on a header adds a ticket with
+  that status. Sub-tickets stay under their parent and show their status only when it differs.
+- **Types and nesting:** epic, story, task, bug and spike. An epic holds stories, tasks, bugs
+  and spikes; a story holds tasks, bugs and spikes; the rest hold nothing. Three levels at most.
+- **Notes:** standalone Markdown notes sit in a profile beside its tickets. A note that
+  mentions a ticket key shows up in that ticket's detail.
+- **Pinned:** pin any ticket or note, from any profile, to keep it one key away.
+- **Open in the browser:** <kbd>o</kbd> opens a ticket's link in its profile's browser and
+  focuses the tab when it is already open. This works on macOS for Safari and Chromium browsers
+  (Chrome, Edge, Brave, Vivaldi, Arc) through AppleScript. Firefox and Linux browsers do not
+  expose their tabs, so a new tab is opened.
 - **Quick search:** <kbd>⌥ Option</kbd> <kbd>⇧ Shift</kbd> <kbd>K</kbd> from any app, or
   <kbd>⌘K</kbd> / <kbd>Ctrl K</kbd> in the window.
 - **No menu bar icon:** on macOS, closing the window keeps Tabstage running; click its Dock
@@ -31,21 +33,84 @@ It needs no browser extension, so it also works on machines where extensions are
   allowed. Writes are atomic, and a change made to the file outside the app is never silently
   overwritten.
 
+## Layout of the window
+
+Three panes, lazygit style. The focused one has the colored border and its keys show in the
+footer.
+
+| Pane | Key | Holds |
+| --- | --- | --- |
+| Pinned | <kbd>1</kbd> | Pinned tickets and notes of every profile. |
+| Tickets | <kbd>2</kbd> | The profile's tickets by nesting, then its notes. |
+| Detail | <kbd>3</kbd> | The selected item: fields, note, sub-tickets, mentions. |
+
+<kbd>Tab</kbd> moves to the next pane. Click a pane to focus it, a row to select it, a
+double-click to open it, and a footer hint to run it. The window adapts to its width:
+
+- 100 columns or more: three panes. <kbd>⌘\</kbd> hides the pinned pane.
+- 80 to 99 columns: two panes. <kbd>⌘\</kbd> shows the pinned pane.
+- Fewer than 80 columns: one pane. <kbd>Enter</kbd> opens the detail, <kbd>Esc</kbd> goes back.
+
+## Keys
+
+The footer shows the keys of the focused pane, <kbd>?</kbd> shows all of them, and the command
+palette (<kbd>⌘K</kbd> or <kbd>:</kbd>) runs any action by name.
+
+| Key | Action |
+| --- | --- |
+| <kbd>j</kbd> · <kbd>↓</kbd> / <kbd>k</kbd> · <kbd>↑</kbd> | Move down / up |
+| <kbd>l</kbd> · <kbd>→</kbd> / <kbd>h</kbd> · <kbd>←</kbd> | Expand, or go to first child / collapse, or go to parent (tickets and lane headers) |
+| <kbd>g</kbd> / <kbd>G</kbd> | Go to first / last |
+| <kbd>Tab</kbd> | Next pane |
+| <kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd> | Focus pinned / tickets / detail |
+| <kbd>⌘\</kbd> | Show or hide pinned |
+| <kbd>⏎</kbd> | Open detail, jump, or edit note; folds a lane header |
+| <kbd>Esc</kbd> | Close, clear filter, or go back |
+| <kbd>o</kbd> | Open link in browser |
+| <kbd>s</kbd> | Set status; the popup ends with <kbd>n</kbd> to create a new status |
+| <kbd><</kbd> / <kbd>></kbd> | Previous / next status |
+| <kbd>t</kbd> | Edit tags |
+| <kbd>T</kbd> | Change type |
+| <kbd>i</kbd> | Change icon |
+| <kbd>e</kbd> | Edit note |
+| <kbd>r</kbd> | Rename |
+| <kbd>L</kbd> | Edit link |
+| <kbd>K</kbd> | Edit key |
+| <kbd>y</kbd> | Copy link |
+| <kbd>p</kbd> | Pin or unpin |
+| <kbd>m</kbd> | Move to… |
+| <kbd>d</kbd> | Delete |
+| <kbd>a</kbd> | Add ticket or note beside |
+| <kbd>A</kbd> | Add sub-ticket |
+| <kbd>n</kbd> | New note |
+| <kbd>S</kbd> | New status (assigned to the selected ticket) |
+| <kbd>u</kbd> | Undo |
+| <kbd>/</kbd> | Filter (tickets) |
+| <kbd>⌘K</kbd> · <kbd>:</kbd> | Command palette |
+| <kbd>[</kbd> / <kbd>]</kbd> | Previous / next profile |
+| <kbd>,</kbd> | Settings |
+| <kbd>?</kbd> | Help |
+
+Item keys work in any pane, on the selected item. Delete asks first (<kbd>y</kbd> confirms) and
+<kbd>u</kbd> undoes the last change.
+
+## Themes
+
+Phosphor night (the default), Tokyo ink and Paper terminal, a light one. Choose one in
+Settings (<kbd>,</kbd>). The choice is kept on this computer.
+
 ## Profiles and browsers
 
 A profile is only a way to keep things apart. **Which browser it opens in is chosen in
 Settings** and kept in this computer's `config.json`; a profile without one opens in the system
 browser. Tabstage does not read or use the browsers' own profiles.
 
-**Data format 3.** Version 0.3 nests groups inside their profile so a profile can also hold
-folders and tabs, adds icons, and drops statuses: groups take their place. Files from 0.1 and
-0.2 are upgraded automatically; their statuses are removed. Older versions cannot read the new
-format.
+**Data format 8.** The file records its format version. Files from older versions of Tabstage
+(including the profiles, groups, folders and tabs model) are upgraded automatically when they
+are opened. Older versions cannot read the upgraded file.
 
-**Upgrades keep a backup.** A data file written by an older version opens automatically. The
-first save upgrades it and leaves the original beside it as `workspace.v{n}-backup.json`
-(never overwriting an existing different backup). Older versions of Tabstage cannot open the
-upgraded file.
+**Upgrades keep a backup.** The first save after an upgrade leaves the original beside the data
+file as `workspace.v{n}-backup.json` (never overwriting an existing different backup).
 
 ## Install
 
@@ -86,7 +151,7 @@ runs formatting, Clippy with warnings as errors, and all tests on macOS and Ubun
 ### Layout
 
 ```
-crates/core      domain model, no IO: profiles, groups, folders, tabs, icons
+crates/core      domain model, no IO: profiles, tickets, notes, statuses, tags, icons
 crates/store     JSON data file: atomic writes, versioned format and upgrades, conflict detection
 crates/browsers  find installed browsers, open URLs, focus open tabs
 crates/app       application service the UI talks to; tested with a fake system

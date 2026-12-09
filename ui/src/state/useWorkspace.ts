@@ -1,13 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { api, asAppError } from '../api/client';
-import type { AppError, Command, DataFileInfo, ImportPreview, Opened, Relocate, Role, Snapshot } from '../api/types';
+import type {
+  AppError,
+  Command,
+  DataFileInfo,
+  ImportPreview,
+  Opened,
+  Relocate,
+  Role,
+  Snapshot,
+  Workspace,
+} from '../api/types';
 
 /** Errors a form shows next to its own fields instead of in the banner. */
-const INLINE_CODES: ReadonlySet<AppError['code']> = new Set(['invalidUrl', 'invalid', 'cloudFolder']);
+const INLINE_CODES: ReadonlySet<AppError['code']> = new Set([
+  'invalidUrl',
+  'invalid',
+  'cloudFolder',
+]);
 
+/** How many changes `u` can take back. */
+export const UNDO_LIMIT = 50;
 
-/** A short message shown at the bottom of the window. */
+/** A short message shown in the footer. */
 export interface Notice {
   id: number;
   text: string;
@@ -19,6 +35,10 @@ export interface WorkspaceState {
   /** Oldest first; each one closes by itself after a few seconds. */
   notices: Notice[];
   dismissNotice: (id: number) => void;
+  /** Takes back the last change; says so when there is nothing to undo. */
+  undo: () => Promise<void>;
+  /** The workspace as of the last change, even before the next render shows it. */
+  latestWorkspace: () => Workspace | null;
   /** Applies a change. Resolves to the error, if any, so forms can show it. */
   apply: (command: Command) => Promise<AppError | null>;
   reload: () => Promise<void>;
@@ -31,7 +51,10 @@ export interface WorkspaceState {
   /** Opens an address, such as a link in a note, in a profile's browser. */
   openUrl: (profile: string, url: string) => Promise<void>;
   /** What importing an old file would give; `null` path: the one set aside. */
-  previewImport: (path: string | null, roles: Record<string, Role>) => Promise<ImportPreview | AppError>;
+  previewImport: (
+    path: string | null,
+    roles: Record<string, Role>,
+  ) => Promise<ImportPreview | AppError>;
   importLegacy: (path: string | null, roles: Record<string, Role>) => Promise<AppError | null>;
   dismissImport: () => Promise<void>;
   /** First run. Resolves to the error, if any, so the dialog can show it. */
@@ -50,6 +73,9 @@ export function useWorkspace(): WorkspaceState {
   const [error, setError] = useState<AppError | null>(null);
   const [notices, setNotices] = useState<Notice[]>([]);
   const nextNotice = useRef(0);
+  const latest = useRef<Snapshot | null>(null);
+  latest.current = snapshot;
+  const history = useRef<Workspace[]>([]);
 
   const show = useCallback((text: string) => {
     nextNotice.current += 1;
@@ -58,20 +84,26 @@ export function useWorkspace(): WorkspaceState {
     setNotices((current) => [...current.filter((shown) => shown.text !== text), notice]);
   }, []);
 
-  const run = useCallback(async (task: () => Promise<Snapshot>, inline = false) => {
-    try {
-      setSnapshot(await task());
-      setError(null);
-      return null;
-    } catch (raw) {
-      const failure = asAppError(raw);
-      if (!(inline && INLINE_CODES.has(failure.code))) setError(failure);
-      return failure;
-    }
-  }, []);
+  const run = useCallback(
+    async (task: () => Promise<Snapshot>, inline = false, keepHistory = true) => {
+      try {
+        const next = await task();
+        if (!keepHistory) history.current = [];
+        latest.current = next;
+        setSnapshot(next);
+        setError(null);
+        return null;
+      } catch (raw) {
+        const failure = asAppError(raw);
+        if (!(inline && INLINE_CODES.has(failure.code))) setError(failure);
+        return failure;
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
-    void run(api.snapshot);
+    void run(api.snapshot, false, false);
   }, [run]);
 
   // Every change is saved right away, so a file that changed on disk was
@@ -79,7 +111,7 @@ export function useWorkspace(): WorkspaceState {
   useEffect(() => {
     const onFocus = async () => {
       try {
-        if (await api.hasExternalChange()) await run(api.reload);
+        if (await api.hasExternalChange()) await run(api.reload, false, false);
       } catch (raw) {
         setError(asAppError(raw));
       }
@@ -101,9 +133,27 @@ export function useWorkspace(): WorkspaceState {
     error,
     notices,
     dismissNotice: (id) => setNotices((current) => current.filter((notice) => notice.id !== id)),
-    apply: (command) => run(() => api.apply(command), true),
-    reload: async () => void (await run(api.reload)),
-    keepMine: async () => void (await run(api.forceSave)),
+    latestWorkspace: () => latest.current?.workspace ?? null,
+    undo: async () => {
+      const previous = history.current.pop();
+      if (!previous) {
+        show('Nothing to undo');
+        return;
+      }
+      const failure = await run(() => api.apply({ type: 'restore', workspace: previous }), true);
+      if (failure) history.current.push(previous);
+      else show('Undone');
+    },
+    apply: async (command) => {
+      const before = latest.current?.workspace;
+      const failure = await run(() => api.apply(command), true);
+      if (!failure && before && command.type !== 'bindProfile') {
+        history.current = [...history.current, before].slice(-UNDO_LIMIT);
+      }
+      return failure;
+    },
+    reload: async () => void (await run(api.reload, false, false)),
+    keepMine: async () => void (await run(api.forceSave, false, false)),
     dismissError: () => setError(null),
     openTicket: (ticket, browserName) =>
       attempt(async () => {
@@ -119,9 +169,9 @@ export function useWorkspace(): WorkspaceState {
         return asAppError(raw);
       }
     },
-    importLegacy: (path, roles) => run(() => api.importLegacy(path, roles), true),
+    importLegacy: (path, roles) => run(() => api.importLegacy(path, roles), true, false),
     dismissImport: async () => void (await run(api.dismissImport)),
-    chooseDataFile: (folder) => run(() => api.chooseDataFile(folder), true),
+    chooseDataFile: (folder) => run(() => api.chooseDataFile(folder), true, false),
     inspectDataFolder: async (folder) => {
       try {
         return await api.inspectDataFolder(folder);
@@ -130,7 +180,8 @@ export function useWorkspace(): WorkspaceState {
         return null;
       }
     },
-    relocate: async (folder, mode) => void (await run(() => api.relocate(folder, mode))),
+    relocate: async (folder, mode) =>
+      void (await run(() => api.relocate(folder, mode), false, false)),
     revealDataFile: () => attempt(api.revealDataFile),
     notify: show,
   };

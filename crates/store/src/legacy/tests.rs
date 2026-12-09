@@ -91,7 +91,14 @@ fn reads_old_files_as_a_tree() {
 fn refuses_current_files_and_other_apps() {
     assert!(matches!(
         read_legacy(r#"{"app":"tabstage-desktop","version":5}"#),
-        Err(StoreError::UnsupportedVersion(5))
+        Err(StoreError::CurrentFormat(5))
+    ));
+    assert!(matches!(
+        read_legacy(&format!(
+            r#"{{"app":"tabstage-desktop","version":{}}}"#,
+            FORMAT_VERSION + 1
+        )),
+        Err(StoreError::UnsupportedVersion(v)) if v == FORMAT_VERSION + 1
     ));
     assert!(matches!(
         read_legacy(r#"{"app":"other","version":2}"#),

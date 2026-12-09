@@ -43,7 +43,7 @@ fn is_tabstage_file(app: Option<&str>, has_workspace: bool) -> bool {
 }
 
 /// Version of the file format this build writes.
-pub const FORMAT_VERSION: u32 = 7;
+pub const FORMAT_VERSION: u32 = 8;
 
 /// First version with tickets. Older files are imported, not opened; newer
 /// ones up to [`FORMAT_VERSION`] are upgraded when they are opened.
@@ -85,6 +85,9 @@ pub enum StoreError {
     /// The file was written by a newer version of the app.
     #[error("data file version {0} is newer than this app supports")]
     UnsupportedVersion(u32),
+    /// The file is already in a current format: it is opened, not imported.
+    #[error("data file version {0} is a current data file and opens instead of being imported")]
+    CurrentFormat(u32),
     /// The file is from before tickets (version 1 to 4): it is imported, not
     /// opened (see [`read_legacy`]).
     #[error("data file version {0} is from before tickets and needs to be imported")]
@@ -134,10 +137,14 @@ pub fn from_json(text: &str) -> Result<Document> {
     if header.version < TICKETS_VERSION {
         return Err(StoreError::Legacy(header.version));
     }
-    let file: FileOwned = if header.version == TICKETS_VERSION {
-        // Only version 5 needs upgrading; 6 differs from 7 by optional tags.
+    let file: FileOwned = if header.version < FORMAT_VERSION {
+        // Version 6 differs from 7 by optional tags only; every older
+        // version still holds the `ticket` kind that version 8 renamed.
         let mut value: serde_json::Value = serde_json::from_str(text).map_err(StoreError::Parse)?;
-        migrate::upgrade_v5(&mut value);
+        if header.version == TICKETS_VERSION {
+            migrate::upgrade_v5(&mut value);
+        }
+        migrate::upgrade_v7(&mut value);
         serde_json::from_value(value).map_err(StoreError::Parse)?
     } else {
         serde_json::from_str(text).map_err(StoreError::Parse)?
@@ -553,6 +560,42 @@ mod tests {
     }
 
     #[test]
+    fn version_7_kinds_are_mapped_and_sub_tickets_a_story_cannot_hold_become_tasks() {
+        let text = r#"{"app":"tabstage","version":7,"workspace":{"profiles":[
+            {"id":"0b8f4a52-0d43-4f4e-9d70-1f4f3f0e9a11","name":"Work","color":2,
+             "tickets":[
+              {"id":"6a2e9f3c-6c4c-4b8e-9a51-2b7d3c1e8f22","title":"No kind",
+               "children":[
+                {"id":"6a2e9f3c-6c4c-4b8e-9a51-2b7d3c1e8f23","title":"Bug","kind":"bug"},
+                {"id":"6a2e9f3c-6c4c-4b8e-9a51-2b7d3c1e8f24","title":"Spike","kind":"spike"},
+                {"id":"6a2e9f3c-6c4c-4b8e-9a51-2b7d3c1e8f25","title":"Old","kind":"ticket"}]},
+              {"id":"6a2e9f3c-6c4c-4b8e-9a51-2b7d3c1e8f26","title":"Explicit","kind":"ticket"},
+              {"id":"6a2e9f3c-6c4c-4b8e-9a51-2b7d3c1e8f27","title":"Task with child","kind":"task",
+               "children":[{"id":"6a2e9f3c-6c4c-4b8e-9a51-2b7d3c1e8f28","title":"Task","kind":"task"}]}
+             ]}
+        ]}}"#;
+
+        let document = from_json(text).expect("open");
+
+        let tickets = &document.workspace.profiles()[0].tickets;
+        let kinds = |ticket: &tabstage_core::Ticket| {
+            ticket
+                .children
+                .iter()
+                .map(|child| child.kind)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(tickets[0].kind, TicketKind::Story);
+        assert_eq!(
+            kinds(&tickets[0]),
+            [TicketKind::Bug, TicketKind::Spike, TicketKind::Task]
+        );
+        assert_eq!(tickets[1].kind, TicketKind::Story);
+        assert_eq!(tickets[2].kind, TicketKind::Story);
+        assert_eq!(kinds(&tickets[2]), [TicketKind::Task]);
+    }
+
+    #[test]
     fn files_from_a_future_version_are_refused_rather_than_losing_tags() {
         let text = format!(
             r#"{{"app":"tabstage","version":{},"workspace":{{"profiles":[]}}}}"#,
@@ -562,7 +605,7 @@ mod tests {
             from_json(&text),
             Err(StoreError::UnsupportedVersion(v)) if v == FORMAT_VERSION + 1
         ));
-        assert_eq!(FORMAT_VERSION, 7);
+        assert_eq!(FORMAT_VERSION, 8);
     }
 
     #[test]
@@ -697,6 +740,11 @@ mod tests {
 
         store.save(&loaded).expect("second save");
         assert_eq!(backups(&dir).len(), 1);
+    }
+
+    #[test]
+    fn first_save_of_a_v7_file_leaves_an_exact_backup() {
+        upgrade_keeps_everything(7);
     }
 
     #[test]

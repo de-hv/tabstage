@@ -9,4 +9,6 @@ afterEach(async () => {
   await new Promise((resolve) => setTimeout(resolve, 0));
   clearMocks();
   localStorage.clear();
+  document.documentElement.removeAttribute('data-theme');
+  window.innerWidth = 1024;
 });

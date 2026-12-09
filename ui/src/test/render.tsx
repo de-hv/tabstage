@@ -1,4 +1,4 @@
-import { createEvent, fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { App } from '../App';
@@ -11,26 +11,36 @@ const id = (n: number) => `00000000-0000-0000-0000-${n.toString(16).padStart(12,
 export const REVIEW = id(0x501);
 export const IN_TEST = id(0x502);
 export const DONE = id(0x503);
-/** "Carrier Commissions" (CAR-5899, In TEST): a link and a sub-ticket. */
+/** "Carrier Commissions" (CAR-5899, epic, In TEST, 🧪): a link and a sub-ticket. */
 export const CARRIER = id(0x7001);
 /** "Money card" (CAR-6020), sub-ticket of Carrier Commissions. */
 export const MONEY = id(0x7002);
-/** "Remove map" (CAR-6163, In review), with its own link. */
+/** "Remove map" (CAR-6163, story, In review), with its own link. */
 export const REMOVE_MAP = id(0x7003);
-/** "Onboarding wiki": no status, no key, one link. */
+/** "Onboarding wiki": no status, no key, no link. */
 export const ONBOARDING = id(0x7004);
 export const CACHING = id(0x7005);
 /** "Standup notes", which mentions CAR-6163. */
 export const STANDUP = id(0x9001);
 
-/** Renders the app against the fixture and waits for the first profile's board. */
+/**
+ * Renders the app against the fixture and selects "Carrier Commissions", the way
+ * most scenarios start. The tree opens on the first ticket, "Remove map".
+ */
 export async function renderApp(handlers: Parameters<typeof installIpc>[0] = {}) {
-  const rendered = renderRaw(handlers);
-  await screen.findByRole('heading', { name: 'Trabajo' });
+  const rendered = await renderFresh(handlers);
+  await rendered.user.click(row(/Carrier Commissions/));
   return rendered;
 }
 
-/** Renders without waiting, for screens where a modal hides the board. */
+/** Renders the app against the fixture, untouched, and waits for the first profile's tab. */
+export async function renderFresh(handlers: Parameters<typeof installIpc>[0] = {}) {
+  const rendered = renderRaw(handlers);
+  await screen.findByRole('tab', { name: 'Trabajo' });
+  return rendered;
+}
+
+/** Renders without waiting, for screens where a modal hides the window. */
 export function renderRaw(handlers: Parameters<typeof installIpc>[0] = {}) {
   const calls = installIpc(handlers);
   const user = userEvent.setup();
@@ -38,60 +48,29 @@ export function renderRaw(handlers: Parameters<typeof installIpc>[0] = {}) {
   return { calls, user };
 }
 
-export function sidebar() {
-  return screen.getByRole('navigation', { name: 'Library' });
+export function tree() {
+  return screen.getByRole('tree', { name: 'Tickets' });
 }
 
-/** The sidebar row (draggable container) of a profile, group, folder or tab. */
-export function treeRow(name: string): HTMLElement {
-  const button = within(sidebar()).getByRole('button', { name: `Options for ${name}` });
-  const row = button.closest<HTMLElement>('.tree-row');
-  if (!row) throw new Error(`no tree row for ${name}`);
-  return row;
+/** A row of the tree pane, found by part of its text. */
+export function row(text: string | RegExp): HTMLElement {
+  return within(tree()).getByRole('treeitem', { name: text });
 }
 
-/** Opens a sidebar row's menu with its ⋯ button and returns the menu. */
-export async function openRowMenu(name: string) {
-  fireEvent.keyDown(within(sidebar()).getByRole('button', { name: `Options for ${name}` }), { key: 'Enter' });
-  return screen.findByRole('menu');
+export function selectedRow(): HTMLElement | undefined {
+  return within(tree())
+    .queryAllByRole('treeitem')
+    .find((item) => item.getAttribute('aria-selected') === 'true');
 }
 
-export function dataTransfer() {
-  return { setData: () => undefined, getData: () => '', effectAllowed: 'all', dropEffect: 'none', types: [] };
+export function footer() {
+  return document.querySelector<HTMLElement>('.footer')!;
 }
 
-export function drag(source: HTMLElement, target: HTMLElement) {
-  const transfer = dataTransfer();
-  fireEvent.dragStart(source, { dataTransfer: transfer });
-  fireEvent.dragEnter(target, { dataTransfer: transfer });
-  fireEvent.dragOver(target, { dataTransfer: transfer });
-  fireEvent.drop(target, { dataTransfer: transfer });
-  fireEvent.dragEnd(source, { dataTransfer: transfer });
-}
-
-/**
- * Drags onto `target` with the pointer `offset` px below its top, giving the
- * target a `height` px box (happy-dom gives every element an empty one).
- */
-export function dragAt(source: HTMLElement, target: HTMLElement, offset: number, height = 28) {
-  target.getBoundingClientRect = () => ({ top: 0, bottom: height, height, left: 0, right: 200, width: 200, x: 0, y: 0, toJSON: () => ({}) });
-  const transfer = dataTransfer();
-  fireEvent.dragStart(source, { dataTransfer: transfer });
-  for (const make of [createEvent.dragEnter, createEvent.dragOver, createEvent.drop]) {
-    const event = make(target, { dataTransfer: transfer });
-    Object.defineProperty(event, 'clientY', { value: offset });
-    fireEvent(target, event);
-  }
-  fireEvent.dragEnd(source, { dataTransfer: transfer });
-}
-
-/**
- * happy-dom gives every element an empty box, so Radix's submenu "pointer
- * grace" closes the submenu as soon as the simulated pointer leaves its
- * trigger. Clicking the item directly skips that pointer path.
- */
-export function clickMenuItem(name: string | RegExp) {
-  fireEvent.click(screen.getByRole('menuitem', { name }));
+/** Sets the window width in pixels, as a resize does. */
+export function resizeTo(width: number) {
+  window.innerWidth = width;
+  fireEvent(window, new Event('resize'));
 }
 
 /** Picks an option of a themed `Select` (its button has the combobox role). */

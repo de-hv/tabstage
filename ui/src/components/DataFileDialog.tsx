@@ -5,7 +5,8 @@ import { useState } from 'react';
 
 import type { AppError } from '../api/types';
 
-const CLOUD_MESSAGE = 'Cloud folders such as iCloud Drive, Dropbox, OneDrive or Google Drive can’t be used. Pick a local folder.';
+const CLOUD_MESSAGE =
+  'Cloud folders such as iCloud Drive, Dropbox, OneDrive or Google Drive can’t be used. Pick a local folder.';
 
 interface Props {
   /** Where the file goes when the user keeps the default. */
@@ -22,7 +23,10 @@ export function DataFileDialog({ defaultPath, choose }: Props) {
   const [saving, setSaving] = useState(false);
 
   const pick = async () => {
-    const picked = await open({ directory: true, title: 'Folder for Tabstage data' });
+    const picked = await open({
+      directory: true,
+      title: 'Folder for Tabstage data',
+    });
     if (typeof picked !== 'string') return;
     setFolder(picked);
     setUseDefault(false);
@@ -38,7 +42,9 @@ export function DataFileDialog({ defaultPath, choose }: Props) {
           onEscapeKeyDown={(event) => event.preventDefault()}
           onPointerDownOutside={(event) => event.preventDefault()}
         >
-          <Dialog.Title className="dialog__title">Where should Tabstage save your data?</Dialog.Title>
+          <Dialog.Title className="dialog__title">
+            Where should Tabstage save your data?
+          </Dialog.Title>
           <Dialog.Description className="dialog__text">
             One JSON file on this computer. Every change is saved to it right away.
           </Dialog.Description>
@@ -53,13 +59,19 @@ export function DataFileDialog({ defaultPath, choose }: Props) {
               setSaving(true);
               const failure = await choose(useDefault ? null : folder);
               setSaving(false);
-              if (failure) setError(failure.code === 'cloudFolder' ? CLOUD_MESSAGE : failure.message);
+              if (failure)
+                setError(failure.code === 'cloudFolder' ? CLOUD_MESSAGE : failure.message);
             }}
           >
             <fieldset className="dialog__choices">
               <legend className="visually-hidden">Data file location</legend>
               <label className="choice choice--card">
-                <input type="radio" name="data-location" checked={useDefault} onChange={() => setUseDefault(true)} />
+                <input
+                  type="radio"
+                  name="data-location"
+                  checked={useDefault}
+                  onChange={() => setUseDefault(true)}
+                />
                 <HardDrive className="icon" aria-hidden="true" />
                 <span>
                   <span className="choice__title">Default location</span>
@@ -68,11 +80,20 @@ export function DataFileDialog({ defaultPath, choose }: Props) {
               </label>
               <div className="choice choice--card">
                 <label className="choice__label">
-                  <input type="radio" name="data-location" checked={!useDefault} onChange={() => setUseDefault(false)} />
+                  <input
+                    type="radio"
+                    name="data-location"
+                    checked={!useDefault}
+                    onChange={() => setUseDefault(false)}
+                  />
                   <Folder className="icon" aria-hidden="true" />
                   <span>
                     <span className="choice__title">A folder you choose</span>
-                    {folder ? <span className="choice__path">{folder}</span> : <span className="choice__hint">Local folders only</span>}
+                    {folder ? (
+                      <span className="choice__path">{folder}</span>
+                    ) : (
+                      <span className="choice__hint">Local folders only</span>
+                    )}
                   </span>
                 </label>
                 <button type="button" className="button" onClick={() => void pick()}>

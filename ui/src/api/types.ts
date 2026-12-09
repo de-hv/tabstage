@@ -18,10 +18,10 @@ export type Icon =
   /** One to three characters, such as `142` or `★`. */
   | { kind: 'text'; value: string };
 
-/** What kind of work a ticket is; `ticket` when absent. */
-export type TicketKind = 'ticket' | 'task' | 'bug' | 'spike';
+/** What kind of work a ticket is; `story` when absent. */
+export type TicketKind = 'epic' | 'story' | 'task' | 'bug' | 'spike';
 
-/** A piece of work, such as a Jira issue. A sub-ticket has no `children`. */
+/** A piece of work, such as a Jira issue. Which kinds `children` may hold depends on `kind`. */
 export interface Ticket {
   id: Uuid;
   title: string;
@@ -119,7 +119,8 @@ export interface Snapshot {
   profiles: ProfileView[];
 }
 
-export type DataLocationKind = 'appData' | 'iCloudDrive' | 'dropbox' | 'oneDrive' | 'googleDrive' | 'folder';
+export type DataLocationKind =
+  'appData' | 'iCloudDrive' | 'dropbox' | 'oneDrive' | 'googleDrive' | 'folder';
 
 export interface DataLocation {
   kind: DataLocationKind;
@@ -144,13 +145,28 @@ export type TextOwner = { ticket: Uuid } | { note: Uuid };
 export type TicketPlace = { profile: Uuid } | { ticket: Uuid };
 
 export type Command =
-  | { type: 'addTicket'; id?: Uuid; place: TicketPlace; title: string; key?: string; status: Uuid | null; kind?: TicketKind }
+  | {
+      type: 'addTicket';
+      id?: Uuid;
+      place: TicketPlace;
+      title: string;
+      key?: string;
+      status: Uuid | null;
+      kind?: TicketKind;
+    }
   | { type: 'setTicketKind'; ticket: Uuid; kind: TicketKind }
   | { type: 'setTicketKey'; ticket: Uuid; key: string }
   | { type: 'setTicketUrl'; ticket: Uuid; url: string }
   | { type: 'setTicketStatus'; ticket: Uuid; status: Uuid | null }
-  | { type: 'moveTicket'; ticket: Uuid; place: TicketPlace; index: number; lane?: { status: Uuid | null } }
+  | {
+      type: 'moveTicket';
+      ticket: Uuid;
+      place: TicketPlace;
+      index: number;
+      lane?: { status: Uuid | null };
+    }
   | { type: 'removeTicket'; ticket: Uuid }
+  | { type: 'restore'; workspace: Workspace }
   | { type: 'addNote'; id?: Uuid; profile: Uuid; title: string }
   | { type: 'moveNote'; note: Uuid; profile: Uuid; index: number }
   | { type: 'removeNote'; note: Uuid }
@@ -184,6 +200,7 @@ export type ErrorCode =
   | 'io'
   | 'badFile'
   | 'legacyFile'
+  | 'currentFile'
   | 'browser'
   | 'invalidUrl'
   | 'unknownBrowser'
@@ -230,7 +247,13 @@ export interface LegacyProfile {
 export interface ImportPreview {
   path: string;
   tree: { version: number; profiles: LegacyProfile[] };
-  summary: { roles: Record<string, Role>; statuses: number; tickets: number; notes: number; links: number };
+  summary: {
+    roles: Record<string, Role>;
+    statuses: number;
+    tickets: number;
+    notes: number;
+    links: number;
+  };
   /** What the import would create. */
   preview: Workspace;
 }

@@ -1106,3 +1106,28 @@ fn a_ticket_can_be_added_with_the_id_and_key_the_ui_chose() {
         Err("invalid")
     );
 }
+
+#[test]
+fn restore_replaces_the_workspace_and_rejects_an_invalid_one() {
+    let fixture = Fixture::new();
+    let mut service = fixture.start(FakeSystem::new(None));
+    let before = service.document.workspace.clone();
+    let ticket = add_ticket(&mut service, "First");
+    service
+        .apply(Command::RemoveTicket { ticket })
+        .expect("remove");
+
+    let snapshot = service
+        .apply(Command::Restore {
+            workspace: before.clone(),
+        })
+        .expect("restore");
+    assert_eq!(snapshot.workspace, before);
+
+    let invalid = Workspace::from_parts(Vec::new(), Vec::new());
+    let error = service
+        .apply(Command::Restore { workspace: invalid })
+        .expect_err("no profiles");
+    assert_eq!(error.code(), "invalid");
+    assert_eq!(service.document.workspace, before);
+}

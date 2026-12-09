@@ -1,8 +1,11 @@
 //! The workspace: profiles that hold tickets and notes, the statuses
 //! tickets move through, and the tags that label them.
 //!
-//! A profile holds tickets and notes. A ticket holds sub-tickets (one
-//! level: a sub-ticket holds none). Statuses and tags are shared by every profile. Order is the position in each `Vec`, so there
+//! A profile holds tickets and notes. A ticket holds sub-tickets as its kind
+//! allows (see [`TicketKind::allowed_children`]): an epic holds stories,
+//! tasks, bugs and spikes, a story holds tasks, bugs and spikes, and the rest
+//! hold none, so tickets nest three levels deep at most. Statuses and tags are
+//! shared by every profile. Order is the position in each `Vec`, so there
 //! are no order fields that can get out of sync. Every change goes through a
 //! [`Workspace`] method that checks its references and returns a
 //! [`WorkspaceError`] instead of panicking.
@@ -34,7 +37,7 @@ pub struct Ticket {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub status: Option<StatusId>,
     /// What kind of work it is, such as a task or a bug.
-    #[serde(default, skip_serializing_if = "TicketKind::is_ticket")]
+    #[serde(default, skip_serializing_if = "TicketKind::is_default")]
     pub kind: TicketKind,
     /// Labels on the ticket, in the order they were added.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -45,7 +48,7 @@ pub struct Ticket {
     /// Free-form note in Markdown.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
-    /// Sub-tickets. Always empty for a sub-ticket.
+    /// Sub-tickets, of the kinds this ticket's kind allows.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub children: Vec<Ticket>,
 }
@@ -65,14 +68,16 @@ pub struct Note {
     pub body: Option<String>,
 }
 
-/// What kind of work a ticket is. Sub-tickets are often tasks or bugs.
+/// What kind of work a ticket is. It decides which kinds can go under it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum TicketKind {
-    /// A plain ticket.
+    /// A large body of work that groups stories.
+    Epic,
+    /// A deliverable piece of work.
     #[default]
-    Ticket,
-    /// A piece of a ticket's work.
+    Story,
+    /// A piece of a story's work.
     Task,
     /// Something broken.
     Bug,
@@ -83,8 +88,42 @@ pub enum TicketKind {
 impl TicketKind {
     /// Whether this is the default kind, which is not saved.
     #[must_use]
-    pub fn is_ticket(&self) -> bool {
-        *self == Self::Ticket
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// The kinds that can go directly under a ticket of this kind.
+    #[must_use]
+    pub fn allowed_children(self) -> &'static [TicketKind] {
+        match self {
+            Self::Epic => &[Self::Story, Self::Task, Self::Bug, Self::Spike],
+            Self::Story => &[Self::Task, Self::Bug, Self::Spike],
+            Self::Task | Self::Bug | Self::Spike => &[],
+        }
+    }
+
+    /// The kind a sub-ticket gets when none is chosen.
+    #[must_use]
+    pub fn default_child(self) -> Option<TicketKind> {
+        self.allowed_children().first().copied()
+    }
+
+    /// Whether a ticket of this kind can go directly under one of `parent`.
+    #[must_use]
+    pub fn fits_under(self, parent: TicketKind) -> bool {
+        parent.allowed_children().contains(&self)
+    }
+}
+
+impl std::fmt::Display for TicketKind {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Epic => "epic",
+            Self::Story => "story",
+            Self::Task => "task",
+            Self::Bug => "bug",
+            Self::Spike => "spike",
+        })
     }
 }
 
@@ -176,10 +215,14 @@ pub enum WorkspaceError {
     /// A name was empty or only whitespace.
     #[error("name is empty")]
     EmptyName,
-    /// A sub-ticket cannot hold sub-tickets, and a ticket with sub-tickets
-    /// cannot become one.
-    #[error("sub-tickets cannot hold sub-tickets")]
-    NestedTicket,
+    /// The parent's kind does not allow the child's kind.
+    #[error("a {parent} cannot hold a {child}")]
+    KindCannotHold {
+        /// The kind of the would-be parent.
+        parent: TicketKind,
+        /// The kind of the would-be child.
+        child: TicketKind,
+    },
     /// Two items share the same id.
     #[error("id {0} is used more than once")]
     DuplicateId(String),
@@ -436,8 +479,7 @@ impl Workspace {
             .iter_mut()
             .flat_map(|profile| &mut profile.tickets)
         {
-            ticket.children.iter_mut().for_each(clear);
-            clear(ticket);
+            visit_mut(ticket, &clear);
         }
         Ok(self.statuses.remove(index))
     }
@@ -523,8 +565,7 @@ impl Workspace {
             .iter_mut()
             .flat_map(|profile| &mut profile.tickets)
         {
-            ticket.children.iter_mut().for_each(strip);
-            strip(ticket);
+            visit_mut(ticket, &strip);
         }
         Ok(self.tags.remove(index))
     }
@@ -552,23 +593,10 @@ impl Workspace {
     #[must_use]
     pub fn ticket(&self, id: TicketId) -> Option<TicketRef<'_>> {
         self.profiles.iter().find_map(|profile| {
-            profile.tickets.iter().find_map(|ticket| {
-                if ticket.id == id {
-                    return Some(TicketRef {
-                        profile,
-                        parent: None,
-                        ticket,
-                    });
-                }
-                ticket
-                    .children
-                    .iter()
-                    .find(|child| child.id == id)
-                    .map(|child| TicketRef {
-                        profile,
-                        parent: Some(ticket),
-                        ticket: child,
-                    })
+            find_in(&profile.tickets, None, id).map(|(parent, ticket)| TicketRef {
+                profile,
+                parent,
+                ticket,
             })
         })
     }
@@ -577,8 +605,9 @@ impl Workspace {
     ///
     /// # Errors
     ///
-    /// [`WorkspaceError::EmptyName`], [`WorkspaceError::NestedTicket`] when
-    /// `place` is a sub-ticket, or the not-found error of `place` or `status`.
+    /// [`WorkspaceError::EmptyName`], [`WorkspaceError::KindCannotHold`] when
+    /// the ticket under which it goes cannot hold anything, or the not-found
+    /// error of `place` or `status`.
     pub fn add_ticket(
         &mut self,
         place: TicketPlace,
@@ -589,7 +618,8 @@ impl Workspace {
     }
 
     /// Adds a ticket with an id chosen by the caller, so the UI can show it
-    /// right away.
+    /// right away. In a profile it is a story; under a ticket it has that
+    /// ticket's [`TicketKind::default_child`].
     ///
     /// # Errors
     ///
@@ -609,13 +639,29 @@ impl Workspace {
         if self.ticket(id).is_some() {
             return Err(WorkspaceError::DuplicateId(id.to_string()));
         }
+        let kind = match place {
+            TicketPlace::Profile(_) => TicketKind::default(),
+            TicketPlace::Ticket(parent) => {
+                let parent = self
+                    .ticket(parent)
+                    .ok_or(WorkspaceError::TicketNotFound(parent))?
+                    .ticket
+                    .kind;
+                parent
+                    .default_child()
+                    .ok_or(WorkspaceError::KindCannotHold {
+                        parent,
+                        child: TicketKind::default(),
+                    })?
+            }
+        };
         let ticket = Ticket {
             id,
             title,
             key: None,
             url: None,
             status,
-            kind: TicketKind::default(),
+            kind,
             tags: Vec::new(),
             icon: None,
             note: None,
@@ -629,7 +675,7 @@ impl Workspace {
     ///
     /// # Errors
     ///
-    /// [`WorkspaceError::NestedTicket`] or the not-found error of `place`.
+    /// [`WorkspaceError::KindCannotHold`] or the not-found error of `place`.
     pub fn insert_ticket(
         &mut self,
         place: TicketPlace,
@@ -639,18 +685,9 @@ impl Workspace {
         let list = match place {
             TicketPlace::Profile(id) => &mut self.profile_mut(id)?.tickets,
             TicketPlace::Ticket(id) => {
-                if !ticket.children.is_empty() {
-                    return Err(WorkspaceError::NestedTicket);
-                }
-                if self
-                    .ticket(id)
-                    .ok_or(WorkspaceError::TicketNotFound(id))?
-                    .parent
-                    .is_some()
-                {
-                    return Err(WorkspaceError::NestedTicket);
-                }
-                &mut self.ticket_mut(id)?.children
+                let parent = self.ticket_mut(id)?;
+                ensure_holds(parent.kind, ticket.kind)?;
+                &mut parent.children
             }
         };
         list.insert(index.min(list.len()), ticket);
@@ -681,8 +718,17 @@ impl Workspace {
     ///
     /// # Errors
     ///
-    /// [`WorkspaceError::TicketNotFound`].
+    /// [`WorkspaceError::TicketNotFound`], or
+    /// [`WorkspaceError::KindCannotHold`] when its parent cannot hold the new
+    /// kind or the new kind cannot hold its sub-tickets.
     pub fn set_ticket_kind(&mut self, id: TicketId, kind: TicketKind) -> Result<()> {
+        let found = self.ticket(id).ok_or(WorkspaceError::TicketNotFound(id))?;
+        if let Some(parent) = found.parent {
+            ensure_holds(parent.kind, kind)?;
+        }
+        for child in &found.ticket.children {
+            ensure_holds(kind, child.kind)?;
+        }
         self.ticket_mut(id)?.kind = kind;
         Ok(())
     }
@@ -705,18 +751,16 @@ impl Workspace {
     ///
     /// # Errors
     ///
-    /// [`WorkspaceError::NestedTicket`] when a ticket with sub-tickets would
-    /// become one, or one would go under a sub-ticket or itself, or the
-    /// not-found error of the ticket or `place`.
+    /// [`WorkspaceError::KindCannotHold`] when the new parent cannot hold the
+    /// ticket's kind, or the not-found error of the ticket or `place`. Its
+    /// sub-tickets move with it.
     pub fn move_ticket(&mut self, id: TicketId, place: TicketPlace, index: usize) -> Result<()> {
         let moving = self.ticket(id).ok_or(WorkspaceError::TicketNotFound(id))?;
         if let TicketPlace::Ticket(parent) = place {
             let target = self
                 .ticket(parent)
                 .ok_or(WorkspaceError::TicketNotFound(parent))?;
-            if parent == id || target.parent.is_some() || !moving.ticket.children.is_empty() {
-                return Err(WorkspaceError::NestedTicket);
-            }
+            ensure_holds(target.ticket.kind, moving.ticket.kind)?;
         } else if let TicketPlace::Profile(profile) = place {
             self.profile_index(profile)?;
         }
@@ -927,13 +971,13 @@ impl Workspace {
     }
 
     /// Checks the invariants a deserialized workspace must hold: at least
-    /// one profile, unique ids, one level of sub-tickets, known statuses and
-    /// tags, and unique tag names.
+    /// one profile, unique ids, sub-tickets of kinds their parent can hold at
+    /// any depth, known statuses and tags, and unique tag names.
     ///
     /// # Errors
     ///
     /// [`WorkspaceError::NoProfiles`], the first
-    /// [`WorkspaceError::DuplicateId`], [`WorkspaceError::NestedTicket`] or
+    /// [`WorkspaceError::DuplicateId`], [`WorkspaceError::KindCannotHold`] or
     /// [`WorkspaceError::StatusNotFound`], [`WorkspaceError::TagNotFound`] or
     /// [`WorkspaceError::DuplicateTagName`]. A tag repeated on one ticket is a
     /// [`WorkspaceError::DuplicateId`].
@@ -963,12 +1007,6 @@ impl Workspace {
             unique(profile.id.to_string())?;
             for ticket in &profile.tickets {
                 self.check_ticket(ticket, &mut unique)?;
-                for child in &ticket.children {
-                    if !child.children.is_empty() {
-                        return Err(WorkspaceError::NestedTicket);
-                    }
-                    self.check_ticket(child, &mut unique)?;
-                }
             }
             for note in &profile.notes {
                 unique(note.id.to_string())?;
@@ -994,6 +1032,10 @@ impl Workspace {
             if !seen.insert(*tag) {
                 return Err(WorkspaceError::DuplicateId(tag.to_string()));
             }
+        }
+        for child in &ticket.children {
+            ensure_holds(ticket.kind, child.kind)?;
+            self.check_ticket(child, unique)?;
         }
         Ok(())
     }
@@ -1054,14 +1096,7 @@ impl Workspace {
     fn ticket_mut(&mut self, id: TicketId) -> Result<&mut Ticket> {
         self.profiles
             .iter_mut()
-            .flat_map(|profile| &mut profile.tickets)
-            .find_map(|ticket| {
-                if ticket.id == id {
-                    Some(ticket)
-                } else {
-                    ticket.children.iter_mut().find(|child| child.id == id)
-                }
-            })
+            .find_map(|profile| find_in_mut(&mut profile.tickets, id))
             .ok_or(WorkspaceError::TicketNotFound(id))
     }
 
@@ -1074,17 +1109,10 @@ impl Workspace {
     }
 
     fn take_ticket(&mut self, id: TicketId) -> Result<Ticket> {
-        for profile in &mut self.profiles {
-            if let Some(index) = profile.tickets.iter().position(|ticket| ticket.id == id) {
-                return Ok(profile.tickets.remove(index));
-            }
-            for ticket in &mut profile.tickets {
-                if let Some(index) = ticket.children.iter().position(|child| child.id == id) {
-                    return Ok(ticket.children.remove(index));
-                }
-            }
-        }
-        Err(WorkspaceError::TicketNotFound(id))
+        self.profiles
+            .iter_mut()
+            .find_map(|profile| take_from(&mut profile.tickets, id))
+            .ok_or(WorkspaceError::TicketNotFound(id))
     }
 
     fn take_note(&mut self, id: NoteId) -> Result<Note> {
@@ -1110,6 +1138,58 @@ impl Workspace {
             .into_iter()
             .filter(|target| self.exists(*target))
             .collect();
+    }
+}
+
+/// Fails when a ticket of kind `parent` cannot hold one of kind `child`.
+fn ensure_holds(parent: TicketKind, child: TicketKind) -> Result<()> {
+    if child.fits_under(parent) {
+        Ok(())
+    } else {
+        Err(WorkspaceError::KindCannotHold { parent, child })
+    }
+}
+
+/// Finds a ticket at any depth in `tickets`, with its parent.
+fn find_in<'a>(
+    tickets: &'a [Ticket],
+    parent: Option<&'a Ticket>,
+    id: TicketId,
+) -> Option<(Option<&'a Ticket>, &'a Ticket)> {
+    tickets.iter().find_map(|ticket| {
+        if ticket.id == id {
+            Some((parent, ticket))
+        } else {
+            find_in(&ticket.children, Some(ticket), id)
+        }
+    })
+}
+
+fn find_in_mut(tickets: &mut [Ticket], id: TicketId) -> Option<&mut Ticket> {
+    tickets.iter_mut().find_map(|ticket| {
+        if ticket.id == id {
+            Some(ticket)
+        } else {
+            find_in_mut(&mut ticket.children, id)
+        }
+    })
+}
+
+/// Removes a ticket at any depth in `tickets` and returns it.
+fn take_from(tickets: &mut Vec<Ticket>, id: TicketId) -> Option<Ticket> {
+    if let Some(index) = tickets.iter().position(|ticket| ticket.id == id) {
+        return Some(tickets.remove(index));
+    }
+    tickets
+        .iter_mut()
+        .find_map(|ticket| take_from(&mut ticket.children, id))
+}
+
+/// Applies `change` to a ticket and every ticket under it.
+fn visit_mut(ticket: &mut Ticket, change: &dyn Fn(&mut Ticket)) {
+    change(ticket);
+    for child in &mut ticket.children {
+        visit_mut(child, change);
     }
 }
 

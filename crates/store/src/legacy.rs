@@ -16,7 +16,7 @@ use tabstage_core::{
 };
 
 use crate::migrate::{self, MigratedBinding};
-use crate::{Result, StoreError, TICKETS_VERSION, is_tabstage_file};
+use crate::{FORMAT_VERSION, Result, StoreError, TICKETS_VERSION, is_tabstage_file};
 
 /// What an old group, folder or tab becomes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -112,7 +112,8 @@ pub struct LegacyTree {
 /// # Errors
 ///
 /// [`StoreError::Parse`], [`StoreError::NotTabstage`], or
-/// [`StoreError::UnsupportedVersion`] for a current or newer file.
+/// [`StoreError::CurrentFormat`] for a current file, or
+/// [`StoreError::UnsupportedVersion`] for a newer one.
 pub fn read_legacy(text: &str) -> Result<LegacyTree> {
     let mut value: Value = serde_json::from_str(text).map_err(StoreError::Parse)?;
     if !is_tabstage_file(
@@ -126,8 +127,11 @@ pub fn read_legacy(text: &str) -> Result<LegacyTree> {
         .and_then(Value::as_u64)
         .and_then(|version| u32::try_from(version).ok())
         .unwrap_or(0);
-    if version >= TICKETS_VERSION {
+    if version > FORMAT_VERSION {
         return Err(StoreError::UnsupportedVersion(version));
+    }
+    if version >= TICKETS_VERSION {
+        return Err(StoreError::CurrentFormat(version));
     }
     let bindings = if version < 2 {
         migrate::upgrade_v1(&mut value)
@@ -421,6 +425,14 @@ impl Importer<'_> {
         status: Option<StatusId>,
     ) -> std::result::Result<TicketId, WorkspaceError> {
         let id = TicketId::new();
+        let kind = match place {
+            TicketPlace::Profile(_) => TicketKind::default(),
+            TicketPlace::Ticket(parent) => self
+                .workspace
+                .ticket(parent)
+                .and_then(|found| found.ticket.kind.default_child())
+                .unwrap_or_default(),
+        };
         let title = if item.name.trim().is_empty() {
             item.key.clone().unwrap_or_else(|| "Ticket".to_owned())
         } else {
@@ -435,7 +447,7 @@ impl Importer<'_> {
                 key: item.key.clone(),
                 url: item.url.as_deref().and_then(|url| TabUrl::parse(url).ok()),
                 status,
-                kind: TicketKind::default(),
+                kind,
                 tags: Vec::new(),
                 icon: item.icon.clone(),
                 note: item.note.clone(),

@@ -1,176 +1,207 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { appliedCommands } from './test/ipc';
-import {
-  CARRIER,
-  DONE,
-  MONEY,
-  ONBOARDING,
-  REMOVE_MAP,
-  STANDUP,
-  TRABAJO,
-  chooseOption,
-  renderApp,
-  sidebar,
-} from './test/render';
+import { appliedCommands, snapshotFixture } from './test/ipc';
+import { CARRIER, ONBOARDING, REMOVE_MAP, STANDUP, renderApp, row } from './test/render';
 
-async function showTicket(name: string) {
-  const rendered = await renderApp();
-  await rendered.user.click(within(sidebar()).getByText(name));
-  const view = await screen.findByRole('main', { name });
-  return { ...rendered, view };
-}
+const detail = () => document.querySelector<HTMLElement>('.pane--detail')!;
+const field = (label: string) =>
+  within(detail()).getByText(label).closest('.field')!.querySelector<HTMLElement>('.field__body')!;
 
-describe('ticket view', () => {
-  it('shows the key with its link, status, sub-tickets and note', async () => {
-    const { calls, user, view } = await showTicket('Carrier Commissions');
+describe('detail pane', () => {
+  it('shows the title, a meta line, the fields, sub-tickets and note of a ticket', async () => {
+    await renderApp();
 
-    expect(within(view).getByRole('button', { name: 'Open ticket CAR-5899' })).toBeTruthy();
-    expect(within(view).getByRole('combobox', { name: 'Status: In TEST' })).toBeTruthy();
-    expect(within(view).getByRole('button', { name: 'Open ticket CAR-5899' }).getAttribute('title')).toContain(
-      'https://jira.example.com/browse/CAR-5899',
+    expect(within(detail()).getByRole('heading', { name: 'Carrier Commissions' })).toBeTruthy();
+    expect(detail().querySelector('.detail__meta')?.textContent).toBe(
+      '◆ epic · CAR-5899 · in Trabajo',
     );
-    expect(within(view).queryByRole('region', { name: 'Links' })).toBeNull();
-    expect(within(within(view).getByRole('region', { name: 'Sub-tickets' })).getByText('Money card')).toBeTruthy();
-    expect(within(view).getByText(/Run after the deploy window/)).toBeTruthy();
-
-    await user.click(within(view).getByRole('button', { name: /^Open in/ }));
-    await user.click(within(view).getByRole('button', { name: 'Open all' }));
-    expect(calls).toContainEqual({ cmd: 'open_ticket', args: { ticket: CARRIER } });
-    expect(calls).toContainEqual({ cmd: 'open_ticket_all', args: { ticket: CARRIER } });
+    expect(field('status').textContent).toContain('In TEST');
+    expect(field('tags').textContent).toContain('#frontend');
+    expect(field('tags').textContent).toContain('#urgent');
+    expect(field('link').textContent).toContain('https://');
+    expect(field('opens in').textContent).toBe('Google Chrome · Trabajo');
+    const subs = within(detail()).getByRole('region', { name: 'Sub-tickets' });
+    expect(subs.textContent).toContain('0/1');
+    expect(subs.textContent).toContain('Money card');
+    expect(within(detail()).getByRole('region', { name: 'note' })).toBeTruthy();
   });
 
-  it('changes the type from the picker in the header', async () => {
-    const { calls, view } = await showTicket('Carrier Commissions');
+  it('titles the pane with the key of the selected ticket', async () => {
+    const { user } = await renderApp();
 
-    const picker = within(view).getByRole('combobox', { name: 'Ticket type' });
-    expect(picker.textContent).toBe('Ticket');
-    await chooseOption(picker, 'Bug');
-
-    expect(appliedCommands(calls)).toEqual([{ type: 'setTicketKind', ticket: CARRIER, kind: 'bug' }]);
+    expect(detail().querySelector('legend')?.textContent).toBe('[3] CAR-5899');
+    await user.click(row(/Onboarding wiki/));
+    expect(detail().querySelector('legend')?.textContent).toBe('[3] ticket');
   });
 
-  it('changes the status from the picker', async () => {
-    const { calls, view } = await showTicket('Carrier Commissions');
+  it('says what is missing and which key adds it', async () => {
+    const { user } = await renderApp();
 
-    await chooseOption(within(view).getByRole('combobox', { name: 'Status: In TEST' }), 'Done');
+    await user.click(row(/Onboarding wiki/));
 
-    expect(appliedCommands(calls)).toEqual([{ type: 'setTicketStatus', ticket: CARRIER, status: DONE }]);
+    expect(field('status').textContent).toBe('none');
+    expect(field('tags').textContent).toBe('none');
+    expect(field('link').textContent).toBe('none');
+    expect(within(detail()).getByText('No sub-tickets · A adds one')).toBeTruthy();
+    expect(within(detail()).getByText('No note · e writes one')).toBeTruthy();
   });
 
-  it('edits the key and the ticket’s own link in place', async () => {
-    const { calls, user, view } = await showTicket('Onboarding wiki');
+  it('shows no sub-ticket section for a kind that cannot hold them', async () => {
+    const snapshot = snapshotFixture();
+    const { user } = await renderApp({
+      apply: () => {
+        snapshot.workspace.profiles[0]!.tickets[0]!.children![0]!.kind = 'task';
+        return snapshot;
+      },
+    });
 
-    await user.click(within(view).getByRole('button', { name: /^Ticket$/ }));
-    await user.type(within(view).getByRole('textbox', { name: 'Ticket ID' }), 'CAR-9');
-    await user.type(within(view).getByRole('textbox', { name: 'Ticket link' }), 'https://jira.example.com/CAR-9{Enter}');
+    await user.click(row(/Money card/));
+    await user.keyboard('T');
+    await user.keyboard('2');
 
+    await waitFor(() =>
+      expect(within(detail()).queryByRole('region', { name: 'Sub-tickets' })).toBeNull(),
+    );
+  });
+
+  it('opens the status and tag popups from their values, and the link from its value', async () => {
+    const { calls, user } = await renderApp();
+
+    await user.click(within(field('status')).getByRole('button'));
+    expect(screen.getByRole('dialog', { name: 'status' })).toBeTruthy();
+    await user.keyboard('{Escape}');
+    await user.click(within(field('tags')).getByRole('button'));
+    expect(screen.getByRole('dialog', { name: 'tags' })).toBeTruthy();
+    await user.keyboard('{Escape}');
+    await user.click(within(field('link')).getByRole('button'));
+
+    expect(calls.some((call) => call.cmd === 'open_ticket' && call.args.ticket === CARRIER)).toBe(
+      true,
+    );
+  });
+
+  it('selects a sub-ticket in the tree from the detail, and goes up to the parent', async () => {
+    const { user } = await renderApp();
+
+    await user.click(
+      within(within(detail()).getByRole('region', { name: 'Sub-tickets' })).getByText('Money card'),
+    );
+    expect(row(/Money card/).getAttribute('aria-selected')).toBe('true');
+    expect(detail().querySelector('.detail__meta')?.textContent).toBe(
+      '■ story · CAR-6020 · in CAR-5899',
+    );
+
+    await user.click(within(detail()).getByRole('button', { name: 'CAR-5899' }));
+    expect(row(/Carrier Commissions/).getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('lists the notes that mention a ticket, and links keys in notes to their tickets', async () => {
+    const { user } = await renderApp();
+
+    await user.click(row(/Remove map/));
+    await user.click(
+      within(within(detail()).getByRole('region', { name: 'Mentioned in' })).getByText(
+        'Standup notes',
+      ),
+    );
+
+    expect(row(/Standup notes/).getAttribute('aria-selected')).toBe('true');
+    await user.click(within(detail()).getByRole('link', { name: 'CAR-6163' }));
+    expect(row(/Remove map/).getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('shows a note with its profile and body, and its checkboxes toggle', async () => {
+    const { calls, user } = await renderApp();
+
+    await user.click(row(/Standup notes/));
+
+    expect(detail().querySelector('legend')?.textContent).toBe('[3] note');
+    expect(detail().querySelector('.detail__meta')?.textContent).toBe('≡ note · Trabajo');
+    await user.click(within(detail()).getByRole('button', { name: 'Mark as done' }));
     await waitFor(() =>
       expect(appliedCommands(calls)).toEqual([
-        { type: 'setTicketKey', ticket: ONBOARDING, key: 'CAR-9' },
-        { type: 'setTicketUrl', ticket: ONBOARDING, url: 'https://jira.example.com/CAR-9' },
+        {
+          type: 'setText',
+          owner: { note: STANDUP },
+          text: 'Yesterday: CAR-6163\n- [x] Ask QA',
+        },
       ]),
-    );
-  });
-
-  it('renames the ticket with a click on its title', async () => {
-    const { calls, user, view } = await showTicket('Onboarding wiki');
-
-    await user.click(within(view).getByRole('button', { name: 'Onboarding wiki' }));
-    const input = within(view).getByRole('textbox', { name: 'New name' });
-    await user.clear(input);
-    await user.type(input, 'Client onboarding{Enter}');
-
-    expect(appliedCommands(calls)).toEqual([{ type: 'rename', target: { ticket: ONBOARDING }, name: 'Client onboarding' }]);
-  });
-
-  it('copies the ticket link from the key, and only the ⋯ button opens the menu', async () => {
-    const { calls, user, view } = await showTicket('Carrier Commissions');
-    const writeText = vi.fn(() => Promise.resolve());
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-
-    await user.click(within(view).getByRole('button', { name: 'Copy ticket link' }));
-    expect(writeText).toHaveBeenCalledWith('https://jira.example.com/browse/CAR-5899');
-
-    fireEvent.contextMenu(within(view).getByRole('button', { name: 'Open ticket CAR-5899' }));
-    expect(screen.queryByRole('menu')).toBeNull();
-    expect(calls).not.toContainEqual(expect.objectContaining({ cmd: 'open_ticket' }));
-  });
-
-  it('adds a sub-ticket in the parent’s status', async () => {
-    const { calls, user, view } = await showTicket('Carrier Commissions');
-
-    await user.click(within(view).getByRole('button', { name: 'Add sub-ticket' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Sub-ticket' }));
-    await user.type(within(view).getByRole('textbox', { name: 'Ticket title' }), 'Story{Enter}');
-    expect(appliedCommands(calls)[0]).toMatchObject({ type: 'addTicket', place: { ticket: CARRIER }, title: 'Story' });
-    expect(appliedCommands(calls)[0]).not.toHaveProperty('kind');
-  });
-
-  it('adds a sub-ticket of a kind, such as a bug', async () => {
-    const { calls, user, view } = await showTicket('Carrier Commissions');
-
-    await user.click(within(view).getByRole('button', { name: 'Add sub-ticket' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Bug' }));
-    await user.type(within(view).getByRole('textbox', { name: 'Bug title' }), 'Crash on save{Enter}');
-    expect(appliedCommands(calls)[0]).toMatchObject({ type: 'addTicket', place: { ticket: CARRIER }, title: 'Crash on save', kind: 'bug' });
-  });
-
-  it('opens a sub-ticket from its parent and goes back from its path', async () => {
-    const { user, view } = await showTicket('Carrier Commissions');
-
-    await user.click(within(view).getByText('Money card'));
-    const child = await screen.findByRole('main', { name: 'Money card' });
-    expect(within(child).queryByRole('region', { name: 'Sub-tickets' })).toBeNull();
-    await user.click(within(child).getByRole('button', { name: 'CAR-5899 Carrier Commissions' }));
-    expect(await screen.findByRole('main', { name: 'Carrier Commissions' })).toBeTruthy();
-    expect(MONEY).toBeTruthy();
-  });
-
-  it('shows the notes that mention it, and keys in notes link to their tickets', async () => {
-    const { user, view } = await showTicket('Remove map');
-
-    await user.click(within(within(view).getByRole('region', { name: 'Mentioned in' })).getByRole('button', { name: 'Standup notes' }));
-    const note = await screen.findByRole('main', { name: 'Standup notes' });
-    await user.click(within(note).getByRole('link', { name: 'CAR-6163' }));
-
-    expect(await screen.findByRole('main', { name: 'Remove map' })).toBeTruthy();
-    expect(REMOVE_MAP).toBeTruthy();
-  });
-
-  it('saves the note as Markdown when it is edited', async () => {
-    const { calls, user, view } = await showTicket('Onboarding wiki');
-
-    await user.click(within(view).getByRole('button', { name: 'Add' }));
-    await user.type(within(view).getByRole('textbox', { name: 'Note in Markdown' }), 'Hi');
-    await user.keyboard('{Escape}');
-
-    await waitFor(() =>
-      expect(appliedCommands(calls)).toEqual([{ type: 'setText', owner: { ticket: ONBOARDING }, text: 'Hi' }]),
     );
   });
 });
 
-describe('note view', () => {
-  it('creates a ticket from a line of the note', async () => {
+describe('editing the note', () => {
+  it('edits in place with e and saves with Esc', async () => {
     const { calls, user } = await renderApp();
-    await user.click(within(sidebar()).getByText('Standup notes'));
-    const note = await screen.findByRole('main', { name: 'Standup notes' });
 
-    await user.click(within(note).getByRole('button', { name: 'Edit' }));
-    const editor = within(note).getByRole('textbox', { name: 'Note in Markdown' }) as HTMLTextAreaElement;
-    editor.setSelectionRange(0, 0);
-    fireEvent.click(within(note).getByRole('button', { name: 'Ticket from selection' }));
+    await user.keyboard('e');
+    const area = screen.getByRole('textbox', { name: 'Note in Markdown' });
+    expect(document.activeElement).toBe(area);
+    expect(within(detail()).getByText('Esc or ⌘⏎ saves · Markdown')).toBeTruthy();
+    await user.type(area, ' more');
+    await user.keyboard('{Escape}');
 
-    await waitFor(() =>
-      expect(appliedCommands(calls)[0]).toMatchObject({
-        type: 'addTicket',
-        place: { profile: TRABAJO },
-        title: 'Yesterday: CAR-6163',
-        status: null,
-      }),
-    );
-    expect(STANDUP).toBeTruthy();
+    const [command] = appliedCommands(calls);
+    expect(command).toMatchObject({
+      type: 'setText',
+      owner: { ticket: CARRIER },
+    });
+    expect((command as { text: string }).text).toMatch(/ more$/);
+    expect(screen.queryByRole('textbox', { name: 'Note in Markdown' })).toBeNull();
+  });
+
+  it('saves with ⌘Enter, and leaves the keys to the editor while typing', async () => {
+    const { calls, user } = await renderApp();
+
+    await user.click(row(/Onboarding wiki/));
+    await user.keyboard('e');
+    await user.type(screen.getByRole('textbox', { name: 'Note in Markdown' }), 'jjj sa');
+    await user.keyboard('{Meta>}{Enter}{/Meta}');
+
+    expect(appliedCommands(calls)).toEqual([
+      { type: 'setText', owner: { ticket: ONBOARDING }, text: 'jjj sa' },
+    ]);
+  });
+
+  it('applies Markdown shortcuts to the selection', async () => {
+    const { user } = await renderApp();
+
+    await user.click(row(/Onboarding wiki/));
+    await user.keyboard('e');
+    const area = screen.getByRole('textbox', {
+      name: 'Note in Markdown',
+    }) as HTMLTextAreaElement;
+    await user.type(area, 'bold');
+    area.setSelectionRange(0, 4);
+    fireEvent.keyDown(area, { key: 'b', metaKey: true });
+
+    expect(area.value).toBe('**bold**');
+  });
+
+  it('starts from Enter in the detail pane', async () => {
+    const { user } = await renderApp();
+
+    await user.keyboard('3{Enter}');
+
+    expect(screen.getByRole('textbox', { name: 'Note in Markdown' })).toBeTruthy();
+  });
+
+  it('edits the text of a note', async () => {
+    const { calls, user } = await renderApp();
+
+    await user.click(row(/Standup notes/));
+    await user.keyboard('e');
+    await user.type(screen.getByRole('textbox', { name: 'Note in Markdown' }), '!');
+    await user.keyboard('{Escape}');
+
+    expect(appliedCommands(calls)).toEqual([
+      {
+        type: 'setText',
+        owner: { note: STANDUP },
+        text: 'Yesterday: CAR-6163\n- [ ] Ask QA!',
+      },
+    ]);
+    expect(REMOVE_MAP).toBeTruthy();
   });
 });

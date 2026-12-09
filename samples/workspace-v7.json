@@ -1,0 +1,585 @@
+{
+  "app": "tabstage",
+  "version": 7,
+  "settings": {},
+  "workspace": {
+    "statuses": [
+      {
+        "id": "e09cab10-35b5-5bd3-bbbb-2471e2f6323b",
+        "name": "To Do",
+        "color": 0
+      },
+      {
+        "id": "5f38dc85-bd53-59c3-8c0e-5d5e1e61564f",
+        "name": "In Progress",
+        "color": 14
+      },
+      {
+        "id": "70cb9ff8-15eb-52b4-9140-51c0694341fa",
+        "name": "In Dev",
+        "color": 2
+      },
+      {
+        "id": "9a277f19-dba9-53c5-a6ae-00427723e82c",
+        "name": "In TEST",
+        "color": 9
+      },
+      {
+        "id": "fd204b2a-a65e-51e5-811c-c8d148a19865",
+        "name": "Ready to STG",
+        "color": 5
+      },
+      {
+        "id": "127dac60-1b85-5070-b861-f36fbd0d3e9c",
+        "name": "In STG",
+        "color": 11
+      },
+      {
+        "id": "068de4ed-b8ee-5ba6-8a5b-708bceec34d1",
+        "name": "Ready to PROD",
+        "color": 7
+      }
+    ],
+    "tags": [
+      {
+        "id": "b240dd72-4800-5683-beb6-05d411f3c9c4",
+        "name": "frontend",
+        "color": 2
+      },
+      {
+        "id": "a54c902f-85a0-5b3e-8d38-38dac273dff5",
+        "name": "backend",
+        "color": 4
+      },
+      {
+        "id": "0f337ffe-f539-522a-a0bf-3412356e2400",
+        "name": "urgent",
+        "color": 9
+      },
+      {
+        "id": "61f02cdc-890e-572b-9a8f-f1dcd891df49",
+        "name": "blocked",
+        "color": 0
+      },
+      {
+        "id": "bc0fa874-1c96-5c43-9859-0fdeb7606a2c",
+        "name": "needs design",
+        "color": 5
+      },
+      {
+        "id": "9566deff-1096-54a0-9404-575e803cad6c",
+        "name": "tech debt",
+        "color": 12
+      },
+      {
+        "id": "45c5d15b-53d4-573b-acaf-aaa70e578be7",
+        "name": "mobile",
+        "color": 16
+      },
+      {
+        "id": "c6e86d94-a071-5777-8e2d-dde0dbeb3635",
+        "name": "data",
+        "color": 18
+      }
+    ],
+    "profiles": [
+      {
+        "id": "9dfd46cb-f481-5a57-a1d7-bcffbc771e4d",
+        "name": "Trabajo",
+        "color": "#ff6a3d",
+        "tickets": [
+          {
+            "id": "c611f148-d00a-5bc8-a326-9ad5afd0bdfd",
+            "title": "Checkout v2",
+            "key": "PAY-200",
+            "url": "https://jira.example.com/browse/PAY-200",
+            "status": "70cb9ff8-15eb-52b4-9140-51c0694341fa",
+            "tags": [
+              "a54c902f-85a0-5b3e-8d38-38dac273dff5",
+              "b240dd72-4800-5683-beb6-05d411f3c9c4"
+            ],
+            "icon": {
+              "kind": "text",
+              "value": "v2"
+            },
+            "note": "## Goal\nOne-page checkout with saved cards and Apple Pay.\n\n## Milestones\n- [x] Kickoff with design\n- [x] API contract signed off\n- [ ] Rollout plan for EU\n- [ ] Load test with QA\n\nDemo on **Dec 18**. Owner: payments squad.",
+            "children": [
+              {
+                "id": "1dadab91-007b-5811-ba7b-bea3ee5072c8",
+                "title": "Saved cards",
+                "key": "PAY-210",
+                "url": "https://jira.example.com/browse/PAY-210",
+                "status": "9a277f19-dba9-53c5-a6ae-00427723e82c",
+                "tags": [
+                  "a54c902f-85a0-5b3e-8d38-38dac273dff5"
+                ],
+                "note": "Tokenize with the PSP, never store the PAN.\n\n- [x] API endpoints\n- [ ] UI review with Ana",
+                "kind": "task"
+              },
+              {
+                "id": "b00bb0d8-a073-53b0-813e-f002321815ee",
+                "title": "Tokenize card on save",
+                "key": "PAY-211",
+                "url": "https://jira.example.com/browse/PAY-211",
+                "status": "068de4ed-b8ee-5ba6-8a5b-708bceec34d1",
+                "tags": [
+                  "a54c902f-85a0-5b3e-8d38-38dac273dff5"
+                ],
+                "kind": "task"
+              },
+              {
+                "id": "2d75cb20-ae7a-5eef-aa70-9d6b8677e09a",
+                "title": "Card list UI",
+                "key": "PAY-212",
+                "url": "https://jira.example.com/browse/PAY-212",
+                "status": "9a277f19-dba9-53c5-a6ae-00427723e82c",
+                "tags": [
+                  "b240dd72-4800-5683-beb6-05d411f3c9c4"
+                ],
+                "kind": "task"
+              },
+              {
+                "id": "ee54fdac-5eaf-58e7-934c-85f6db573d1d",
+                "title": "Expired cards are still shown in the list after the nightly sync runs",
+                "key": "PAY-213",
+                "url": "https://jira.example.com/browse/PAY-213",
+                "status": "70cb9ff8-15eb-52b4-9140-51c0694341fa",
+                "tags": [
+                  "0f337ffe-f539-522a-a0bf-3412356e2400",
+                  "a54c902f-85a0-5b3e-8d38-38dac273dff5"
+                ],
+                "note": "## Repro\n1. Save a card that expires this month\n2. Wait for the nightly sync\n3. Card is still selectable\n\n## Fix\nFilter by `exp_month` in the query.",
+                "kind": "bug"
+              },
+              {
+                "id": "73ebb7dc-3c46-5d30-85c0-6741fdb3d6bf",
+                "title": "Apple Pay",
+                "key": "PAY-220",
+                "url": "https://jira.example.com/browse/PAY-220",
+                "status": "5f38dc85-bd53-59c3-8c0e-5d5e1e61564f",
+                "tags": [
+                  "45c5d15b-53d4-573b-acaf-aaa70e578be7"
+                ],
+                "kind": "task"
+              },
+              {
+                "id": "604fc31a-4f48-5755-8368-0dbbe5328211",
+                "title": "Merchant ID setup",
+                "key": "PAY-221",
+                "url": "https://jira.example.com/browse/PAY-221",
+                "status": "fd204b2a-a65e-51e5-811c-c8d148a19865",
+                "tags": [
+                  "a54c902f-85a0-5b3e-8d38-38dac273dff5"
+                ],
+                "kind": "task"
+              },
+              {
+                "id": "aaeee8b3-2540-546b-8134-546080ef8251",
+                "title": "Payment sheet button",
+                "key": "PAY-222",
+                "url": "https://jira.example.com/browse/PAY-222",
+                "status": "5f38dc85-bd53-59c3-8c0e-5d5e1e61564f",
+                "tags": [
+                  "b240dd72-4800-5683-beb6-05d411f3c9c4",
+                  "45c5d15b-53d4-573b-acaf-aaa70e578be7"
+                ],
+                "kind": "task"
+              },
+              {
+                "id": "e8a735a4-8e36-5322-a018-0014d5d89f20",
+                "title": "Domain verification file",
+                "key": "PAY-223",
+                "url": "https://jira.example.com/browse/PAY-223",
+                "status": "e09cab10-35b5-5bd3-bbbb-2471e2f6323b",
+                "tags": [
+                  "61f02cdc-890e-572b-9a8f-f1dcd891df49"
+                ],
+                "note": "Waiting for infra to give access to the CDN bucket.",
+                "kind": "task"
+              },
+              {
+                "id": "5e2f5aed-2ddf-5731-b376-9b9d3f6522fc",
+                "title": "Load test checkout",
+                "key": "PAY-230",
+                "url": "https://jira.example.com/browse/PAY-230",
+                "status": "e09cab10-35b5-5bd3-bbbb-2471e2f6323b",
+                "tags": [
+                  "a54c902f-85a0-5b3e-8d38-38dac273dff5"
+                ],
+                "kind": "task"
+              },
+              {
+                "id": "5257d643-c8bb-567a-a1f1-304df2a8c5d7",
+                "title": "Double charge on retry",
+                "key": "PAY-231",
+                "url": "https://jira.example.com/browse/PAY-231",
+                "status": "127dac60-1b85-5070-b861-f36fbd0d3e9c",
+                "tags": [
+                  "0f337ffe-f539-522a-a0bf-3412356e2400",
+                  "a54c902f-85a0-5b3e-8d38-38dac273dff5"
+                ],
+                "icon": {
+                  "kind": "emoji",
+                  "value": "🔥"
+                },
+                "note": "## Repro\nRetry after a 504 from the PSP.\n\n## Fix\nIdempotency key per attempt. Verified in STG with 200 retries.",
+                "kind": "bug"
+              },
+              {
+                "id": "97b43650-8f8c-5efa-b43a-555ac815dba4",
+                "title": "Evaluate 3DS2 provider",
+                "key": "PAY-232",
+                "url": "https://jira.example.com/browse/PAY-232",
+                "status": "068de4ed-b8ee-5ba6-8a5b-708bceec34d1",
+                "note": "Picked Provider B: lower friction, EU coverage.",
+                "kind": "spike"
+              }
+            ]
+          },
+          {
+            "id": "8f780456-3e92-5907-b867-3e24fdcaeb3b",
+            "title": "Onboarding revamp",
+            "key": "WEB-100",
+            "url": "https://jira.example.com/browse/WEB-100",
+            "status": "5f38dc85-bd53-59c3-8c0e-5d5e1e61564f",
+            "tags": [
+              "b240dd72-4800-5683-beb6-05d411f3c9c4"
+            ],
+            "note": "Cut time to first value from 3 days to 1.",
+            "children": [
+              {
+                "id": "fd63d1b5-2471-5f97-838c-79a6c4b7a059",
+                "title": "Welcome email series",
+                "key": "WEB-101",
+                "url": "https://jira.example.com/browse/WEB-101",
+                "status": "127dac60-1b85-5070-b861-f36fbd0d3e9c",
+                "kind": "task"
+              },
+              {
+                "id": "84dce688-e8df-5903-b3d3-0fc12898725a",
+                "title": "Copy in Spanish",
+                "key": "WEB-102",
+                "url": "https://jira.example.com/browse/WEB-102",
+                "status": "068de4ed-b8ee-5ba6-8a5b-708bceec34d1",
+                "kind": "task"
+              },
+              {
+                "id": "e9feb323-0649-5217-9d65-a3566f1b7690",
+                "title": "Email templates",
+                "key": "WEB-103",
+                "url": "https://jira.example.com/browse/WEB-103",
+                "status": "127dac60-1b85-5070-b861-f36fbd0d3e9c",
+                "tags": [
+                  "b240dd72-4800-5683-beb6-05d411f3c9c4"
+                ],
+                "kind": "task"
+              },
+              {
+                "id": "0b04527a-0e4d-574e-9a61-5d2b50cf9787",
+                "title": "Guided tour",
+                "key": "WEB-104",
+                "url": "https://jira.example.com/browse/WEB-104",
+                "status": "e09cab10-35b5-5bd3-bbbb-2471e2f6323b",
+                "tags": [
+                  "bc0fa874-1c96-5c43-9859-0fdeb7606a2c"
+                ],
+                "kind": "task"
+              },
+              {
+                "id": "37cf32c7-2850-57f6-a12e-b17b09126b40",
+                "title": "Tooltip component",
+                "key": "WEB-105",
+                "url": "https://jira.example.com/browse/WEB-105",
+                "status": "e09cab10-35b5-5bd3-bbbb-2471e2f6323b",
+                "tags": [
+                  "b240dd72-4800-5683-beb6-05d411f3c9c4"
+                ],
+                "kind": "task"
+              },
+              {
+                "id": "b3e5bab9-59a4-53c1-9f9b-08a0c0a13288",
+                "title": "Progress checklist",
+                "key": "WEB-106",
+                "url": "https://jira.example.com/browse/WEB-106",
+                "status": "70cb9ff8-15eb-52b4-9140-51c0694341fa",
+                "tags": [
+                  "b240dd72-4800-5683-beb6-05d411f3c9c4"
+                ],
+                "kind": "task"
+              }
+            ]
+          },
+          {
+            "id": "95f2c4ae-cee3-55cc-9ea6-b375e67ddd96",
+            "title": "Migrate CI to new runners",
+            "key": "OPS-40",
+            "url": "https://jira.example.com/browse/OPS-40",
+            "status": "70cb9ff8-15eb-52b4-9140-51c0694341fa",
+            "tags": [
+              "9566deff-1096-54a0-9404-575e803cad6c"
+            ],
+            "children": [
+              {
+                "id": "ac3cf19b-a68c-574d-af9a-2ba8c3450517",
+                "title": "Cache dependencies",
+                "key": "OPS-41",
+                "url": "https://jira.example.com/browse/OPS-41",
+                "status": "fd204b2a-a65e-51e5-811c-c8d148a19865",
+                "tags": [
+                  "9566deff-1096-54a0-9404-575e803cad6c"
+                ],
+                "kind": "task"
+              },
+              {
+                "id": "c294c5fe-ff7f-54f4-946f-add424733bc4",
+                "title": "Flaky e2e on Safari",
+                "key": "OPS-42",
+                "url": "https://jira.example.com/browse/OPS-42",
+                "status": "9a277f19-dba9-53c5-a6ae-00427723e82c",
+                "tags": [
+                  "61f02cdc-890e-572b-9a8f-f1dcd891df49"
+                ],
+                "icon": {
+                  "kind": "emoji",
+                  "value": "🐞"
+                },
+                "kind": "bug"
+              }
+            ]
+          },
+          {
+            "id": "def94038-50d0-5a2a-bbac-457ad2ce18fb",
+            "title": "Evaluate Sentry replay",
+            "key": "OPS-43",
+            "url": "https://jira.example.com/browse/OPS-43",
+            "status": "e09cab10-35b5-5bd3-bbbb-2471e2f6323b",
+            "note": "Compare with LogRocket. Timebox: 2 days.",
+            "kind": "spike"
+          },
+          {
+            "id": "1fa41501-6632-55da-8790-2e1a33d79417",
+            "title": "Footer overlaps the cookie banner",
+            "key": "WEB-120",
+            "url": "https://jira.example.com/browse/WEB-120",
+            "status": "fd204b2a-a65e-51e5-811c-c8d148a19865",
+            "tags": [
+              "b240dd72-4800-5683-beb6-05d411f3c9c4"
+            ],
+            "kind": "bug"
+          },
+          {
+            "id": "f7626ab1-be59-520c-8f08-44ae10f93934",
+            "title": "Weekly revenue export",
+            "key": "DATA-7",
+            "url": "https://jira.example.com/browse/DATA-7",
+            "status": "5f38dc85-bd53-59c3-8c0e-5d5e1e61564f",
+            "tags": [
+              "c6e86d94-a071-5777-8e2d-dde0dbeb3635"
+            ],
+            "kind": "task"
+          },
+          {
+            "id": "f60e2761-548c-5217-bf92-ae00d5780d23",
+            "title": "Clean up old dashboards",
+            "key": "DATA-8",
+            "url": "https://jira.example.com/browse/DATA-8",
+            "status": "127dac60-1b85-5070-b861-f36fbd0d3e9c",
+            "tags": [
+              "c6e86d94-a071-5777-8e2d-dde0dbeb3635",
+              "9566deff-1096-54a0-9404-575e803cad6c"
+            ],
+            "kind": "task"
+          },
+          {
+            "id": "de0caabd-57c1-51c9-b74c-22ffd2a16051",
+            "title": "Update the privacy policy link in every footer, email template and the mobile app settings screen",
+            "key": "WEB-121",
+            "url": "https://jira.example.com/browse/WEB-121",
+            "status": "fd204b2a-a65e-51e5-811c-c8d148a19865",
+            "tags": [
+              "b240dd72-4800-5683-beb6-05d411f3c9c4",
+              "45c5d15b-53d4-573b-acaf-aaa70e578be7"
+            ],
+            "kind": "task"
+          }
+        ],
+        "notes": [
+          {
+            "id": "313601e1-c9bf-5d48-b676-3a41d05ad583",
+            "title": "Standup notes",
+            "body": "## Mon 8 Dec\n- PAY-210 in TEST\n- Blocked on PSP sandbox (PAY-223)\n\n## Fri 5 Dec\n- Shipped WEB-102"
+          },
+          {
+            "id": "8886f67b-f89f-5eab-ab07-210241621702",
+            "title": "Retro ideas",
+            "body": "- No meetings on Wednesday\n- Pair on PAY-231\n- Shorter PR reviews"
+          },
+          {
+            "id": "b42bfa34-b34a-5b32-8d20-271b360684bc",
+            "title": "Release checklist",
+            "body": "- [ ] Tag release\n- [ ] Ready to PROD tickets reviewed\n- [ ] Notify support\n- [ ] Smoke test PROD"
+          }
+        ]
+      },
+      {
+        "id": "5d0b4251-bb6f-5203-b0d4-2d182e974041",
+        "name": "Cliente Acme",
+        "color": 12,
+        "tickets": [
+          {
+            "id": "cb8ef401-dcd8-58d6-93d4-9cf74d6ea117",
+            "title": "Landing performance",
+            "key": "ACM-1",
+            "url": "https://acme.atlassian.net/browse/ACM-1",
+            "status": "70cb9ff8-15eb-52b4-9140-51c0694341fa",
+            "icon": {
+              "kind": "emoji",
+              "value": "🚀"
+            },
+            "note": "Target: LCP under 2.5 s on 4G.",
+            "children": [
+              {
+                "id": "d894756e-5cb2-53e8-bad4-822fd88e05a0",
+                "title": "Image pipeline",
+                "key": "ACM-2",
+                "url": "https://acme.atlassian.net/browse/ACM-2",
+                "status": "9a277f19-dba9-53c5-a6ae-00427723e82c",
+                "kind": "task"
+              },
+              {
+                "id": "08e032a2-0102-5975-90b7-4a463b3ee7c0",
+                "title": "AVIF conversion",
+                "key": "ACM-3",
+                "url": "https://acme.atlassian.net/browse/ACM-3",
+                "status": "068de4ed-b8ee-5ba6-8a5b-708bceec34d1",
+                "kind": "task"
+              },
+              {
+                "id": "af18b33d-12e2-5516-af2a-a80cd65e4db8",
+                "title": "Lazy load below the fold",
+                "key": "ACM-4",
+                "url": "https://acme.atlassian.net/browse/ACM-4",
+                "status": "9a277f19-dba9-53c5-a6ae-00427723e82c",
+                "tags": [
+                  "b240dd72-4800-5683-beb6-05d411f3c9c4"
+                ],
+                "kind": "task"
+              },
+              {
+                "id": "9d130a6e-6b4b-58bd-bb84-df1953b64e95",
+                "title": "Layout shift on hero",
+                "key": "ACM-5",
+                "url": "https://acme.atlassian.net/browse/ACM-5",
+                "status": "5f38dc85-bd53-59c3-8c0e-5d5e1e61564f",
+                "tags": [
+                  "0f337ffe-f539-522a-a0bf-3412356e2400",
+                  "b240dd72-4800-5683-beb6-05d411f3c9c4"
+                ],
+                "kind": "bug"
+              }
+            ]
+          },
+          {
+            "id": "3da74cb1-5b4d-541f-9b40-5d0c61e6bc55",
+            "title": "Monthly report",
+            "key": "ACM-8",
+            "url": "https://acme.atlassian.net/browse/ACM-8",
+            "status": "068de4ed-b8ee-5ba6-8a5b-708bceec34d1",
+            "tags": [
+              "c6e86d94-a071-5777-8e2d-dde0dbeb3635"
+            ],
+            "kind": "task"
+          },
+          {
+            "id": "43f658b4-3ffa-50d3-8db4-b407c5e0b22b",
+            "title": "New pricing page",
+            "key": "ACM-9",
+            "url": "https://acme.atlassian.net/browse/ACM-9",
+            "status": "e09cab10-35b5-5bd3-bbbb-2471e2f6323b",
+            "tags": [
+              "bc0fa874-1c96-5c43-9859-0fdeb7606a2c"
+            ]
+          }
+        ],
+        "notes": [
+          {
+            "id": "6aee1767-2f5f-5798-9242-8a759000291d",
+            "title": "Meeting 2 Dec",
+            "body": "Agreed scope for ACM-1. Next review on the 16th."
+          }
+        ]
+      },
+      {
+        "id": "a2514e40-d9d1-5370-9d7b-f028999c7702",
+        "name": "Personal",
+        "color": 7,
+        "tickets": [
+          {
+            "id": "513a63d2-ddd9-5a17-9607-dfedffdd450f",
+            "title": "Learn ratatui",
+            "url": "https://ratatui.rs",
+            "status": "5f38dc85-bd53-59c3-8c0e-5d5e1e61564f",
+            "note": "Read the book, then build a **tabstage-tui** prototype.",
+            "children": [
+              {
+                "id": "6ae68bb3-6e29-55cf-be13-fc84eb2b0b3c",
+                "title": "Read the book",
+                "url": "https://ratatui.rs/tutorials/",
+                "status": "068de4ed-b8ee-5ba6-8a5b-708bceec34d1",
+                "kind": "task"
+              },
+              {
+                "id": "e65e5df8-2458-577d-bdd0-46dc3a318cd9",
+                "title": "Build tabstage-tui prototype",
+                "status": "e09cab10-35b5-5bd3-bbbb-2471e2f6323b",
+                "kind": "task"
+              }
+            ]
+          },
+          {
+            "id": "600b00f1-b51c-5440-a8e4-f98b5288a67b",
+            "title": "Renew passport",
+            "status": "e09cab10-35b5-5bd3-bbbb-2471e2f6323b",
+            "tags": [
+              "0f337ffe-f539-522a-a0bf-3412356e2400"
+            ],
+            "kind": "task"
+          },
+          {
+            "id": "60e16d11-7105-5dc5-aa90-b64cc456ae4f",
+            "title": "Home server disk full",
+            "status": "70cb9ff8-15eb-52b4-9140-51c0694341fa",
+            "kind": "bug"
+          },
+          {
+            "id": "12f5faed-b9d5-5b98-9b81-029b4c8b86e9",
+            "title": "Compare NAS options",
+            "note": "No status on purpose: shows how an item without one looks.",
+            "kind": "spike"
+          }
+        ],
+        "notes": [
+          {
+            "id": "190cd146-d625-5035-b49d-d20718cf51d3",
+            "title": "Reading list",
+            "body": "- Ratatui book\n- Designing Data-Intensive Applications"
+          }
+        ]
+      }
+    ],
+    "pinned": [
+      {
+        "ticket": "c611f148-d00a-5bc8-a326-9ad5afd0bdfd"
+      },
+      {
+        "ticket": "5257d643-c8bb-567a-a1f1-304df2a8c5d7"
+      },
+      {
+        "note": "313601e1-c9bf-5d48-b676-3a41d05ad583"
+      },
+      {
+        "ticket": "9d130a6e-6b4b-58bd-bb84-df1953b64e95"
+      }
+    ]
+  }
+}
