@@ -3,8 +3,8 @@
   "productName": "Tabstage",
   "identifier": "io.github.de-hv.tabstage",
   "build": {
-    "beforeDevCommand": "npm run dev -w ui",
-    "beforeBuildCommand": "npm run build -w ui",
+    "beforeDevCommand": "node scripts/build-tui-sidecar.mjs && npm run dev -w ui",
+    "beforeBuildCommand": "node scripts/build-tui-sidecar.mjs && npm run build -w ui",
     "devUrl": "http://localhost:1420",
     "frontendDist": "../ui/dist"
   },
@@ -17,7 +17,8 @@
         "height": 640,
         "minWidth": 520,
         "minHeight": 420,
-        "dragDropEnabled": false
+        "dragDropEnabled": false,
+        "backgroundColor": "#0e1110"
       }
     ],
     "security": {
@@ -42,6 +43,9 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.png"
+    ],
+    "externalBin": [
+      "binaries/tabstage-tui"
     ]
   }
 }

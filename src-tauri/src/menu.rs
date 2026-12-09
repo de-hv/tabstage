@@ -2,23 +2,28 @@
 //! panel and Help links. Linux gets no menu bar, as before.
 
 use tauri::menu::{AboutMetadata, HELP_SUBMENU_ID, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
-use tauri::{AppHandle, Runtime};
+use tauri::{AppHandle, Manager, Runtime};
 use tauri_plugin_opener::OpenerExt;
+
+use crate::pty;
 
 const WEBSITE: &str = "https://de-hv.github.io/tabstage/";
 const REPOSITORY: &str = "https://github.com/de-hv/tabstage";
 
 const WEBSITE_ID: &str = "help-website";
 const RELEASE_NOTES_ID: &str = "help-release-notes";
+const SETTINGS_ID: &str = "open-settings";
 const REPORT_ISSUE_ID: &str = "help-report-issue";
 
 /// The native About panel shows no links on macOS, so the credits say what
 /// the app is and what it is built with, and the links live in Help.
 const CREDITS: &str = "Tickets, statuses and notes that open in the browser you choose.\n\n\
-Built with Tauri, React, Radix UI, Lucide and IBM Plex.";
+Built with Rust, ratatui, Tauri and xterm.js.";
 
 /// Tauri's default menu, with the About item and the Help menu filled in.
-pub(crate) fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
+///
+/// In terminal mode the app menu also gets Settings, which types the TUI's `,`.
+pub(crate) fn build<R: Runtime>(app: &AppHandle<R>, web: bool) -> tauri::Result<Menu<R>> {
     let menu = Menu::default(app)?;
     let info = app.package_info();
 
@@ -44,6 +49,11 @@ pub(crate) fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         )?;
         app_menu.remove_at(0)?;
         app_menu.insert(&about, 0)?;
+        if !web {
+            let settings = MenuItem::with_id(app, SETTINGS_ID, "Settings…", true, Some("Cmd+,"))?;
+            app_menu.insert(&PredefinedMenuItem::separator(app)?, 1)?;
+            app_menu.insert(&settings, 2)?;
+        }
     }
 
     if let Some(help) = menu
@@ -62,6 +72,12 @@ pub(crate) fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
 
 /// Opens the page a Help item points to.
 pub(crate) fn handle<R: Runtime>(app: &AppHandle<R>, event: &MenuEvent) {
+    if event.id().as_ref() == SETTINGS_ID {
+        if let Err(error) = pty::write(&app.state::<pty::PtyState>(), b",") {
+            tracing::warn!(%error, "could not open settings");
+        }
+        return;
+    }
     let version = app.package_info().version.to_string();
     let url = match event.id().as_ref() {
         WEBSITE_ID => WEBSITE.to_owned(),

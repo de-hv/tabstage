@@ -48,6 +48,10 @@ jobs:
       - name: UI build
         run: npm run build -w ui
 
+      # tauri-build requires the sidecar binary to exist.
+      - name: TUI sidecar
+        run: node scripts/build-tui-sidecar.mjs --debug
+
       - name: Rust format
         run: cargo fmt --all --check
       - name: Rust lint

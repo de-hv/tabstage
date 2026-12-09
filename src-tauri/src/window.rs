@@ -3,6 +3,8 @@
 
 use tauri::{AppHandle, Emitter, Manager};
 
+use crate::pty;
+
 /// Label of the main window in tauri.conf.json.
 pub const MAIN: &str = "main";
 
@@ -27,13 +29,17 @@ pub fn show_main(app: &AppHandle) {
     }
 }
 
-/// Shows the main window with the quick search open.
-pub fn open_palette(app: &AppHandle) {
+/// Shows the main window with the quick search open: the React UI listens
+/// for an event, the TUI gets its Ctrl+K.
+pub fn open_palette(app: &AppHandle, web: bool) {
     show_main(app);
-    if let Err(error) = app.emit_to(MAIN, OPEN_PALETTE, ()) {
-        tracing::warn!(
-            error = &error as &dyn std::error::Error,
-            "could not open the quick search"
-        );
+    let opened = if web {
+        app.emit_to(MAIN, OPEN_PALETTE, ())
+            .map_err(|e| e.to_string())
+    } else {
+        pty::write(&app.state::<pty::PtyState>(), b"\x0b")
+    };
+    if let Err(error) = opened {
+        tracing::warn!(%error, "could not open the quick search");
     }
 }

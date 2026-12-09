@@ -9,6 +9,7 @@
 mod commands;
 #[cfg(target_os = "macos")]
 mod menu;
+mod pty;
 mod window;
 
 use std::sync::Mutex;
@@ -25,8 +26,32 @@ use tracing_subscriber::EnvFilter;
 /// The service shared by every command.
 pub(crate) type Service = Mutex<AppService<System>>;
 
+/// Set `TABSTAGE_WEB_UI=1` to load the React UI instead of the terminal.
+const WEB_UI_ENV: &str = "TABSTAGE_WEB_UI";
+
+/// Which UI the window shows, decided once at launch.
+pub(crate) struct UiMode {
+    pub(crate) web: bool,
+}
+
 /// Opens the quick search from any app; the extension used the same keys.
 const PALETTE_SHORTCUT: &str = "Alt+Shift+KeyK";
+
+/// Opens the data file for the React UI. In terminal mode the TUI owns it.
+fn start_service(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    let config_path = app.path().app_config_dir()?.join("config.json");
+    let config = load_config(&config_path);
+    let data_path = resolve_data_path(&config, &app.path().app_data_dir()?);
+    tracing::info!(path = %data_path.display(), "loading workspace");
+    let service = AppService::start(
+        System,
+        FileStore::new(data_path),
+        config_path,
+        Platform::current(),
+    )?;
+    app.manage::<Service>(Mutex::new(service));
+    Ok(())
+}
 
 /// Starts the app.
 pub fn run() {
@@ -35,6 +60,8 @@ pub fn run() {
             EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
         )
         .init();
+
+    let web = std::env::var(WEB_UI_ENV).is_ok_and(|v| v == "1");
 
     let result = tauri::Builder::default()
         // Must be first: a second launch focuses the running app instead.
@@ -47,26 +74,20 @@ pub fn run() {
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, _: &Shortcut, event| {
                     if event.state == ShortcutState::Pressed {
-                        window::open_palette(app);
+                        window::open_palette(app, app.state::<UiMode>().web);
                     }
                 })
                 .build(),
         )
-        .setup(|app| {
-            let config_path = app.path().app_config_dir()?.join("config.json");
-            let config = load_config(&config_path);
-            let data_path = resolve_data_path(&config, &app.path().app_data_dir()?);
-            tracing::info!(path = %data_path.display(), "loading workspace");
-            let service = AppService::start(
-                System,
-                FileStore::new(data_path),
-                config_path,
-                Platform::current(),
-            )?;
-            app.manage::<Service>(Mutex::new(service));
+        .setup(move |app| {
+            app.manage(UiMode { web });
+            app.manage(pty::PtyState::default());
+            if web {
+                start_service(app)?;
+            }
 
             #[cfg(target_os = "macos")]
-            app.set_menu(menu::build(app.handle())?)?;
+            app.set_menu(menu::build(app.handle(), web)?)?;
 
             use tauri_plugin_global_shortcut::GlobalShortcutExt;
             if let Err(error) = app.global_shortcut().register(PALETTE_SHORTCUT) {
@@ -102,6 +123,10 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            commands::ui_mode,
+            pty::pty_start,
+            pty::pty_write,
+            pty::pty_resize,
             commands::snapshot,
             commands::apply,
             commands::reload,
@@ -129,6 +154,9 @@ pub fn run() {
         }
     };
     app.run(|app, event| {
+        if let tauri::RunEvent::Exit = event {
+            app.state::<pty::PtyState>().kill();
+        }
         // A click on the Dock icon while the window is hidden.
         #[cfg(target_os = "macos")]
         if let tauri::RunEvent::Reopen { .. } = event {

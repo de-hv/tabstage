@@ -17,7 +17,13 @@ use tabstage_store::Role;
 use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt;
 
-use crate::Service;
+use crate::{Service, UiMode};
+
+/// Which UI to load: `"web"` (React) or `"terminal"` (the TUI in a PTY).
+#[tauri::command]
+pub(crate) fn ui_mode(mode: State<'_, UiMode>) -> &'static str {
+    if mode.web { "web" } else { "terminal" }
+}
 
 type Reply<T> = Result<T, ErrorPayload>;
 

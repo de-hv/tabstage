@@ -15,8 +15,8 @@ Reglas de trabajo:
 | 0 · Esqueleto | hecha | 634a9f8 | binario arranca, chrome estático, 3 temas, snapshots |
 | 1 · Navegación y lectura | hecha | e8b4eee | lanes, pinned, detalle, filtro, ayuda, responsive, ratón |
 | 2 · Edición | hecha | 6b3a645 | popups, prompts, undo, ratón, cambio externo |
-| 3 · Notas, paleta y settings | hecha | (este commit) | editor de notas, vista markdown, paleta, settings, lockfile |
-| 4 · Ventana Tauri con terminal | pendiente | | |
+| 3 · Notas, paleta y settings | hecha | 60b1357 | editor de notas, vista markdown, paleta, settings, lockfile |
+| 4 · Ventana Tauri con terminal | hecha | (este commit) | PTY + xterm.js, sidecar, `TABSTAGE_WEB_UI=1` |
 | 5 · Paridad y retirar React | pendiente | | |
 
 ## Para retomar
@@ -26,6 +26,14 @@ Reglas de trabajo:
 3. Continuar con la primera fase no terminada, siguiendo ratatui-plan.md.
 
 ## Notas de la última fase
+
+Fase 4:
+- **Modo:** `TABSTAGE_WEB_UI=1` al lanzar carga React y arranca `AppService` como antes; sin la variable, modo terminal y Tauri no abre el archivo de datos (la TUI lo posee con su lockfile). Los comandos de datos siguen registrados pero no se llaman. `ui/src/main.tsx` consulta `ui_mode` y hace `import()` dinámico de `web.tsx` (el antiguo main) o `terminal/main.ts`; un solo build de Vite.
+- **Rust** (`src-tauri/src/pty.rs`): `pty_start/pty_write/pty_resize`, eventos `pty_output` (string UTF-8, lotes de 4 ms o 64 KB, `Utf8Chunker` conserva el carácter cortado entre lecturas) y `pty_exit`. Al salir el hijo se llama `app.exit(0)` (en macOS cerrar la ventana solo la oculta). Reiniciar con `pty_start` (recarga de página en dev) mata la sesión anterior; un contador de generación evita que ese hijo cierre la app. El hijo se mata en `RunEvent::Exit`. Entorno: `TERM=xterm-256color`, `COLORTERM=truecolor`, `LANG=en_US.UTF-8` si falta UTF-8; sin `--data`.
+- **Sidecar:** `scripts/build-tui-sidecar.mjs` (perfil por `TAURI_ENV_DEBUG`, triple por `TAURI_ENV_TARGET_TRIPLE` o `rustc -vV`; `--release/--debug` a mano) copia a `src-tauri/binaries/tabstage-tui-<triple>` (ignorado en git). `tauri-build` exige que exista, así que CI lo ejecuta antes de clippy y en un clon nuevo hay que correrlo una vez. Ojo: tauri-build copia el sidecar a `target/<perfil>/tabstage-tui`, que es también la salida de cargo (mismo contenido). Ruta en ejecución: `TABSTAGE_TUI_BIN`, junto al exe, o `../debug/`; los archivos vacíos se ignoran.
+- **Frontend:** `terminal/keys.ts` (`mapKey`, función pura con tests): ⌘K→Ctrl+K, ⌘,→`,`, ⌘Enter→Alt+Enter, ⌘S→Ctrl+S, ⌘C copia la selección, ⌘Q/⌘W nativos, ⌘V lo gestiona xterm. xterm 6 + fit + unicode11 + webgl (si falla, renderer por defecto; el addon `web-links` del plan no se añadió: la TUI abre los enlaces ella misma). JetBrains Mono 400/700 a 13 px, se espera a `document.fonts` antes de `fit`. Sin scrollback (la TUI usa pantalla alterna).
+- **Menú/atajo global:** en modo terminal el menú de macOS añade "Settings…" (⌘,) que escribe `,` al PTY; ⌥⇧K muestra la ventana y escribe Ctrl+K. Fondo de ventana `#0e1110`.
+- **No verificado (no se lanzó la GUI):** que el PTY arranque dentro de la ventana, el render WebGL, que los atajos ⌘ lleguen a xterm sin que los menús predefinidos de macOS (⌘C, ⌘V) los consuman, el ajuste de tamaño al redimensionar, y `tauri build` con bundle/dmg (solo `--debug --no-bundle`). El tema de la TUI no sigue al xterm (el margen siempre es Phosphor).
 
 Fase 3:
 - **Editor de notas** (`editor.rs::TextEditor`, `app/notes.rs`): `tui-textarea` 0.7 depende de ratatui 0.29, así que hay un editor propio (movimiento, palabras, Home/End, PageUp/Down, Enter, Backspace/Delete, pegado con saltos de línea, `Ctrl+Z` por palabras, máx. 20 000 caracteres). `e` o `Enter` en el detalle abren el editor; `Esc`, `Ctrl+S` o `Alt+Enter` guardan (un solo `Command::SetText`, nada si el texto no cambió); `Ctrl+G` descarta; `Ctrl+C` guarda y sale. Si el guardado falla el editor sigue abierto. Mientras se edita, el resto del keymap duerme y el ratón solo hace scroll.

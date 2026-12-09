@@ -139,11 +139,23 @@ Requirements: Rust 1.88 or later, Node 22, and on Linux
 
 ```sh
 npm install
-npm run dev        # starts Vite and the Tauri window
+npm run tauri dev  # builds the TUI sidecar, starts Vite and the window
 npm test           # UI tests (Vitest)
+node scripts/build-tui-sidecar.mjs --debug   # once, before cargo check/test on a fresh clone
 cargo test --workspace
 sh tests/install_test.sh
 ```
+
+The window hosts the terminal UI: Tauri runs `tabstage-tui` in a PTY and xterm.js draws it.
+The TUI also runs on its own in any terminal:
+
+```sh
+cargo run -p tabstage-tui
+```
+
+Only one of the two can own the data file at a time (the TUI keeps a lockfile). While the
+terminal UI reaches parity, the old React UI is still available with
+`TABSTAGE_WEB_UI=1 npm run tauri dev`.
 
 The project is built test first: every crate and component has its tests next to it, and CI
 runs formatting, Clippy with warnings as errors, and all tests on macOS and Ubuntu.
