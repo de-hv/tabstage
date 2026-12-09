@@ -95,6 +95,8 @@ fn dim(theme: &Theme, text: impl Into<String>) -> Span<'static> {
 struct Band {
     cells: usize,
     fill: Style,
+    /// Cells of the status column in this list.
+    column: usize,
 }
 
 fn ticket_row(
@@ -133,11 +135,7 @@ fn ticket_row(
         .flatten();
     if let Some(status) = status {
         right.push(Span::raw(" "));
-        right.push(status_word(
-            theme,
-            Some(status),
-            tree::status_width(workspace),
-        ));
+        right.push(status_word(theme, Some(status), band.column));
     }
     assemble(
         Parts {
@@ -235,6 +233,19 @@ pub fn render_tickets(frame: &mut Frame, area: Rect, app: &App) {
     } else {
         theme.sel
     };
+    let column = tree::status_width(rows.iter().filter_map(|row| match row {
+        Row::Ticket {
+            id,
+            show_status: true,
+            ..
+        } => workspace.ticket(*id).map(|found| {
+            found
+                .ticket
+                .status
+                .and_then(|status| workspace.status(status))
+        }),
+        _ => None,
+    }));
     let lines = rows
         .iter()
         .enumerate()
@@ -277,7 +288,11 @@ pub fn render_tickets(frame: &mut Frame, area: Rect, app: &App) {
                         depth * 2,
                         twisty,
                         *show_status,
-                        Band { cells, fill },
+                        Band {
+                            cells,
+                            fill,
+                            column,
+                        },
                     )
                 }),
             }
@@ -309,7 +324,10 @@ pub fn render_pins(frame: &mut Frame, area: Rect, app: &App) {
     } else {
         theme.sel
     };
-    let column = tree::status_width(workspace);
+    let column = tree::status_width(items.iter().map(|(_, item)| match item {
+        Pinned::Ticket { status, .. } => *status,
+        Pinned::Note(_) => None,
+    }));
     let lines = items
         .iter()
         .enumerate()

@@ -68,7 +68,6 @@ impl Lock {
         bail!("could not take {}", path.display())
     }
 
-    #[cfg(test)]
     pub fn path(&self) -> &Path {
         &self.path
     }

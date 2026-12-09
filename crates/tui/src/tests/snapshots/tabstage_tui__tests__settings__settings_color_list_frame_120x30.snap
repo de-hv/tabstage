@@ -4,8 +4,8 @@ expression: fixture.screen()
 ---
  tabstage   Trabajo  Cliente Acme  Personal   [ ]                                                workspace.json · saved
 ┌ [1] pinned ────────────────┬ [2] Trabajo · 23 ──────────────────────────────┬ [3] detail ────────────────────────────┐
-│ v2 PAY-200 …        In Dev │ ▾ To Do · 1                                    │ Evaluate Sentry replay                 │
-│ 🔥 PAY-231 …        In STG │     ◇ O┌ color of To Do ──────────────────────────┐spike · OPS-43 · in Trabajo          │
+│ v2 PAY-200 Ch…      In Dev │ ▾ To Do · 1                                    │ Evaluate Sentry replay                 │
+│ 🔥 PAY-231 Do…      In STG │     ◇ O┌ color of To Do ──────────────────────────┐spike · OPS-43 · in Trabajo          │
 │ ≡ Standu┌ sections ────────┬ statuse│ 1 Rose ●                                 │───────────────────────────┐         │
 │ ✗ ACM-5 │ 1 Theme          │ The ste│ 2 Red                                    │file. Their order is the   │         │
 │         │ 2 Statuses       │ order t│ 3 Coral                                  │                           │         │

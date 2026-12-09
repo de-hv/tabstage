@@ -1,5 +1,5 @@
-//! The only list of actions and keys, as in `ui/src/lib/keymap.ts`: the
-//! footer, the help and the palette read it.
+//! The only list of actions and keys: the footer, the help and the palette
+//! read it.
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
@@ -105,7 +105,7 @@ const TREE_DETAIL: &[Ctx] = &[Ctx::Tickets, Ctx::Detail];
 const DETAIL: &[Ctx] = &[Ctx::Detail];
 const GLOBAL: &[Ctx] = &[Ctx::Global];
 
-/// The id of the action that quits; it has no key in the React app.
+/// The id of the action that quits; it has no key in the desktop UI this replaced.
 pub const QUIT: &str = "quit";
 
 /// Every action, in the order the help lists them.

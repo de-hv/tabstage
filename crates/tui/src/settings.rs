@@ -1,6 +1,5 @@
-//! The Settings panel: its state and its keys, as in `SETTINGS_KEYMAP` of
-//! `ui/src/lib/keymap.ts`. The actions are in `app/settings.rs` and the
-//! drawing in `ui/settings.rs`.
+//! The Settings panel: its state and its keys. The actions are in
+//! `app/settings.rs` and the drawing in `ui/settings.rs`.
 
 use std::cell::Cell;
 use std::path::PathBuf;

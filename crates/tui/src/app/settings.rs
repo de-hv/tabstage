@@ -178,7 +178,10 @@ impl App {
                 0 => self.reveal_data_file(service),
                 _ => state.dialog = Some(move_prompt()),
             },
-            "choose" => state.dialog = Some(import_prompt()),
+            "choose" => {
+                let saved_aside = self.snapshot.legacy_backup.clone().unwrap_or_default();
+                state.dialog = Some(import_prompt(&saved_aside));
+            }
             "help" => {
                 state.help = true;
                 state.help_scroll.set(0);
@@ -825,9 +828,10 @@ fn move_prompt() -> Dialog {
     }
 }
 
-fn import_prompt() -> Dialog {
+/// `initial` is the file set aside at startup, if there is one.
+fn import_prompt(initial: &str) -> Dialog {
     Dialog {
-        popup: prompt("import data file", "", "Path of a Tabstage data file"),
+        popup: prompt("import data file", initial, "Path of a Tabstage data file"),
         pending: Pending::ImportPath,
     }
 }

@@ -4,8 +4,8 @@ expression: fixture.screen()
 ---
  tabstage   Trabajo  Cliente Acme  Personal   [ ]                                                workspace.json · saved
 ┌ [1] pinned ────────────────┬ [2] Trabajo · 23 ──────────────────────────────┬ [3] detail ────────────────────────────┐
-│ v2 PAY-200 …        In Dev │ ▾ To Do · 1                                    │ Evaluate Sentry replay                 │
-│ 🔥 PAY-231 …        In STG │     ◇ OPS-43 Evaluate Sentry replay            │ ◇ spike · OPS-43 · in Trabajo          │
+│ v2 PAY-200 Ch…      In Dev │ ▾ To Do · 1                                    │ Evaluate Sentry replay                 │
+│ 🔥 PAY-231 Do…      In STG │     ◇ OPS-43 Evaluate Sentry replay            │ ◇ spike · OPS-43 · in Trabajo          │
 │ ≡ Standu┌ sections ────────┬ statuses ─────────────────────────────────────────────────────────────────────┐         │
 │ ✗ ACM-5 │ 1 Theme          │ The steps tickets move through, shared by every profile. Their order is the   │         │
 │         │ 2 Statuses       │ order the < and > keys step through.                                          │         │

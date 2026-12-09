@@ -1,6 +1,6 @@
 # Progreso: TUI ratatui (branch `feat/ratatui`)
 
-Plan completo: [ratatui-plan.md](ratatui-plan.md). Especificación visual y de teclas: la UI React de este mismo branch (`ui/src/lib/keymap.ts`, `ui/src/components/*`, `ui/DESIGN.md`).
+Plan completo: [ratatui-plan.md](ratatui-plan.md). Especificación visual y de teclas: [DESIGN.md](DESIGN.md), [PRODUCT.md](PRODUCT.md) y `crates/tui/src/keymap.rs` (la UI React se retiró en la fase 5; sigue en el historial de git, p. ej. en `0a0b328`).
 
 Reglas de trabajo:
 - Un commit por fase, mensaje `feat(tui): Phase N · …`, sin co-autor de Claude.
@@ -16,8 +16,8 @@ Reglas de trabajo:
 | 1 · Navegación y lectura | hecha | e8b4eee | lanes, pinned, detalle, filtro, ayuda, responsive, ratón |
 | 2 · Edición | hecha | 6b3a645 | popups, prompts, undo, ratón, cambio externo |
 | 3 · Notas, paleta y settings | hecha | 60b1357 | editor de notas, vista markdown, paleta, settings, lockfile |
-| 4 · Ventana Tauri con terminal | hecha | (este commit) | PTY + xterm.js, sidecar, `TABSTAGE_WEB_UI=1` |
-| 5 · Paridad y retirar React | pendiente | | |
+| 4 · Ventana Tauri con terminal | hecha | 0a0b328 | PTY + xterm.js, sidecar, `TABSTAGE_WEB_UI=1` |
+| 5 · Paridad y retirar React | hecha | (este commit) | paridad, señales, rendimiento, React fuera, CI/release, docs |
 
 ## Para retomar
 
@@ -26,6 +26,29 @@ Reglas de trabajo:
 3. Continuar con la primera fase no terminada, siguiendo ratatui-plan.md.
 
 ## Notas de la última fase
+
+Fase 5:
+- **Paridad (recorrido de `keymap.ts`, Workbench, Settings, Palette):** todas las entradas del keymap existen en `crates/tui/src/keymap.rs` (test `every_action_of_the_original_keymap_is_in_the_table`; nuevo test de que una tecla significa una sola acción por panel). Huecos encontrados y corregidos: (1) fondo atenuado detrás de ayuda, Settings, paleta y confirmaciones (`ui/mod.rs::dim_screen`, 82 % de `bg` como el backdrop de React); (2) columna de status al ancho del nombre más largo mostrado en cada lista (pinned, tickets, sub-tickets del detalle), máx. 14; (3) aviso al arrancar si hay agrupaciones del modelo anterior apartadas (`legacy_backup`) y el prompt de Import ya viene con esa ruta; (4) bloqueo huérfano al matar la app: SIGHUP/SIGTERM/SIGINT restauran el terminal, borran el lock y salen con 128+señal (`signal-hook`, hilo en `terminal.rs`; `unsafe` sigue prohibido); (5) los avisos del footer caducan a los 4 s (React los descartaba con temporizador).
+- **No portado (aceptado):** asistente de roles por elemento del import (se usan los roles sugeridos), ratón en Settings, clic en "not chosen · choose" del detalle, selección de texto en el editor de notas, buscador de iconos, selector de carpeta nativo (se escribe la ruta), `open_ticket_all` (React lo tenía en el cliente pero ninguna tecla lo usaba), pantalla de primer arranque para elegir carpeta (la TUI usa la ubicación por defecto; se cambia en Settings → Data file).
+- **Rendimiento** (release, `lto=fat`, pty 120x30, `samples/workspace.json`, 7 arranques): primer frame completo 19–22 ms (40 ms en frío); tecla → primer byte de redibujado 0,6–3 ms. El bucle solo dibuja tras teclas, pegado, ratón (sin movimientos), resize; no dibuja con eventos de foco ni releases. Duerme sin temporizador salvo mientras hay un aviso (cuenta atrás de 4 s).
+- **React fuera:** borrados `ui/src/{App.tsx,web.tsx,main.tsx,api,components,lib,state,styles,test}` y todos los `*.test.tsx`/`keymap.test.ts`; `ui/` queda en `index.html`, `src/main.ts`, `src/terminal/{session,keys,keys.test}.ts`, `package.json`, `tsconfig.json`, `vite.config.ts`. `terminal/main.ts` pasó a `terminal/session.ts` (la entrada es `src/main.ts`). Deps quitadas: React, Radix, lucide, react-markdown, remark, emojibase, testing-library, happy-dom, plugin-react, `@tauri-apps/plugin-dialog`. `npm test` ejecuta los 5 tests de `keys.test.ts`.
+- **Tauri:** sin `AppService`, sin `ui_mode`, sin `commands.rs`, sin plugin de diálogos ni permiso `dialog:allow-open`; `Cargo.toml` pierde `anyhow`, `serde`, `tabstage-*` y `tauri-plugin-dialog`. `crates/app` conserva `AppService`; se borró su test `ui_fixture_matches_the_rust_snapshot` (el fixture era del React).
+- **Release/CI:** `scripts/build-tui-sidecar.mjs` acepta `--target <triple>` y, para `universal-apple-darwin`, compila aarch64 y x86_64 y las une con `lipo` (también deja las dos por arquitectura). `release.yml` ejecuta el script antes de `tauri-action` con `sidecar-target` por matriz (universal macOS, x86_64 y aarch64 Linux). Los workflows no se ejecutaron.
+- **Docs:** README reescrito para la TUI; `ui/DESIGN.md` → `docs/DESIGN.md` (reescrito), `ui/PRODUCT.md` → `docs/PRODUCT.md`.
+
+## Pendiente / verificar a mano
+
+No se lanzó la GUI ni los workflows. Para comprobar con el .app / en terminales reales:
+- Que el PTY arranca dentro de la ventana y el render WebGL (y el fallback) se ve bien con JetBrains Mono.
+- ⌘C (copiar selección) y ⌘V (pegar) llegan a xterm sin que los menús predefinidos de macOS los consuman; ⌘K, ⌘,, ⌘⏎, ⌘S; Option como Alt.
+- Redimensionado en vivo de la ventana (`fit` → `pty_resize` → SIGWINCH) y ventana mínima 520×420.
+- Cerrar la ventana en macOS la oculta; ⌥⇧K la muestra y abre la paleta; segunda instancia enfoca la ventana; al salir la TUI se cierra la app; al matar la app la TUI sale limpia y no deja lock.
+- `npm run tauri build` completo (bundle `.app`/`.dmg`), que el sidecar quede dentro del `.app`, firmado junto a la app, y notarización.
+- Build universal con `lipo` (`--target universal-apple-darwin`) y Linux x86_64/arm64 en CI: no se pudo probar aquí (falta el target `x86_64-apple-darwin`).
+- `tabstage-tui` en Terminal.app, iTerm2, Ghostty y WezTerm (truecolor, ratón, pegado, glifos).
+- Abrir en el navegador del perfil y enfocar la pestaña (AppleScript) con navegadores reales; copiar el link con `y` en Linux (X11/Wayland).
+- Abrir el `workspace.json` real v7 → v8 con backup.
+- El tema de la ventana xterm (margen) no sigue al tema de la TUI: siempre Phosphor.
 
 Fase 4:
 - **Modo:** `TABSTAGE_WEB_UI=1` al lanzar carga React y arranca `AppService` como antes; sin la variable, modo terminal y Tauri no abre el archivo de datos (la TUI lo posee con su lockfile). Los comandos de datos siguen registrados pero no se llaman. `ui/src/main.tsx` consulta `ui_mode` y hace `import()` dinámico de `web.tsx` (el antiguo main) o `terminal/main.ts`; un solo build de Vite.

@@ -1,5 +1,4 @@
-//! Where the panes go for a terminal size, as `useColumns` and `Workbench`
-//! decide in the React app: 3 panes from 100 columns, 2 from 80, else 1.
+//! Where the panes go for a terminal size: 3 panes from 100 columns, 2 from 80, else 1.
 
 use ratatui::layout::{Constraint, Layout, Rect, Spacing};
 

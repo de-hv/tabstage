@@ -22,8 +22,8 @@ Built with Rust, ratatui, Tauri and xterm.js.";
 
 /// Tauri's default menu, with the About item and the Help menu filled in.
 ///
-/// In terminal mode the app menu also gets Settings, which types the TUI's `,`.
-pub(crate) fn build<R: Runtime>(app: &AppHandle<R>, web: bool) -> tauri::Result<Menu<R>> {
+/// The app menu also gets Settings, which types the TUI's `,`.
+pub(crate) fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     let menu = Menu::default(app)?;
     let info = app.package_info();
 
@@ -49,11 +49,9 @@ pub(crate) fn build<R: Runtime>(app: &AppHandle<R>, web: bool) -> tauri::Result<
         )?;
         app_menu.remove_at(0)?;
         app_menu.insert(&about, 0)?;
-        if !web {
-            let settings = MenuItem::with_id(app, SETTINGS_ID, "Settings…", true, Some("Cmd+,"))?;
-            app_menu.insert(&PredefinedMenuItem::separator(app)?, 1)?;
-            app_menu.insert(&settings, 2)?;
-        }
+        let settings = MenuItem::with_id(app, SETTINGS_ID, "Settings…", true, Some("Cmd+,"))?;
+        app_menu.insert(&PredefinedMenuItem::separator(app)?, 1)?;
+        app_menu.insert(&settings, 2)?;
     }
 
     if let Some(help) = menu

@@ -4,10 +4,10 @@ expression: fixture.screen()
 ---
  tabstage   Trabajo  Cliente Acme  Personal   [ ]                                                workspace.json · saved
 ┌ [1] pinned ────────────────┬ [2] Trabajo · 23 ──────────────────────────────┬ [3] detail ────────────────────────────┐
-│ v2 PAY-200 …        In Dev │ ▾ To Do · 1                                    │ Evaluate Sentry replay                 │
-│ 🔥 PAY-231 …        In STG │     ◇ OPS-43 Evaluate Sentry replay            │ ◇ spike · OPS-43 · in Trabajo          │
+│ v2 PAY-200 Ch…      In Dev │ ▾ To Do · 1                                    │ Evaluate Sentry replay                 │
+│ 🔥 PAY-231 Do…      In STG │     ◇ OPS-43 Evaluate Sentry replay            │ ◇ spike · OPS-43 · in Trabajo          │
 │ ≡ Standup notes            │ ▾ In Progress · 2                              │                                        │
-│ ✗ ACM-5 Lay…   In Progress │   ▾ ◆ WEB-100 Onboarding revamp            0/2 │ status    To Do                        │
+│ ✗ ACM-5 Layou… In Progress │   ▾ ◆ WEB-100 Onboarding revamp            0/2 │ status    To Do                        │
 │                            │     ▾ ■ WEB-101 Welcome ema… 1/2        In STG │ tags      none                         │
 │                            │         □ WEB-102 Copy in Spani… Ready to PROD │ link      https://jira.example.com/br… │
 │                       ┌ palette ─────────────────────────────────────────────────────────────┐wser · Trabajo         │

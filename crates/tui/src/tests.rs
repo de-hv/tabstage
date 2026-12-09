@@ -604,7 +604,7 @@ fn narrow_footer_drops_low_priority_hints_and_keeps_help() {
 }
 
 #[test]
-fn every_action_of_the_react_keymap_is_in_the_table() {
+fn every_action_of_the_original_keymap_is_in_the_table() {
     let ids: Vec<&str> = keymap::KEYMAP.iter().map(|entry| entry.id).collect();
     for id in [
         "down",
@@ -801,3 +801,24 @@ fn every_line_has_the_same_display_width_even_with_emoji_icons() {
 mod edit;
 mod notes;
 mod settings;
+
+#[test]
+fn a_key_means_one_action_in_each_pane() {
+    for pane in [Ctx::Pinned, Ctx::Tickets, Ctx::Detail] {
+        let mut seen = std::collections::BTreeMap::new();
+        for entry in keymap::KEYMAP {
+            let applies = entry
+                .contexts
+                .iter()
+                .any(|ctx| *ctx == pane || *ctx == Ctx::Global);
+            if !applies {
+                continue;
+            }
+            for key in entry.keys {
+                if let Some(other) = seen.insert(*key, entry.id) {
+                    panic!("{key} is both {other} and {} in {pane:?}", entry.id);
+                }
+            }
+        }
+    }
+}

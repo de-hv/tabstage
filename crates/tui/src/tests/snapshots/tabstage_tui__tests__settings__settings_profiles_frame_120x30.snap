@@ -4,8 +4,8 @@ expression: fixture.screen()
 ---
  tabstage   Trabajo  Cliente Acme  Personal   [ ]                                                workspace.json · saved
 ┌ [1] pinned ────────────────┬ [2] Trabajo · 23 ──────────────────────────────┬ [3] detail ────────────────────────────┐
-│ v2 PAY-200 …        In Dev │ ▾ To Do · 1                                    │ Evaluate Sentry replay                 │
-│ 🔥 PAY-231 …        In STG │     ◇ OPS-43 Evaluate Sentry replay            │ ◇ spike · OPS-43 · in Trabajo          │
+│ v2 PAY-200 Ch…      In Dev │ ▾ To Do · 1                                    │ Evaluate Sentry replay                 │
+│ 🔥 PAY-231 Do…      In STG │     ◇ OPS-43 Evaluate Sentry replay            │ ◇ spike · OPS-43 · in Trabajo          │
 │ ≡ Standu┌ sections ────────┬ profiles ─────────────────────────────────────────────────────────────────────┐         │
 │ ✗ ACM-5 │ 1 Theme          │ Profiles keep personal, work and client tabs apart. Each one opens in the     │         │
 │         │ 2 Statuses       │ browser you choose here.                                                      │         │

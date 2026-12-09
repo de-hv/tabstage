@@ -40,12 +40,12 @@ jobs:
           cache: npm
       - run: npm ci
 
-      - name: UI type check
+      - name: Terminal page type check
         run: npm run typecheck
-      - name: UI tests
+      - name: Terminal page tests
         run: npm test
       # src-tauri embeds ui/dist at compile time.
-      - name: UI build
+      - name: Terminal page build
         run: npm run build -w ui
 
       # tauri-build requires the sidecar binary to exist.

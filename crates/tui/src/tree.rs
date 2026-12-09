@@ -1,5 +1,4 @@
-//! What the tickets pane lists, as in `ui/src/lib/tree.ts` and
-//! `ui/src/lib/workspace.ts`: status lanes of nested tickets, then notes.
+//! What the tickets pane lists: status lanes of nested tickets, then notes.
 
 use std::collections::BTreeMap;
 
@@ -274,11 +273,12 @@ pub fn done_count(workspace: &Workspace, ticket: &Ticket) -> usize {
     })
 }
 
-/// Cells for the status column: the longest status name, so every row lines up.
-pub fn status_width(workspace: &Workspace) -> usize {
-    workspace
-        .statuses()
-        .iter()
+/// Cells for a list's status column: the longest status name shown in it, so
+/// its rows line up and the titles keep the rest.
+pub fn status_width<'a>(statuses: impl IntoIterator<Item = Option<&'a Status>>) -> usize {
+    statuses
+        .into_iter()
+        .flatten()
         .map(|status| status.name.chars().count())
         .max()
         .unwrap_or(0)

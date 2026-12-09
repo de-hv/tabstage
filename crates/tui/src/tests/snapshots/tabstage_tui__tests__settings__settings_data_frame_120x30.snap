@@ -4,8 +4,8 @@ expression: stable(&fixture.screen())
 ---
 <path line>
 ┌ [1] pinned ────────────────┬ [2] Trabajo · 23 ──────────────────────────────┬ [3] detail ────────────────────────────┐
-│ v2 PAY-200 …        In Dev │ ▾ To Do · 1                                    │ Evaluate Sentry replay                 │
-│ 🔥 PAY-231 …        In STG │     ◇ OPS-43 Evaluate Sentry replay            │ ◇ spike · OPS-43 · in Trabajo          │
+│ v2 PAY-200 Ch…      In Dev │ ▾ To Do · 1                                    │ Evaluate Sentry replay                 │
+│ 🔥 PAY-231 Do…      In STG │     ◇ OPS-43 Evaluate Sentry replay            │ ◇ spike · OPS-43 · in Trabajo          │
 │ ≡ Standu┌ sections ────────┬ data file ────────────────────────────────────────────────────────────────────┐         │
 │ ✗ ACM-5 │ 1 Theme          │ On this Mac                                                                   │         │
 │         │ 2 Statuses       │ A local file. Changes save instantly.                                         │         │

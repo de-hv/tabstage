@@ -1,15 +1,12 @@
 //! Main window helpers shared by the Dock, the global shortcut and the
 //! single-instance handler.
 
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 
 use crate::pty;
 
 /// Label of the main window in tauri.conf.json.
 pub const MAIN: &str = "main";
-
-/// Event the UI listens to for opening the quick search.
-pub const OPEN_PALETTE: &str = "open-palette";
 
 /// Brings the main window to the front, restoring it if hidden.
 pub fn show_main(app: &AppHandle) {
@@ -29,17 +26,10 @@ pub fn show_main(app: &AppHandle) {
     }
 }
 
-/// Shows the main window with the quick search open: the React UI listens
-/// for an event, the TUI gets its Ctrl+K.
-pub fn open_palette(app: &AppHandle, web: bool) {
+/// Shows the main window with the quick search open: the TUI gets its Ctrl+K.
+pub fn open_palette(app: &AppHandle) {
     show_main(app);
-    let opened = if web {
-        app.emit_to(MAIN, OPEN_PALETTE, ())
-            .map_err(|e| e.to_string())
-    } else {
-        pty::write(&app.state::<pty::PtyState>(), b"\x0b")
-    };
-    if let Err(error) = opened {
+    if let Err(error) = pty::write(&app.state::<pty::PtyState>(), b"\x0b") {
         tracing::warn!(%error, "could not open the quick search");
     }
 }

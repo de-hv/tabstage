@@ -263,7 +263,12 @@ fn ticket_lines(
         if total == 0 {
             out.push(plain(Line::from(dim(theme, "No sub-tickets · A adds one"))));
         }
-        let column = tree::status_width(workspace);
+        let column = tree::status_width(
+            ticket
+                .children
+                .iter()
+                .map(|child| child.status.and_then(|status| workspace.status(status))),
+        );
         for child in &ticket.children {
             let mut left = vec![
                 glyph(theme, child.kind, child.icon.as_ref()),

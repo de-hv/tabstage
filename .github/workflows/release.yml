@@ -37,15 +37,18 @@ jobs:
           - name: macOS universal
             runner: macos-latest
             args: --target universal-apple-darwin
+            sidecar-target: universal-apple-darwin
             rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
           # The oldest supported Ubuntu keeps the AppImage working on older glibc.
           - name: Linux x86_64
             runner: ubuntu-22.04
             args: ''
+            sidecar-target: x86_64-unknown-linux-gnu
             rust-targets: ''
           - name: Linux arm64
             runner: ubuntu-22.04-arm
             args: ''
+            sidecar-target: aarch64-unknown-linux-gnu
             rust-targets: ''
     runs-on: ${{ matrix.runner }}
     steps:
@@ -67,6 +70,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+
+      # Tauri bundles the TUI as a sidecar named tabstage-tui-<target triple>.
+      # The macOS universal one is both architectures joined with lipo.
+      - name: Build the TUI sidecar
+        run: node scripts/build-tui-sidecar.mjs --release --target ${{ matrix.sidecar-target }}
 
       - uses: tauri-apps/tauri-action@v0
         env:

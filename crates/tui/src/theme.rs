@@ -1,4 +1,4 @@
-//! The three themes, with the exact values of `ui/src/styles/theme.css`.
+//! The three themes, documented in `docs/DESIGN.md`.
 
 use ratatui::style::Color;
 use tabstage_core::ProfileColor;

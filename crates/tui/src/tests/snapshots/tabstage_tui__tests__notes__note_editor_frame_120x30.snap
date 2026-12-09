@@ -4,10 +4,10 @@ expression: fixture.screen()
 ---
  tabstage   Trabajo  Cliente Acme  Personal   [ ]                                                workspace.json · saved
 ┌ [1] pinned ────────────────┬ [2] Trabajo · 23 ──────────────────────────────┬ [3] detail ────────────────────────────┐
-│ v2 PAY-200 …        In Dev │   ▾ ◆ WEB-100 Onboarding revamp            0/2 │ Standup notes                          │
-│ 🔥 PAY-231 …        In STG │     ▾ ■ WEB-101 Welcome ema… 1/2        In STG │ ≡ note · Trabajo                       │
+│ v2 PAY-200 Ch…      In Dev │   ▾ ◆ WEB-100 Onboarding revamp            0/2 │ Standup notes                          │
+│ 🔥 PAY-231 Do…      In STG │     ▾ ■ WEB-101 Welcome ema… 1/2        In STG │ ≡ note · Trabajo                       │
 │ ≡ Standup notes            │         □ WEB-102 Copy in Spani… Ready to PROD │                                        │
-│ ✗ ACM-5 Lay…   In Progress │         □ WEB-103 Email templates              │ ── note                                │
+│ ✗ ACM-5 Layou… In Progress │         □ WEB-103 Email templates              │ ── note                                │
 │                            │       ■ WEB-106 Progress checkl…        In Dev │ ## Mon 8 Dec                           │
 │                            │     □ DATA-7 Weekly revenue export             │ - PAY-210 in TEST                      │
 │                            │ ▾ In Dev · 2                                   │ - Blocked on PSP sandbox (PAY-223)     │

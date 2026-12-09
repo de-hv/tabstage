@@ -4,11 +4,11 @@
 
 ## Platform
 
-web
+Terminal UI (ratatui), also shown in a desktop window
 
 ## Users
 
-One developer (the owner) tracking their own work across a few profiles (Work, Personal, a client). They keep the app open all day beside the browser and the terminal, jump in for a few seconds at a time, and are fluent with keyboard-driven tools (terminal apps, ⌘K pickers).
+One developer (the owner) tracking their own work across a few profiles (Work, Personal, a client). They keep the app open all day beside the browser and the terminal, jump in for a few seconds at a time, and are fluent with keyboard-driven tools (terminal apps, command palettes).
 
 ## Product Purpose
 
@@ -20,9 +20,9 @@ Not a tracker replacement: a fast personal layer over the trackers the user alre
 
 ## Operating Context
 
-- Desktop app (Tauri) on macOS and Linux, always running; summoned with a global shortcut (⌥⇧K) from any app.
+- `tabstage-tui`, a Rust terminal app (ratatui) for macOS and Linux, run in any terminal, and a desktop app (Tauri) that shows the same binary in a window through a PTY and xterm.js. The desktop app stays running and is summoned with a global shortcut (⌥⇧K) from any app.
 - Used beside a browser per profile (Arc, Safari, Chrome…) and a terminal.
-- Data: one local `workspace.json`, atomic writes, external changes never silently overwritten.
+- Data: one local `workspace.json`, atomic writes, external changes never silently overwritten. Only one `tabstage-tui` owns it at a time (a lockfile beside it).
 
 ## Capabilities and Constraints
 
@@ -35,7 +35,7 @@ Not a tracker replacement: a fast personal layer over the trackers the user alre
 
 ## Brand Commitments
 
-- The interface looks and behaves like a professional terminal UI (lazygit-style panes) even though it is a desktop app: monospace text, cell grid, single 1px borders with titles, reverse-video selection, contextual key hints in a footer.
+- The interface is a professional terminal UI (lazygit-style panes), in the terminal and in the desktop window alike: monospace text, cell grid, single-line borders with titles, a background band for the selection, contextual key hints in a footer.
 - Default theme Phosphor night; Tokyo ink and Paper terminal as alternatives.
 
 ## Product Principles

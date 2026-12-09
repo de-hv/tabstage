@@ -4,8 +4,8 @@ expression: fixture.screen()
 ---
  tabstage   Trabajo  Cliente Acme  Personal   [ ]                                                workspace.json · saved
 ┌ [1] pinned ───────────────┌ settings keys ───────────────────────────────────────────────┐───────────────────────────┐
-│ v2 PAY-200 …        In Dev│ Move                                                         │try replay                 │
-│ 🔥 PAY-231 …        In STG│ Move down                                              j · ↓ │S-43 · in Trabajo          │
+│ v2 PAY-200 Ch…      In Dev│ Move                                                         │try replay                 │
+│ 🔥 PAY-231 Do…      In STG│ Move down                                              j · ↓ │S-43 · in Trabajo          │
 │ ≡ Standu┌ sections ───────│ Move up                                                k · ↑ │─────────────────┐         │
 │ ✗ ACM-5 │ 1 Theme         │ Go to first                                                g │                 │         │
 │         │ 2 Statuses      │ Go to last                                                 G │                 │         │

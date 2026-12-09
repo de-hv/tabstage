@@ -4,7 +4,9 @@ A personal ticket stage for macOS and Linux: Jira-like tickets and Markdown note
 profiles, each profile opening its links in the browser you choose.
 It needs no browser extension, so it also works on machines where extensions are not allowed.
 
-The interface is a terminal-style desktop app: three panes, monospace text, a footer that shows
+Tabstage is a terminal app, `tabstage-tui`, written in Rust with [ratatui](https://ratatui.rs).
+Run it in any terminal, or use the desktop app, which is a window with the same program inside
+it, an icon, a Dock entry and a global shortcut. Three panes, monospace text, a footer that shows
 the keys for the pane you are in. Everything has a key. The mouse works too.
 
 - **Profiles:** a profile such as *Work*, *Personal* or a client keeps its tickets and notes
@@ -24,16 +26,14 @@ the keys for the pane you are in. Everything has a key. The mouse works too.
   focuses the tab when it is already open. This works on macOS for Safari and Chromium browsers
   (Chrome, Edge, Brave, Vivaldi, Arc) through AppleScript. Firefox and Linux browsers do not
   expose their tabs, so a new tab is opened.
-- **Quick search:** <kbd>⌥ Option</kbd> <kbd>⇧ Shift</kbd> <kbd>K</kbd> from any app, or
-  <kbd>⌘K</kbd> / <kbd>Ctrl K</kbd> in the window.
-- **No menu bar icon:** on macOS, closing the window keeps Tabstage running; click its Dock
-  icon or use the shortcut to bring it back. On Linux, closing the window quits.
-- **One local JSON file:** on first run you choose where it goes (the default location is
-  preselected). Cloud folders such as iCloud Drive, Dropbox, OneDrive or Google Drive are not
-  allowed. Writes are atomic, and a change made to the file outside the app is never silently
-  overwritten.
+- **Quick search:** <kbd>:</kbd> or <kbd>Ctrl K</kbd> in the terminal; in the desktop app also
+  <kbd>⌘K</kbd>, and <kbd>⌥ Option</kbd> <kbd>⇧ Shift</kbd> <kbd>K</kbd> from any app.
+- **Desktop app, no menu bar icon:** on macOS, closing the window keeps Tabstage running; click
+  its Dock icon or use the shortcut to bring it back. On Linux, closing the window quits.
+- **One local JSON file:** see [Data file](#data-file-and-upgrades). Writes are atomic, and a
+  change made to the file outside the app is never silently overwritten.
 
-## Layout of the window
+## Layout
 
 Three panes, lazygit style. The focused one has the colored border and its keys show in the
 footer.
@@ -45,16 +45,18 @@ footer.
 | Detail | <kbd>3</kbd> | The selected item: fields, note, sub-tickets, mentions. |
 
 <kbd>Tab</kbd> moves to the next pane. Click a pane to focus it, a row to select it, a
-double-click to open it, and a footer hint to run it. The window adapts to its width:
+double-click to open it, and a footer hint to run it. The layout follows the terminal's width
+and changes live when you resize:
 
-- 100 columns or more: three panes. <kbd>⌘\</kbd> hides the pinned pane.
-- 80 to 99 columns: two panes. <kbd>⌘\</kbd> shows the pinned pane.
+- 100 columns or more: three panes. <kbd>Ctrl \</kbd> hides the pinned pane.
+- 80 to 99 columns: two panes. <kbd>Ctrl \</kbd> shows the pinned pane.
 - Fewer than 80 columns: one pane. <kbd>Enter</kbd> opens the detail, <kbd>Esc</kbd> goes back.
 
 ## Keys
 
 The footer shows the keys of the focused pane, <kbd>?</kbd> shows all of them, and the command
-palette (<kbd>⌘K</kbd> or <kbd>:</kbd>) runs any action by name.
+palette (<kbd>:</kbd> or <kbd>Ctrl K</kbd>) runs any action by name. This table follows
+`crates/tui/src/keymap.rs`.
 
 | Key | Action |
 | --- | --- |
@@ -63,7 +65,7 @@ palette (<kbd>⌘K</kbd> or <kbd>:</kbd>) runs any action by name.
 | <kbd>g</kbd> / <kbd>G</kbd> | Go to first / last |
 | <kbd>Tab</kbd> | Next pane |
 | <kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd> | Focus pinned / tickets / detail |
-| <kbd>⌘\</kbd> | Show or hide pinned |
+| <kbd>Ctrl \</kbd> | Show or hide pinned |
 | <kbd>⏎</kbd> | Open detail, jump, or edit note; folds a lane header |
 | <kbd>Esc</kbd> | Close, clear filter, or go back |
 | <kbd>o</kbd> | Open link in browser |
@@ -73,6 +75,7 @@ palette (<kbd>⌘K</kbd> or <kbd>:</kbd>) runs any action by name.
 | <kbd>T</kbd> | Change type |
 | <kbd>i</kbd> | Change icon |
 | <kbd>e</kbd> | Edit note |
+| <kbd>f</kbd> | Follow a link in the note (detail pane) |
 | <kbd>r</kbd> | Rename |
 | <kbd>L</kbd> | Edit link |
 | <kbd>K</kbd> | Edit key |
@@ -86,24 +89,46 @@ palette (<kbd>⌘K</kbd> or <kbd>:</kbd>) runs any action by name.
 | <kbd>S</kbd> | New status (assigned to the selected ticket) |
 | <kbd>u</kbd> | Undo |
 | <kbd>/</kbd> | Filter (tickets) |
-| <kbd>⌘K</kbd> · <kbd>:</kbd> | Command palette |
+| <kbd>:</kbd> · <kbd>Ctrl K</kbd> | Command palette |
 | <kbd>[</kbd> / <kbd>]</kbd> | Previous / next profile |
 | <kbd>,</kbd> | Settings |
 | <kbd>?</kbd> | Help |
+| <kbd>q</kbd> · <kbd>Ctrl C</kbd> | Quit |
 
 Item keys work in any pane, on the selected item. Delete asks first (<kbd>y</kbd> confirms) and
 <kbd>u</kbd> undoes the last change.
 
+In the note editor <kbd>Esc</kbd>, <kbd>Ctrl S</kbd> or <kbd>Alt ⏎</kbd> save, and <kbd>Ctrl G</kbd>
+discards. In the desktop app <kbd>⌘K</kbd>, <kbd>⌘,</kbd>, <kbd>⌘⏎</kbd> and <kbd>⌘S</kbd> are
+sent as <kbd>Ctrl K</kbd>, <kbd>,</kbd>, <kbd>Alt ⏎</kbd> and <kbd>Ctrl S</kbd>, and Option works
+as Alt.
+
 ## Themes
 
 Phosphor night (the default), Tokyo ink and Paper terminal, a light one. Choose one in
-Settings (<kbd>,</kbd>). The choice is kept on this computer.
+Settings (<kbd>,</kbd>), or for one run with `--theme phosphor|tokyo|paper`; either way it is
+remembered in `tui.json`. The TUI paints every cell with its own colors, so the terminal's
+palette does not matter, but the terminal must support truecolor. See
+[docs/DESIGN.md](docs/DESIGN.md).
 
 ## Profiles and browsers
 
 A profile is only a way to keep things apart. **Which browser it opens in is chosen in
 Settings** and kept in this computer's `config.json`; a profile without one opens in the system
 browser. Tabstage does not read or use the browsers' own profiles.
+
+## Data file and upgrades
+
+Everything lives in one JSON file, `workspace.json`:
+
+| | macOS | Linux |
+| --- | --- | --- |
+| Data | `~/Library/Application Support/io.github.de-hv.tabstage/` | `~/.local/share/io.github.de-hv.tabstage/` |
+| Config (`config.json`, `tui.json`) | `~/Library/Application Support/io.github.de-hv.tabstage/` | `~/.config/io.github.de-hv.tabstage/` |
+
+Move the data file to another folder in Settings (<kbd>,</kbd>, Data file) or start with
+`--data <dir>` to use a folder that holds its own `workspace.json` and `config.json`. Cloud
+folders such as iCloud Drive, Dropbox, OneDrive or Google Drive are not allowed.
 
 **Data format 8.** The file records its format version. Files from older versions of Tabstage
 (including the profiles, groups, folders and tabs model) are upgraded automatically when they
@@ -112,7 +137,15 @@ are opened. Older versions cannot read the upgraded file.
 **Upgrades keep a backup.** The first save after an upgrade leaves the original beside the data
 file as `workspace.v{n}-backup.json` (never overwriting an existing different backup).
 
+**One program at a time.** `tabstage-tui` keeps a `tabstage-tui.lock` file beside
+`workspace.json` while it runs, so the terminal and the desktop app never write at once. The
+lock is removed on exit, also when the terminal closes or the process gets SIGTERM; a lock left
+by a process that no longer exists is taken over. If the file changes on disk behind the app's
+back, the next change asks whether to load it or keep yours.
+
 ## Install
+
+### Desktop app
 
 ```sh
 curl -fsSL https://de-hv.github.io/tabstage/install.sh | sh
@@ -132,33 +165,52 @@ Every release has a `SHA256SUMS` file, and the install script checks it.
 > without the quarantine flag; if you download the `.dmg` yourself, right-click the app and
 > choose Open the first time.
 
+### In the terminal
+
+`tabstage-tui` is the same program the desktop app runs. Build it from source (Rust 1.88 or
+later) and put it on your `PATH`:
+
+```sh
+cargo install --path crates/tui --locked
+tabstage-tui
+```
+
+```
+tabstage-tui [options]
+  --data <dir>     Folder to keep workspace.json and config.json in
+  --theme <name>   phosphor (default), tokyo or paper
+  -h, --help       Show this help
+  -V, --version    Show the version
+```
+
+Use a terminal with truecolor and a font that has the glyphs `▸ ▾ ◆ ■ □ ✗ ◇ ≡ ▰ ▱` (JetBrains
+Mono, Fira Code, any Nerd Font, Menlo or SF Mono do). Terminal.app, iTerm2, Ghostty and WezTerm
+are the targets. Mouse support and bracketed paste are used when the terminal has them. Copying
+a link with <kbd>y</kbd> needs a clipboard (on Linux, X11 or Wayland).
+
 ## Develop
 
 Requirements: Rust 1.88 or later, Node 22, and on Linux
 `libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev`.
 
 ```sh
+cargo run -p tabstage-tui -- --data /tmp/tabstage   # the TUI on its own, with throwaway data
 npm install
 npm run tauri dev  # builds the TUI sidecar, starts Vite and the window
-npm test           # UI tests (Vitest)
+npm test           # key mapping tests of the terminal page (Vitest)
 node scripts/build-tui-sidecar.mjs --debug   # once, before cargo check/test on a fresh clone
 cargo test --workspace
 sh tests/install_test.sh
 ```
 
-The window hosts the terminal UI: Tauri runs `tabstage-tui` in a PTY and xterm.js draws it.
-The TUI also runs on its own in any terminal:
+The window hosts the TUI: Tauri runs `tabstage-tui` as a sidecar in a PTY and xterm.js draws
+it. The shell never opens the data file. `scripts/build-tui-sidecar.mjs` builds the TUI and
+copies it to `src-tauri/binaries/tabstage-tui-<target triple>` (for `universal-apple-darwin` it
+builds both architectures and joins them with `lipo`).
 
-```sh
-cargo run -p tabstage-tui
-```
-
-Only one of the two can own the data file at a time (the TUI keeps a lockfile). While the
-terminal UI reaches parity, the old React UI is still available with
-`TABSTAGE_WEB_UI=1 npm run tauri dev`.
-
-The project is built test first: every crate and component has its tests next to it, and CI
-runs formatting, Clippy with warnings as errors, and all tests on macOS and Ubuntu.
+The project is built test first: every crate has its tests next to it (the TUI also has
+`insta` snapshots of each screen), and CI runs formatting, Clippy with warnings as errors, and
+all tests on macOS and Ubuntu.
 
 ### Layout
 
@@ -166,15 +218,13 @@ runs formatting, Clippy with warnings as errors, and all tests on macOS and Ubun
 crates/core      domain model, no IO: profiles, tickets, notes, statuses, tags, icons
 crates/store     JSON data file: atomic writes, versioned format and upgrades, conflict detection
 crates/browsers  find installed browsers, open URLs, focus open tabs
-crates/app       application service the UI talks to; tested with a fake system
-src-tauri        thin Tauri shell: IPC commands, global shortcut
-ui               React + TypeScript interface
+crates/app       application service the TUI talks to; tested with a fake system
+crates/tui       tabstage-tui: the ratatui app
+src-tauri        thin Tauri shell: window, PTY, global shortcut, single instance
+ui               the terminal page: xterm.js, bundled font, key mapping
+docs             design system, product notes
 site             GitHub Pages site and install.sh
 ```
-
-`ui/src/test/fixtures/snapshot.json` is generated by Rust and used as mock data by the UI
-tests, so the TypeScript types cannot drift from the Rust JSON. Regenerate it with
-`UPDATE_UI_FIXTURE=1 cargo test -p tabstage-app ui_fixture`.
 
 ## Releases
 

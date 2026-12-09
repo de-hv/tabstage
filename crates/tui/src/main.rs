@@ -20,9 +20,10 @@ mod ui;
 
 use std::env;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
-use crossterm::event::{self, Event};
+use crossterm::event::{self, Event, KeyEventKind, MouseEventKind};
 use tabstage_app::AppService;
 use tabstage_app::config::{load_config, resolve_data_path};
 use tabstage_browsers::Platform;
@@ -119,17 +120,53 @@ fn resolve_paths(data_dir: Option<PathBuf>) -> Result<Paths> {
     })
 }
 
+/// How long a notice stays in the footer when no key clears it first.
+const NOTICE_TTL: Duration = Duration::from_secs(4);
+
+/// Draws only after something that can change the screen, and wakes up on
+/// its own just to drop an old notice.
 fn run(terminal: &mut Tui, app: &mut App, service: &mut AppService<RealSystem>) -> Result<()> {
+    let mut dirty = true;
+    let mut notice: Option<(String, Instant)> = None;
     loop {
-        let size = terminal.size()?;
-        app.set_size(size.width, size.height);
-        terminal.draw(|frame| ui::render(frame, app))?;
+        if dirty {
+            let size = terminal.size()?;
+            app.set_size(size.width, size.height);
+            terminal.draw(|frame| ui::render(frame, app))?;
+            dirty = false;
+        }
+        if let Some((_, since)) = &notice
+            && !event::poll(NOTICE_TTL.saturating_sub(since.elapsed()))?
+        {
+            app.notice = None;
+            notice = None;
+            dirty = true;
+            continue;
+        }
         match event::read()? {
-            Event::Key(key) if app.handle_key(key, service) == Flow::Quit => return Ok(()),
-            Event::Paste(text) => app.handle_paste(&text),
-            Event::Mouse(mouse) => app.handle_mouse(mouse, service),
-            // The next iteration redraws for the new size.
-            _ => {}
+            Event::Key(key) if key.kind == KeyEventKind::Release => {}
+            Event::Key(key) => {
+                if app.handle_key(key, service) == Flow::Quit {
+                    return Ok(());
+                }
+                dirty = true;
+            }
+            Event::Paste(text) => {
+                app.handle_paste(&text);
+                dirty = true;
+            }
+            Event::Mouse(mouse) if matches!(mouse.kind, MouseEventKind::Moved) => {}
+            Event::Mouse(mouse) => {
+                app.handle_mouse(mouse, service);
+                dirty = true;
+            }
+            Event::Resize(..) => dirty = true,
+            Event::FocusGained | Event::FocusLost => {}
+        }
+        match (&app.notice, &notice) {
+            (Some(text), Some((shown, _))) if text == shown => {}
+            (Some(text), _) => notice = Some((text.clone(), Instant::now())),
+            (None, _) => notice = None,
         }
     }
 }
@@ -142,7 +179,9 @@ fn main() -> Result<()> {
         data_path,
         config_path,
     } = resolve_paths(options.data_dir)?;
-    let _lock = Lock::acquire(data_path.parent().unwrap_or(Path::new(".")))?;
+    let lock = Lock::acquire(data_path.parent().unwrap_or(Path::new(".")))?;
+    terminal::exit_cleanly_on_signals(lock.path().to_path_buf())
+        .context("could not watch for signals")?;
     let mut service = AppService::start(
         RealSystem,
         FileStore::new(data_path),
@@ -162,6 +201,12 @@ fn main() -> Result<()> {
         .and_then(Theme::by_name)
         .unwrap_or_default();
     let mut app = App::new(service.snapshot(), theme, prefs);
+    if app.snapshot.legacy_backup.is_some() {
+        app.notice = Some(
+            "Groups from the previous version are saved aside · , → Import to bring them"
+                .to_owned(),
+        );
+    }
     let mut terminal = terminal::enter()?;
     let result = run(&mut terminal, &mut app, &mut service);
     terminal::leave()?;

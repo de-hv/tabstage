@@ -1010,53 +1010,6 @@ fn tag_commands_parse_from_the_ui_json() {
 }
 
 #[test]
-fn ui_fixture_matches_the_rust_snapshot() {
-    let path =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/src/test/fixtures/snapshot.json");
-    let fixture: serde_json::Value =
-        serde_json::from_str(&fs::read_to_string(&path).expect("fixture")).expect("json");
-    let file = serde_json::json!({
-        "app": tabstage_store::APP,
-        "version": tabstage_store::FORMAT_VERSION,
-        "settings": fixture["settings"],
-        "workspace": fixture["workspace"],
-    });
-    let dir = Fixture::new();
-    fs::write(dir.path(), file.to_string()).expect("write");
-    let mut config = AppConfig::default();
-    for view in fixture["profiles"].as_array().expect("profiles") {
-        if !view["binding"].is_null() {
-            let profile = serde_json::from_value(view["profile"].clone()).expect("profile id");
-            let binding = serde_json::from_value(view["binding"].clone()).expect("binding");
-            config.profiles.insert(profile, binding);
-        }
-    }
-    save_config(&dir.config_path(), &config).expect("config");
-    let service = dir.start_on(
-        FakeSystem::new(Some("org.mozilla.firefox")),
-        Platform::MacOs,
-    );
-
-    let mut actual = serde_json::to_value(service.snapshot()).expect("snapshot json");
-    // The real path is a temp folder; the fixture keeps a stable one.
-    actual["dataPath"] = serde_json::Value::from(
-        "/Users/me/Library/Application Support/io.github.de-hv.tabstage/workspace.json",
-    );
-    actual["dataLocation"]["folder"] =
-        serde_json::Value::from("/Users/me/Library/Application Support/io.github.de-hv.tabstage");
-
-    if std::env::var_os("UPDATE_UI_FIXTURE").is_some() {
-        let text = serde_json::to_string_pretty(&actual).expect("json") + "\n";
-        fs::write(&path, text).expect("update fixture");
-    } else {
-        assert_eq!(
-            actual, fixture,
-            "UI fixture is out of date; run with UPDATE_UI_FIXTURE=1"
-        );
-    }
-}
-
-#[test]
 fn bound_browser_missing_here_falls_back_and_is_flagged() {
     let fixture = Fixture::new();
     let mut service = fixture.start(FakeSystem::new(Some("org.mozilla.firefox")));
