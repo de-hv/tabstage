@@ -1,0 +1,34 @@
+---
+source: crates/tui/src/tests/settings.rs
+expression: fixture.screen()
+---
+ tabstage   Trabajo  Cliente Acme  Personal   [ ]                                                workspace.json · saved
+┌ [1] pinned ────────────────┬ [2] Trabajo · 23 ──────────────────────────────┬ [3] detail ────────────────────────────┐
+│ v2 PAY-200 …        In Dev │ ▾ To Do · 1                                    │ Evaluate Sentry replay                 │
+│ 🔥 PAY-231 …        In STG │     ◇ OPS-43 Evaluate Sentry replay            │ ◇ spike · OPS-43 · in Trabajo          │
+│ ≡ Standu┌ sections ────────┬ statuses ─────────────────────────────────────────────────────────────────────┐         │
+│ ✗ ACM-5 │ 1 Theme          │ The steps tickets move through, shared by every profile. Their order is the   │         │
+│         │ 2 Statuses       │ order the < and > keys step through.                                          │         │
+│         │ 3 Tags           │                                                                               │.com/br… │
+│         │ 4 Profiles       │ ● To Do                                                             6 tickets │         │
+│         │ 5 Data file      │ ● In Progress                                                       6 tickets │         │
+│         │ 6 Import         │ ● In Dev                                                            6 tickets │  e edit │
+│         │                  │ ● In TEST                                                           5 tickets │x: 2     │
+│         │                  │ ● Ready to STG                                                      3 tickets │         │
+│         │                  │ ● In STG                                                            3 tickets │         │
+│         │                  │ ● Ready to PROD                                                     6 tickets │         │
+│         │                  │                                                                               │         │
+│         │                  │                                                                               │         │
+│         │                  │                                                                               │         │
+│         │                  │                                                                               │         │
+│         │                  │                                                                               │         │
+│         │                  │                                                                               │         │
+│         │                  │                                                                               │         │
+│         │                  │                                                                               │         │
+│         │                  │                                                                               │         │
+│         └──────────────────┴───────────────────────────────────────────────────────────────────────────────┘         │
+│          j/k move  h/Esc back  ⏎/r rename  a add  d delete  J/K reorder  c color  ? help                             │
+│                            │       🐞 OPS-42 Flaky e2e on Sa…       In TEST │                                        │
+│                            │ ▾ Ready to STG · 1                             │                                        │
+└────────────────────────────┴────────────────────────────────────────────────┴────────────────────────────────────────┘
+ j/k move  h/l fold  ⏎ open  o open link  s status  a add  A sub-ticket  / filter  ? help

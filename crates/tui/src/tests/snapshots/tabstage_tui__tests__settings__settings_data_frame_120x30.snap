@@ -1,0 +1,34 @@
+---
+source: crates/tui/src/tests/settings.rs
+expression: stable(&fixture.screen())
+---
+<path line>
+┌ [1] pinned ────────────────┬ [2] Trabajo · 23 ──────────────────────────────┬ [3] detail ────────────────────────────┐
+│ v2 PAY-200 …        In Dev │ ▾ To Do · 1                                    │ Evaluate Sentry replay                 │
+│ 🔥 PAY-231 …        In STG │     ◇ OPS-43 Evaluate Sentry replay            │ ◇ spike · OPS-43 · in Trabajo          │
+│ ≡ Standu┌ sections ────────┬ data file ────────────────────────────────────────────────────────────────────┐         │
+│ ✗ ACM-5 │ 1 Theme          │ On this Mac                                                                   │         │
+│         │ 2 Statuses       │ A local file. Changes save instantly.                                         │         │
+<path line>
+│         │ 4 Profiles       │                                                                               │         │
+│         │ 5 Data file      │ Show in Finder                                                                │         │
+│         │ 6 Import         │ Move to another folder…                                                       │  e edit │
+│         │                  │                                                                               │x: 2     │
+│         │                  │                                                                               │         │
+│         │                  │                                                                               │         │
+│         │                  │                                                                               │         │
+│         │                  │                                                                               │         │
+│         │                  │                                                                               │         │
+│         │                  │                                                                               │         │
+│         │                  │                                                                               │         │
+│         │                  │                                                                               │         │
+│         │                  │                                                                               │         │
+│         │                  │                                                                               │         │
+│         │                  │                                                                               │         │
+│         │                  │                                                                               │         │
+│         └──────────────────┴───────────────────────────────────────────────────────────────────────────────┘         │
+│          j/k move  h/Esc back  o show  m move  ⏎ run  ? help                                                         │
+│                            │       🐞 OPS-42 Flaky e2e on Sa…       In TEST │                                        │
+│                            │ ▾ Ready to STG · 1                             │                                        │
+└────────────────────────────┴────────────────────────────────────────────────┴────────────────────────────────────────┘
+ j/k move  h/l fold  ⏎ open  o open link  s status  a add  A sub-ticket  / filter  ? help

@@ -13,15 +13,15 @@ expression: fixture.screen()
 │                            │         □ WEB-103 Email templates              │ opens in  no browser · Trabajo         │
 │                            │       ■ W┌ status ──────────────────────────────┐                                       │
 │                            │     □ DAT│ 1 To Do                              │── note                         e edit │
-│                            │ ▾ In Dev │ 2 In Progress                        │## Repro                               │
+│                            │ ▾ In Dev │ 2 In Progress                        │Repro                                  │
 │                            │   ▾ v2 PA│ 3 In Dev                             │Retry after a 504 from the PSP.        │
-│                            │     ▾ ■ P│ 4 In TEST                            │## Fix                                 │
-│                            │         □│ 5 Ready to STG                       │Idempotency key per attempt. Verified  │
-│                            │         □│ 6 In STG ●                           │in STG with 200 retries.               │
-│                            │         ✗│ 7 Ready to PROD                      │                                       │
-│                            │     ▾ ■ P│ 0 none                               │── mentioned in                        │
-│                            │         □│ n + new status…                      │≡ Retro ideas                          │
-│                            │         □│ j/k · 1–9 set · 0 clear · n new · Esc│                                       │
+│                            │     ▾ ■ P│ 4 In TEST                            │                                       │
+│                            │         □│ 5 Ready to STG                       │Fix                                    │
+│                            │         □│ 6 In STG ●                           │Idempotency key per attempt. Verified  │
+│                            │         ✗│ 7 Ready to PROD                      │in STG with 200 retries.               │
+│                            │     ▾ ■ P│ 0 none                               │                                       │
+│                            │         □│ n + new status…                      │── mentioned in                        │
+│                            │         □│ j/k · 1–9 set · 0 clear · n new · Esc│≡ Retro ideas                          │
 │                            │         □└──────────────────────────────────────┘                                       │
 │                            │       □ PAY-230 Load test check…         To Do │                                        │
 │                            │       🔥 PAY-231 Double charge …        In STG │                                        │

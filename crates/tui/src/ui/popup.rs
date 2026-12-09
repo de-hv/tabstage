@@ -7,6 +7,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Clear, Paragraph};
 
 use super::list::{glyph, keep_visible};
+use super::palette;
 use super::text::{filled, fit, spans_width, width, wrap};
 use crate::app::App;
 use crate::popup::{Confirm, Item, List, Popup, Prompt};
@@ -67,7 +68,9 @@ pub fn area(popup: &Popup, screen: Rect) -> Rect {
     match popup {
         Popup::List(list) => {
             let content = list.items.iter().map(item_cells).max().unwrap_or(0);
-            let cells = content.max(width(list.hint) + 1).max(width(list.title) + 4);
+            let cells = content
+                .max(width(list.hint) + 1)
+                .max(width(&list.title) + 4);
             let cells = u16::try_from(cells).unwrap_or(u16::MAX).saturating_add(2);
             centered(screen, cells.max(28), list_rows(list, screen) + LIST_CHROME)
         }
@@ -85,6 +88,7 @@ pub fn area(popup: &Popup, screen: Rect) -> Rect {
             let rows = u16::try_from(lines.len()).unwrap_or(1) + 3;
             centered(screen, wide(screen), rows)
         }
+        Popup::Palette(_) => palette::area(screen),
     }
 }
 
@@ -109,17 +113,26 @@ pub fn on_choice(confirm: &Confirm, area: Rect, column: u16, row: u16) -> bool {
 }
 
 pub fn render(frame: &mut Frame, app: &App) {
-    let Some(popup) = &app.popup else {
+    if let Some(popup) = &app.popup {
+        render_popup(frame, app, popup);
+    }
+}
+
+/// Draws a popup; Settings draws its own dialogs this way too.
+pub fn render_popup(frame: &mut Frame, app: &App, popup: &Popup) {
+    if let Popup::Palette(state) = popup {
+        palette::render(frame, app, state);
         return;
-    };
+    }
     let theme = &app.theme;
     let area = area(popup, frame.area());
     frame.render_widget(Clear, area);
     let title = match popup {
-        Popup::List(list) => list.title,
-        Popup::Prompt(prompt) => prompt.title,
+        Popup::List(list) => list.title.as_str(),
+        Popup::Prompt(prompt) => prompt.title.as_str(),
         Popup::Confirm(_) => "confirm",
         Popup::Conflict { .. } => "changed",
+        Popup::Palette(_) => return,
     };
     let block = Block::bordered()
         .border_style(Style::new().fg(theme.main))
@@ -143,6 +156,7 @@ pub fn render(frame: &mut Frame, app: &App) {
             let hint = Rect::new(inner.x, inner.bottom().saturating_sub(1), inner.width, 1);
             render_hint(frame, theme, CONFLICT_HINT, hint);
         }
+        Popup::Palette(_) => {}
     }
 }
 
@@ -245,7 +259,7 @@ fn render_prompt(frame: &mut Frame, theme: &Theme, prompt: &Prompt, inner: Rect)
         Span::raw(shown),
     ];
     if chars.is_empty()
-        && let Some(placeholder) = prompt.placeholder
+        && let Some(placeholder) = &prompt.placeholder
     {
         spans.push(Span::styled(
             fit(placeholder, cells),

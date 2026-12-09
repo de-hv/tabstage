@@ -1,0 +1,25 @@
+---
+source: crates/tui/src/tests/notes.rs
+expression: show(&lines)
+---
+Title
+Some emphasis, strong and code with a
+[link] and [PAY-210] plus [https://a.dev/b].
+A second line of the same paragraph that
+is long enough to wrap around the narrow
+width.
+
+• first
+{☐ }open task
+{☑ }done task
+  1. nested one
+  2. nested two
+
+▎ quoted text
+
+ let x = 1;
+
+────────────────────────────────────────
+
+a │ b
+1 │ 2

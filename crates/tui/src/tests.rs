@@ -15,15 +15,16 @@ use crate::theme::Theme;
 use crate::tree::{Row, RowId};
 use crate::ui;
 
-struct NoBrowsers;
+/// The browsers a test machine has; none by default.
+struct NoBrowsers(Vec<BrowserInfo>);
 
 impl Catalog for NoBrowsers {
     fn installed(&self) -> tabstage_browsers::Result<Vec<BrowserInfo>> {
-        Ok(Vec::new())
+        Ok(self.0.clone())
     }
 
     fn system_default(&self) -> tabstage_browsers::Result<Option<BrowserId>> {
-        Ok(None)
+        Ok(self.0.first().map(|browser| browser.id.clone()))
     }
 }
 
@@ -49,6 +50,10 @@ struct Fixture {
 
 impl Fixture {
     fn new(width: u16, height: u16) -> Self {
+        Self::with_browsers(width, height, Vec::new())
+    }
+
+    fn with_browsers(width: u16, height: u16, browsers: Vec<BrowserInfo>) -> Self {
         let dir = tempfile::tempdir().expect("dir");
         std::fs::write(
             dir.path().join("workspace.json"),
@@ -56,7 +61,7 @@ impl Fixture {
         )
         .expect("fixture");
         let service = AppService::start(
-            NoBrowsers,
+            NoBrowsers(browsers),
             FileStore::new(dir.path().join("workspace.json")),
             dir.path().join("config.json"),
             Platform::Linux,
@@ -647,15 +652,13 @@ fn every_action_of_the_react_keymap_is_in_the_table() {
 }
 
 #[test]
-fn actions_of_later_phases_say_so_instead_of_doing_nothing() {
-    let mut fixture = Fixture::new(120, 30);
-    fixture.press(KeyCode::Char('e'));
-    assert_eq!(
-        fixture.app.notice.as_deref(),
-        Some("Edit note: not available yet")
-    );
-    fixture.press(KeyCode::Char('j'));
-    assert_eq!(fixture.app.notice, None);
+fn every_action_of_the_keymap_is_implemented() {
+    let missing: Vec<&str> = keymap::KEYMAP
+        .iter()
+        .filter(|entry| !entry.implemented)
+        .map(|entry| entry.id)
+        .collect();
+    assert!(missing.is_empty(), "not implemented: {missing:?}");
 }
 
 #[test]
@@ -796,3 +799,5 @@ fn every_line_has_the_same_display_width_even_with_emoji_icons() {
 }
 
 mod edit;
+mod notes;
+mod settings;

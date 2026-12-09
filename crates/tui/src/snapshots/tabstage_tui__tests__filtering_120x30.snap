@@ -20,15 +20,15 @@ expression: fixture.screen()
 │                            │                                                │ ◇ PAY-232 Evaluate 3DS2… Ready to PROD │
 │                            │                                                │                                        │
 │                            │                                                │ ── note                         e edit │
-│                            │                                                │ ## Goal                                │
+│                            │                                                │ Goal                                   │
 │                            │                                                │ One-page checkout with saved cards and │
 │                            │                                                │ Apple Pay.                             │
-│                            │                                                │ ## Milestones                          │
+│                            │                                                │                                        │
+│                            │                                                │ Milestones                             │
 │                            │                                                │ ☑ Kickoff with design                  │
 │                            │                                                │ ☑ API contract signed off              │
 │                            │                                                │ ☐ Rollout plan for EU                  │
 │                            │                                                │ ☐ Load test with QA                    │
-│                            │                                                │ Demo on **Dec 18**. Owner: payments    │
-│                            │                                                │ squad.                                 │
+│                            │                                                │                                        │
 └────────────────────────────┴────────────────────────────────────────────────┴────────────────────────────────────────┘
  /pay-21                                                                                       Enter keeps · Esc clears

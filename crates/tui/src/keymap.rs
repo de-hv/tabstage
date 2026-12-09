@@ -1,5 +1,5 @@
 //! The only list of actions and keys, as in `ui/src/lib/keymap.ts`: the
-//! footer, the help and (later) the palette read it.
+//! footer, the help and the palette read it.
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
@@ -102,6 +102,7 @@ impl Entry {
 const ITEM: &[Ctx] = &[Ctx::Pinned, Ctx::Tickets, Ctx::Detail];
 const TREE: &[Ctx] = &[Ctx::Tickets];
 const TREE_DETAIL: &[Ctx] = &[Ctx::Tickets, Ctx::Detail];
+const DETAIL: &[Ctx] = &[Ctx::Detail];
 const GLOBAL: &[Ctx] = &[Ctx::Global];
 
 /// The id of the action that quits; it has no key in the React app.
@@ -236,7 +237,16 @@ pub const KEYMAP: &[Entry] = &[
             label: Some("edit note"),
             panes: Some(&[Ctx::Detail]),
             ..HintSpec::NONE
-        }),
+        })
+        .done(),
+    Entry::new(
+        "followLink",
+        &["f"],
+        "Follow a link in the note",
+        "Item",
+        DETAIL,
+    )
+    .done(),
     Entry::new("rename", &["r"], "Rename", "Item", ITEM).done(),
     Entry::new("link", &["L"], "Edit link", "Item", ITEM)
         .footer()
@@ -296,10 +306,11 @@ pub const KEYMAP: &[Entry] = &[
         "Command palette",
         "Find",
         GLOBAL,
-    ),
+    )
+    .done(),
     Entry::new("prevProfile", &["["], "Previous profile", "Find", GLOBAL).done(),
     Entry::new("nextProfile", &["]"], "Next profile", "Find", GLOBAL).done(),
-    Entry::new("settings", &[","], "Settings", "App", GLOBAL),
+    Entry::new("settings", &[","], "Settings", "App", GLOBAL).done(),
     Entry::new("help", &["?"], "Help", "App", GLOBAL)
         .footer()
         .hint(HintSpec {

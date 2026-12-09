@@ -14,8 +14,8 @@ Reglas de trabajo:
 |---|---|---|---|
 | 0 · Esqueleto | hecha | 634a9f8 | binario arranca, chrome estático, 3 temas, snapshots |
 | 1 · Navegación y lectura | hecha | e8b4eee | lanes, pinned, detalle, filtro, ayuda, responsive, ratón |
-| 2 · Edición | hecha | (este commit) | popups, prompts, undo, ratón, cambio externo |
-| 3 · Notas, paleta y settings | pendiente | | |
+| 2 · Edición | hecha | 6b3a645 | popups, prompts, undo, ratón, cambio externo |
+| 3 · Notas, paleta y settings | hecha | (este commit) | editor de notas, vista markdown, paleta, settings, lockfile |
 | 4 · Ventana Tauri con terminal | pendiente | | |
 | 5 · Paridad y retirar React | pendiente | | |
 
@@ -26,6 +26,19 @@ Reglas de trabajo:
 3. Continuar con la primera fase no terminada, siguiendo ratatui-plan.md.
 
 ## Notas de la última fase
+
+Fase 3:
+- **Editor de notas** (`editor.rs::TextEditor`, `app/notes.rs`): `tui-textarea` 0.7 depende de ratatui 0.29, así que hay un editor propio (movimiento, palabras, Home/End, PageUp/Down, Enter, Backspace/Delete, pegado con saltos de línea, `Ctrl+Z` por palabras, máx. 20 000 caracteres). `e` o `Enter` en el detalle abren el editor; `Esc`, `Ctrl+S` o `Alt+Enter` guardan (un solo `Command::SetText`, nada si el texto no cambió); `Ctrl+G` descarta; `Ctrl+C` guarda y sale. Si el guardado falla el editor sigue abierto. Mientras se edita, el resto del keymap duerme y el ratón solo hace scroll.
+- **Vista markdown** (`markdown.rs`, `pulldown-cmark`): títulos (negrita, color principal), énfasis, código en línea y en bloque (fondo `sel`), listas, tareas ☐/☑, citas, reglas, tablas simples, enlaces subrayados y claves de tickets conocidos (todos los perfiles) y URLs sueltas como enlaces. Ajuste a ancho. Cada línea lleva `hits` (celdas de enlace o casilla): clic en una clave salta al ticket, clic en una URL la abre en el navegador del perfil, clic en ☐/☑ marca la tarea (como React, solo con ratón).
+- **Seguir enlaces con teclado:** `f` en el detalle lista los enlaces de la nota (popup con 1–9/Enter). Es tecla nueva, React solo tiene clic.
+- **Paleta** (`palette.rs`, `app/palette.rs`, `ui/palette.rs`, `nucleo-matcher`): `:` y `Ctrl+K`. Comandos con flag `palette`, tickets de todos los perfiles (clave, título, estado, perfil) y notas. Sin texto: fijados, perfil actual, resto y luego comandos (orden de React); con texto, puntuación difusa y bonus a comandos cuyo label empieza igual. Enter ejecuta (`App::run`) o salta (`reveal`, cambia de perfil). Clic y rueda funcionan.
+- **Settings** (`settings.rs` estado y keymap, `app/settings.rs` acciones, `ui/settings.rs`): panel de dos paneles con las 6 secciones y todo el teclado de `settings.test.tsx` (j/k/g/G, 1–6, l/h/Enter/Esc, Tab inerte, `?` propio con scroll, footer por ámbito, a/r/d/J/K/c/b, `#` para hex de 3 o 6 dígitos, borrar perfil con elección de quién hereda). Los popups reutilizan `Popup::{List,Prompt,Confirm}` (`List.subject` y `Confirm.target` pasaron a `Option`, `Choice::Index`, `Purpose::Settings`) y `Pending` dice qué hace cada respuesta. Todo cambio pasa por `App::commit`. El tema se aplica al momento y se guarda en `tui.json`.
+- **Archivo de datos:** `o` abre el archivo en el gestor (`reveal.rs`: `open -R` en macOS, `xdg-open` en Linux, tras el trait `Reveal` para los tests). `m` pide una ruta (con `~`) en un prompt en vez del diálogo nativo; si la carpeta ya tiene datos, lista 1 usar / 2 reemplazar / 3 cancelar (`inspect_data_file` + `relocate`). Mover o importar vacía el undo.
+- **Import (simplificado):** `Enter` pide la ruta, hace `preview_import` con los roles sugeridos, muestra un resumen ("Import 1 status, 1 ticket… [y/N]") y `y` ejecuta `import`. No hay el asistente de roles por elemento ni el aviso automático de `legacy_backup` al arrancar.
+- **Lockfile** (`lock.rs`): `tabstage-tui.lock` junto a `workspace.json` con el pid, creado con `create_new` antes de abrir el servicio; si el pid vive (`ps -p`) se niega con un mensaje claro; si no, lo toma. Se borra al soltarse (salida normal, error o panic con unwind). No se mueve si Settings reubica el archivo de datos.
+- **Help y footer:** `editNote`, `palette`, `settings` y `followLink` figuran como implementadas; el footer muestra las teclas del editor mientras se edita.
+- Pendiente / desviaciones: ratón en Settings (solo teclado), clic en "not chosen · choose" del detalle, selección de texto en el editor, buscador de iconos. Tests de `reveal` y clipboard reales no existen (dobles).
+- Tests: `tests/notes.rs` (editor, markdown, enlaces, paleta), `tests/settings.rs` (cada acción del panel), `lock.rs` y `editor.rs` (unitarios). Snapshots 120x30: editor, paleta, settings (tema, estados, perfiles, datos, colores, ayuda). Smoke en PTY sobre copia de `samples/workspace.json`: `e`, texto, `Ctrl+S`, `:` + ticket de otro perfil, `,` `1` `j` Enter Esc Esc, `q` → salida 0, lockfile borrado, segunda instancia rechazada.
 
 Fase 2:
 - `handle_key`, `handle_mouse` y `run` reciben `&mut AppService<S>`; toda mutación pasa por `App::commit` (`app/edit.rs`): comprueba `has_external_change`, llama a `service.apply`, refresca el snapshot y guarda el workspace previo en la pila de undo (máx. 50, `UNDO_LIMIT`). `u` aplica `Command::Restore` sin registrarlo.

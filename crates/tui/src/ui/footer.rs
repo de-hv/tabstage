@@ -57,6 +57,20 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         frame.set_cursor_position((area.x + cursor, area.y));
         return;
     }
+    if app.editing.is_some() {
+        let spans = vec![
+            Span::styled(" Esc", Style::new().fg(theme.main)),
+            Span::styled(" save", Style::new().fg(theme.dim)),
+            Span::raw("  "),
+            Span::styled("Ctrl+S", Style::new().fg(theme.main)),
+            Span::styled(" save", Style::new().fg(theme.dim)),
+            Span::raw("  "),
+            Span::styled("Ctrl+G", Style::new().fg(theme.main)),
+            Span::styled(" discard", Style::new().fg(theme.dim)),
+        ];
+        frame.render_widget(Paragraph::new(Line::from(spans)), area);
+        return;
+    }
     let mut spans = vec![Span::raw(" ")];
     for (index, (hint, _)) in plan(app, area.width).into_iter().enumerate() {
         if index > 0 {

@@ -1,0 +1,34 @@
+---
+source: crates/tui/src/tests/settings.rs
+expression: fixture.screen()
+---
+ tabstage   Trabajo  Cliente Acme  Personal   [ ]                                                workspace.json · saved
+┌ [1] pinned ────────────────┬ [2] Trabajo · 23 ──────────────────────────────┬ [3] detail ────────────────────────────┐
+│ v2 PAY-200 …        In Dev │ ▾ To Do · 1                                    │ Evaluate Sentry replay                 │
+│ 🔥 PAY-231 …        In STG │     ◇ O┌ color of To Do ──────────────────────────┐spike · OPS-43 · in Trabajo          │
+│ ≡ Standu┌ sections ────────┬ statuse│ 1 Rose ●                                 │───────────────────────────┐         │
+│ ✗ ACM-5 │ 1 Theme          │ The ste│ 2 Red                                    │file. Their order is the   │         │
+│         │ 2 Statuses       │ order t│ 3 Coral                                  │                           │         │
+│         │ 3 Tags           │        │ 4 Orange                                 │                           │.com/br… │
+│         │ 4 Profiles       │ ● To Do│ 5 Amber                                  │                 6 tickets │         │
+│         │ 5 Data file      │ ● In Pr│ 6 Yellow                                 │                 6 tickets │         │
+│         │ 6 Import         │ ● In De│ 7 Lime                                   │                 6 tickets │  e edit │
+│         │                  │ ● In TE│ 8 Green                                  │                 5 tickets │x: 2     │
+│         │                  │ ● Ready│ 9 Emerald                                │                 3 tickets │         │
+│         │                  │ ● In ST│   Jade                                   │                 3 tickets │         │
+│         │                  │ ● Ready│   Teal                                   │                 6 tickets │         │
+│         │                  │        │   Cyan                                   │                           │         │
+│         │                  │        │   Sky                                    │                           │         │
+│         │                  │        │   Azure                                  │                           │         │
+│         │                  │        │   Blue                                   │                           │         │
+│         │                  │        │   Indigo                                 │                           │         │
+│         │                  │        │   Violet                                 │                           │         │
+│         │                  │        │   Purple                                 │                           │         │
+│         │                  │        │   Magenta                                │                           │         │
+│         │                  │        │   Pink                                   │                           │         │
+│         └──────────────────┴────────│ # Custom color…                          │───────────────────────────┘         │
+│          j/k move  h/Esc back  ⏎/r r│ j/k move · 1–9 set · # custom · Esc close│  ? help                             │
+│                            │       🐞──────────────────────────────────────────┘                                     │
+│                            │ ▾ Ready to STG · 1                             │                                        │
+└────────────────────────────┴────────────────────────────────────────────────┴────────────────────────────────────────┘
+ j/k move  h/l fold  ⏎ open  o open link  s status  a add  A sub-ticket  / filter  ? help

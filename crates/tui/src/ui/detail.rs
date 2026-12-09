@@ -8,8 +8,10 @@ use ratatui::widgets::Paragraph;
 use tabstage_core::{Note, Profile, Target, Ticket};
 
 use super::list::{glyph, note_glyph, status_word};
-use super::text::{fit, pad, spans_width, width, wrap};
+use super::text::{filled, fit, pad, spans_width, width};
 use crate::app::{App, Current};
+use crate::editor::TextEditor;
+use crate::markdown::{self, Hit};
 use crate::theme::Theme;
 use crate::tree;
 
@@ -17,6 +19,8 @@ use crate::tree;
 const LABEL: usize = 10;
 /// Cells of the sub-tickets progress bar.
 const BAR: usize = 10;
+/// Rows the note editor is at least tall.
+const EDITOR_ROWS: usize = 8;
 
 /// A line of the detail and the item a click on it goes to.
 pub struct DetailLine {
@@ -24,6 +28,10 @@ pub struct DetailLine {
     pub target: Option<Target>,
     /// The action a click on the line runs.
     pub action: Option<&'static str>,
+    /// Links and task boxes of a note, by the cells they cover.
+    pub hits: Vec<Hit>,
+    /// The cell of the text cursor, on the line of the editor it is in.
+    pub cursor: Option<usize>,
 }
 
 fn plain(line: Line<'static>) -> DetailLine {
@@ -31,6 +39,8 @@ fn plain(line: Line<'static>) -> DetailLine {
         line,
         target: None,
         action: None,
+        hits: Vec::new(),
+        cursor: None,
     }
 }
 
@@ -60,56 +70,6 @@ fn rule(theme: &Theme, label: &str, hint: bool, cells: usize) -> Line<'static> {
     ])
 }
 
-/// The text of a note in plain form: headings, lists and code are marked up
-/// lightly until the Markdown view arrives.
-fn note_lines(theme: &Theme, text: &str, cells: usize) -> Vec<Line<'static>> {
-    let mut in_code = false;
-    let mut out = Vec::new();
-    for source in text.lines() {
-        let trimmed = source.trim_start();
-        if trimmed.starts_with("```") {
-            in_code = !in_code;
-            out.push(Line::from(dim(theme, fit(source, cells))));
-            continue;
-        }
-        let style = if in_code {
-            Style::new().fg(theme.dim)
-        } else if trimmed.starts_with('#') {
-            Style::new().fg(theme.main).add_modifier(Modifier::BOLD)
-        } else {
-            Style::new()
-        };
-        let shown = if in_code || trimmed.starts_with('#') {
-            source.to_owned()
-        } else {
-            bullet(source)
-        };
-        out.extend(
-            wrap(&shown, cells)
-                .into_iter()
-                .map(|line| Line::styled(line, style)),
-        );
-    }
-    out
-}
-
-fn bullet(line: &str) -> String {
-    let indent = &line[..line.len() - line.trim_start().len()];
-    let rest = line.trim_start();
-    for (marker, mark) in [
-        ("- [ ] ", "☐ "),
-        ("- [x] ", "☑ "),
-        ("- [X] ", "☑ "),
-        ("- ", "• "),
-        ("* ", "• "),
-    ] {
-        if let Some(text) = rest.strip_prefix(marker) {
-            return format!("{indent}{mark}{text}");
-        }
-    }
-    line.to_owned()
-}
-
 fn field(theme: &Theme, label: &str, mut value: Vec<Span<'static>>) -> Line<'static> {
     let mut spans = vec![dim(theme, pad(label, LABEL))];
     spans.append(&mut value);
@@ -120,12 +80,52 @@ fn none(theme: &Theme) -> Vec<Span<'static>> {
     vec![dim(theme, "none")]
 }
 
-fn note_section(theme: &Theme, text: Option<&str>, cells: usize, out: &mut Vec<DetailLine>) {
-    out.push(plain(rule(theme, "note", true, cells)));
-    match text.filter(|text| !text.trim().is_empty()) {
-        Some(text) => out.extend(note_lines(theme, text, cells).into_iter().map(plain)),
-        None => out.push(plain(Line::from(dim(theme, "No note · e writes one")))),
+/// Lines of the editor on a box of `cells` cells, with the cursor on its row.
+fn editor_lines(theme: &Theme, editor: &TextEditor, cells: usize, out: &mut Vec<DetailLine>) {
+    let (rows, cursor_row, cursor_cell) = editor.visual_rows(cells);
+    let fill = Style::new().bg(theme.sel);
+    let shown = rows.len().max(EDITOR_ROWS);
+    for at in 0..shown {
+        let text = rows.get(at).cloned().unwrap_or_default();
+        out.push(DetailLine {
+            line: filled(vec![Span::raw(text)], cells, fill),
+            cursor: (at == cursor_row).then_some(cursor_cell),
+            ..plain(Line::default())
+        });
     }
+    out.push(plain(Line::from(dim(
+        theme,
+        fit("Esc or Ctrl+S saves · Ctrl+G discards · Markdown", cells),
+    ))));
+}
+
+fn note_section(
+    app: &App,
+    owner: Target,
+    text: Option<&str>,
+    cells: usize,
+    out: &mut Vec<DetailLine>,
+) {
+    let theme = &app.theme;
+    if let Some(edit) = app.editing.as_ref().filter(|edit| edit.target == owner) {
+        out.push(plain(rule(theme, "note", false, cells)));
+        editor_lines(theme, &edit.editor, cells, out);
+        return;
+    }
+    out.push(plain(rule(theme, "note", true, cells)));
+    let Some(text) = text.filter(|text| !text.trim().is_empty()) else {
+        out.push(plain(Line::from(dim(theme, "No note · e writes one"))));
+        return;
+    };
+    let keys = markdown::ticket_keys(&app.snapshot.workspace);
+    out.extend(
+        markdown::render(text, theme, &keys, cells)
+            .into_iter()
+            .map(|line| DetailLine {
+                hits: line.hits,
+                ..plain(Line::from(line.spans))
+            }),
+    );
 }
 
 fn ticket_lines(
@@ -158,9 +158,8 @@ fn ticket_lines(
         None => meta.push(Span::raw(profile.name.clone())),
     }
     out.push(DetailLine {
-        line: Line::from(meta),
         target: parent.map(|parent| Target::Ticket(parent.id)),
-        action: None,
+        ..plain(Line::from(meta))
     });
     out.push(plain(Line::default()));
 
@@ -287,15 +286,20 @@ fn ticket_lines(
                 ));
             }
             out.push(DetailLine {
-                line: Line::from(spans),
                 target: Some(Target::Ticket(child.id)),
-                action: None,
+                ..plain(Line::from(spans))
             });
         }
     }
 
     out.push(plain(Line::default()));
-    note_section(theme, ticket.note.as_deref(), cells, &mut out);
+    note_section(
+        app,
+        Target::Ticket(ticket.id),
+        ticket.note.as_deref(),
+        cells,
+        &mut out,
+    );
 
     let mentions = tree::mentions_of(workspace, ticket.key.as_deref());
     if !mentions.is_empty() {
@@ -310,17 +314,15 @@ fn ticket_lines(
 
 fn mention_line(theme: &Theme, note: &Note, cells: usize) -> DetailLine {
     DetailLine {
-        line: Line::from(vec![
+        target: Some(Target::Note(note.id)),
+        ..plain(Line::from(vec![
             note_glyph(theme, note.icon.as_ref()),
             Span::raw(format!(" {}", fit(&note.title, cells.saturating_sub(2)))),
-        ]),
-        target: Some(Target::Note(note.id)),
-        action: None,
+        ]))
     }
 }
 
 fn note_view_lines(app: &App, note: &Note, profile: &Profile, cells: usize) -> Vec<DetailLine> {
-    let theme = &app.theme;
     let mut out = vec![
         plain(Line::styled(
             fit(&note.title, cells),
@@ -329,7 +331,13 @@ fn note_view_lines(app: &App, note: &Note, profile: &Profile, cells: usize) -> V
         plain(Line::from(format!("≡ note · {}", profile.name))),
         plain(Line::default()),
     ];
-    note_section(theme, note.body.as_deref(), cells, &mut out);
+    note_section(
+        app,
+        Target::Note(note.id),
+        note.body.as_deref(),
+        cells,
+        &mut out,
+    );
     out
 }
 
@@ -360,7 +368,18 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     }
     let height = usize::from(area.height);
     let max = all.len().saturating_sub(height);
-    let start = app.detail_scroll.get().min(max);
+    let mut start = app.detail_scroll.get().min(max);
+    let cursor = all
+        .iter()
+        .enumerate()
+        .find_map(|(at, row)| row.cursor.map(|cell| (at, cell)));
+    if let Some((at, _)) = cursor {
+        if at < start {
+            start = at;
+        } else if height > 0 && at >= start + height {
+            start = (at + 1 - height).min(max);
+        }
+    }
     app.detail_scroll.set(start);
     let visible: Vec<Line> = all
         .into_iter()
@@ -373,4 +392,9 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         })
         .collect();
     frame.render_widget(Paragraph::new(visible), area);
+    if let Some((at, cell)) = cursor {
+        let column = area.x + 1 + u16::try_from(cell).unwrap_or(0);
+        let row = area.y + u16::try_from(at - start).unwrap_or(0);
+        frame.set_cursor_position((column.min(area.right().saturating_sub(1)), row));
+    }
 }

@@ -20,15 +20,15 @@ expression: fixture.screen()
 │                            │         □ PAY-212 Card list UI                 │ ◇ PAY-232 Evaluate 3DS2… Ready to PROD │
 │                            │         ✗ PAY-213 Expired cards…        In Dev │                                        │
 │                            │     ▾ ■ PAY-220 Apple Pay    0/3   In Progress │ ── note                         e edit │
-│                            │         □ PAY-221 Merchant ID s…  Ready to STG │ ## Goal                                │
+│                            │         □ PAY-221 Merchant ID s…  Ready to STG │ Goal                                   │
 │                            │         □ PAY-222 Payment sheet button         │ One-page checkout with saved cards and │
 │                            │         □ PAY-223 Domain verifi…         To Do │ Apple Pay.                             │
-│                            │       □ PAY-230 Load test check…         To Do │ ## Milestones                          │
-│                            │       🔥 PAY-231 Double charge …        In STG │ ☑ Kickoff with design                  │
-│                            │       ◇ PAY-232 Evaluate 3DS2 p… Ready to PROD │ ☑ API contract signed off              │
-│                            │   ▾ ■ OPS-40 Migrate CI to new runners     0/2 │ ☐ Rollout plan for EU                  │
-│                            │       □ OPS-41 Cache dependenci…  Ready to STG │ ☐ Load test with QA                    │
-│                            │       🐞 OPS-42 Flaky e2e on Sa…       In TEST │ Demo on **Dec 18**. Owner: payments    │
-│                            │ ▾ Ready to STG · 1                             │ squad.                                 │
+│                            │       □ PAY-230 Load test check…         To Do │                                        │
+│                            │       🔥 PAY-231 Double charge …        In STG │ Milestones                             │
+│                            │       ◇ PAY-232 Evaluate 3DS2 p… Ready to PROD │ ☑ Kickoff with design                  │
+│                            │   ▾ ■ OPS-40 Migrate CI to new runners     0/2 │ ☑ API contract signed off              │
+│                            │       □ OPS-41 Cache dependenci…  Ready to STG │ ☐ Rollout plan for EU                  │
+│                            │       🐞 OPS-42 Flaky e2e on Sa…       In TEST │ ☐ Load test with QA                    │
+│                            │ ▾ Ready to STG · 1                             │                                        │
 └────────────────────────────┴────────────────────────────────────────────────┴────────────────────────────────────────┘
  j/k move  h/l fold  ⏎ open  o open link  s status  a add  A sub-ticket  / filter  ? help

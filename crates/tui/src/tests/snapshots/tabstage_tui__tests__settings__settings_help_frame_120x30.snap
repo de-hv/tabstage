@@ -1,0 +1,34 @@
+---
+source: crates/tui/src/tests/settings.rs
+expression: fixture.screen()
+---
+ tabstage   Trabajo  Cliente Acme  Personal   [ ]                                                workspace.json · saved
+┌ [1] pinned ───────────────┌ settings keys ───────────────────────────────────────────────┐───────────────────────────┐
+│ v2 PAY-200 …        In Dev│ Move                                                         │try replay                 │
+│ 🔥 PAY-231 …        In STG│ Move down                                              j · ↓ │S-43 · in Trabajo          │
+│ ≡ Standu┌ sections ───────│ Move up                                                k · ↑ │─────────────────┐         │
+│ ✗ ACM-5 │ 1 Theme         │ Go to first                                                g │                 │         │
+│         │ 2 Statuses      │ Go to last                                                 G │                 │         │
+│         │ 3 Tags          │ Jump to a section                      1 · 2 · 3 · 4 · 5 · 6 │                 │.com/br… │
+│         │ 4 Profiles      │ Go to the section                                  ⏎ · l · → │                 │         │
+│         │ 5 Data file     │ Back to the sections                             h · ← · Esc │                 │         │
+│         │ 6 Import        │ Close settings                                           Esc │                 │  e edit │
+│         │                 │                                                              │                 │x: 2     │
+│         │                 │ Theme                                                        │                 │         │
+│         │                 │ Apply the theme                                    ⏎ · Space │                 │         │
+│         │                 │                                                              │                 │         │
+│         │                 │ Rows                                                         │                 │         │
+│         │                 │ Rename                                                 ⏎ · r │                 │         │
+│         │                 │ Add after the selected row                                 a │                 │         │
+│         │                 │ Delete                                                     d │                 │         │
+│         │                 │ Move the row down                                          J │                 │         │
+│         │                 │ Move the row up                                            K │                 │         │
+│         │                 │ Change color                                               c │                 │         │
+│         │                 │ Choose the browser                                         b │                 │         │
+│         │                 │                                                              │                 │         │
+│         └─────────────────│ Data file                                                    │─────────────────┘         │
+│          j/k move  1–6 sec│ Show the data file in its folder                           o │                           │
+│                           │ Move the data to another folder…                           m │                           │
+│                           │ ? or Esc closes · j/k scrolls                                │                           │
+└───────────────────────────└──────────────────────────────────────────────────────────────┘───────────────────────────┘
+ j/k move  h/l fold  ⏎ open  o open link  s status  a add  A sub-ticket  / filter  ? help

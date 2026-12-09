@@ -22,6 +22,13 @@ const fn rgb(hex: u32) -> Color {
     Color::Rgb((hex >> 16) as u8, (hex >> 8) as u8, hex as u8)
 }
 
+/// The themes in the order Settings lists them: name, label and colors.
+pub const THEMES: [(&str, &str, Theme); 3] = [
+    ("phosphor", "Phosphor night", Theme::PHOSPHOR),
+    ("tokyo", "Tokyo ink", Theme::TOKYO),
+    ("paper", "Paper terminal", Theme::PAPER),
+];
+
 /// Named color each of the 20 palette indexes maps to (see `--profile-n`).
 const PALETTE_TO_NAMED: [usize; 20] = [7, 0, 0, 1, 1, 2, 2, 3, 3, 3, 4, 4, 5, 5, 5, 6, 6, 6, 7, 7];
 

@@ -21,6 +21,9 @@ pub const UNDO_LIMIT: usize = 50;
 /// The text the backend's message gets for an address that is not a web one.
 const INVALID_URL: &str = "Enter an address that starts with http:// or https://";
 
+/// What the backend's message for a current data file says, in terms of the TUI.
+const CURRENT_FILE: &str = "This is a current Tabstage data file, so it opens instead of being imported. In Settings, choose Data file, then Move to another folder… and pick the folder that holds it.";
+
 /// Why a change was not saved.
 pub enum Failure {
     /// Something to tell the user.
@@ -29,9 +32,11 @@ pub enum Failure {
     Conflict,
 }
 
-fn failure_text(error: &AppError) -> String {
+pub(super) fn failure_text(error: &AppError) -> String {
     if error.code() == "invalidUrl" {
         INVALID_URL.to_owned()
+    } else if error.code() == "currentFile" {
+        CURRENT_FILE.to_owned()
     } else {
         ErrorPayload::from(error).message
     }
@@ -65,12 +70,12 @@ enum Add {
 impl App {
     // ---- helpers ------------------------------------------------------------
 
-    fn notify(&mut self, text: impl Into<String>) {
+    pub(super) fn notify(&mut self, text: impl Into<String>) {
         self.notice = Some(text.into());
     }
 
     /// The current item, or `None` with a notice when a lane header is selected.
-    fn item_or_notice(&mut self) -> Option<Target> {
+    pub(super) fn item_or_notice(&mut self) -> Option<Target> {
         let target = self.current_target();
         if target.is_none() && self.on_lane() {
             self.notify("Select a ticket first");
@@ -98,7 +103,7 @@ impl App {
     }
 
     /// Saves a change, keeping what it replaces for undo.
-    fn commit<S: System>(
+    pub(super) fn commit<S: System>(
         &mut self,
         service: &mut AppService<S>,
         command: Command,
@@ -128,7 +133,11 @@ impl App {
     }
 
     /// Saves a change made outside a prompt; a failure goes to the footer.
-    fn apply<S: System>(&mut self, service: &mut AppService<S>, command: Command) -> bool {
+    pub(super) fn apply<S: System>(
+        &mut self,
+        service: &mut AppService<S>,
+        command: Command,
+    ) -> bool {
         match self.commit(service, command, true) {
             Ok(()) => true,
             Err(Failure::Text(text)) => {
@@ -139,7 +148,7 @@ impl App {
         }
     }
 
-    fn open_prompt(&mut self, prompt: Prompt) {
+    pub(super) fn open_prompt(&mut self, prompt: Prompt) {
         self.popup = Some(Popup::Prompt(prompt));
     }
 
@@ -203,11 +212,13 @@ impl App {
                 }
             }
             "undo" => self.undo(service),
+            "editNote" => self.start_note_edit(),
+            "followLink" => self.act_follow_link(),
             _ => {}
         }
     }
 
-    fn current_profile_id(&self) -> Option<ProfileId> {
+    pub(super) fn current_profile_id(&self) -> Option<ProfileId> {
         match self.current() {
             Some(Current::Ticket(found)) => Some(found.profile.id),
             Some(Current::Note { profile, .. }) => Some(profile.id),
@@ -393,7 +404,10 @@ impl App {
                 .map(|(_, note)| format!("Delete {}?", note.title)),
         };
         if let Some(message) = message {
-            self.popup = Some(Popup::Confirm(Confirm { message, target }));
+            self.popup = Some(Popup::Confirm(Confirm {
+                message,
+                target: Some(target),
+            }));
         }
     }
 
@@ -599,8 +613,13 @@ impl App {
         match popup {
             Popup::List(list) => self.list_key(list, key, service),
             Popup::Prompt(prompt) => self.prompt_key(prompt, key, service),
+            Popup::Palette(palette) => self.palette_key(palette, key, service),
             Popup::Confirm(confirm) => match key.code {
-                KeyCode::Char('y') if no_modifiers(key) => self.confirmed(confirm.target, service),
+                KeyCode::Char('y') if no_modifiers(key) => {
+                    if let Some(target) = confirm.target {
+                        self.confirmed(target, service);
+                    }
+                }
                 KeyCode::Esc | KeyCode::Enter | KeyCode::Char('n' | 'N') => {}
                 _ => self.popup = Some(Popup::Confirm(confirm)),
             },
@@ -687,7 +706,9 @@ impl App {
             self.popup = Some(Popup::List(list));
             return;
         };
-        let subject = list.subject;
+        let Some(subject) = list.subject else {
+            return;
+        };
         let ticket = match subject {
             Target::Ticket(id) => Some(id),
             Target::Note(_) => None,
@@ -729,6 +750,7 @@ impl App {
                     .placeholder("1 to 3 characters"),
             ),
             (Choice::Place(place), _) => self.move_to(subject, place, service),
+            (Choice::Link(link), _) => self.follow(link, service),
             _ => {}
         }
     }
@@ -824,6 +846,7 @@ impl App {
                 self.reveal(Target::Note(id), Pane::Tickets);
             }
             Purpose::NewStatus(ticket) => self.add_status(*ticket, text, service)?,
+            Purpose::Settings => {}
             Purpose::NewTag(ticket) => {
                 let command = Command::AddTag {
                     id: None,
@@ -884,9 +907,17 @@ impl App {
     }
 
     pub fn handle_paste(&mut self, text: &str) {
+        if self.settings_paste(text) {
+            return;
+        }
         if let Some(Popup::Prompt(prompt)) = &mut self.popup {
             prompt.editor.insert_str(text);
             prompt.error.clear();
+        } else if let Some(edit) = &mut self.editing {
+            edit.editor.insert_str(text);
+        } else if let Some(Popup::Palette(palette)) = &mut self.popup {
+            palette.query.insert_str(text);
+            palette.index = 0;
         } else if self.filtering {
             let line: String = text.chars().filter(|c| !c.is_control()).collect();
             self.filter.push_str(&line);
@@ -915,9 +946,20 @@ impl App {
                         }
                         None => self.popup = Some(Popup::List(list)),
                     },
+                    Popup::Palette(palette) => {
+                        let hits = self.palette_hits(&palette);
+                        let row = ui::palette::row_at(&palette, area, event.row, hits.len());
+                        match row.and_then(|index| hits.get(index)) {
+                            Some(hit) => self.run_hit(hit, service),
+                            None => self.popup = Some(Popup::Palette(palette)),
+                        }
+                    }
                     Popup::Confirm(confirm) => {
-                        if ui::popup::on_choice(&confirm, area, event.column, event.row) {
-                            self.confirmed(confirm.target, service);
+                        let target = confirm.target;
+                        if let Some(target) = target
+                            && ui::popup::on_choice(&confirm, area, event.column, event.row)
+                        {
+                            self.confirmed(target, service);
                         } else {
                             self.popup = Some(Popup::Confirm(confirm));
                         }
@@ -932,6 +974,19 @@ impl App {
                     -1
                 });
                 self.popup = Some(Popup::List(list));
+            }
+            (
+                MouseEventKind::ScrollDown | MouseEventKind::ScrollUp,
+                Popup::Palette(mut palette),
+            ) => {
+                let down = matches!(event.kind, MouseEventKind::ScrollDown);
+                let last = self.palette_hits(&palette).len().saturating_sub(1);
+                palette.index = if down {
+                    (palette.index + 1).min(last)
+                } else {
+                    palette.index.saturating_sub(1)
+                };
+                self.popup = Some(Popup::Palette(palette));
             }
             (_, popup) => self.popup = Some(popup),
         }

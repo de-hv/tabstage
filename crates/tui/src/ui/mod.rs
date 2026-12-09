@@ -5,8 +5,10 @@ pub mod footer;
 pub mod header;
 mod help;
 mod list;
+pub mod palette;
 mod panes;
 pub mod popup;
+pub mod settings;
 mod text;
 
 use ratatui::Frame;
@@ -28,6 +30,9 @@ pub fn render(frame: &mut Frame, app: &App) {
     footer::render(frame, areas.footer, app);
     if app.help_open {
         help::render(frame, app);
+    }
+    if app.settings.is_some() {
+        settings::render(frame, app);
     }
     popup::render(frame, app);
 }

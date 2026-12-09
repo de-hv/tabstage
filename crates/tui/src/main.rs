@@ -6,15 +6,20 @@ mod clipboard;
 mod editor;
 mod keymap;
 mod layout;
+mod lock;
+mod markdown;
+mod palette;
 mod popup;
 mod prefs;
+mod reveal;
+mod settings;
 mod terminal;
 mod theme;
 mod tree;
 mod ui;
 
 use std::env;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
 use crossterm::event::{self, Event};
@@ -25,6 +30,7 @@ use tabstage_browsers::system::System as RealSystem;
 use tabstage_store::FileStore;
 
 use crate::app::{App, Flow};
+use crate::lock::Lock;
 use crate::prefs::Store;
 use crate::terminal::Tui;
 use crate::theme::Theme;
@@ -84,8 +90,13 @@ fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Option<Options>>
     Ok(Some(options))
 }
 
-/// The service and the config path it keeps its settings in.
-fn start_service(data_dir: Option<PathBuf>) -> Result<(AppService<RealSystem>, PathBuf)> {
+/// Where the data file and the config file are.
+struct Paths {
+    data_path: PathBuf,
+    config_path: PathBuf,
+}
+
+fn resolve_paths(data_dir: Option<PathBuf>) -> Result<Paths> {
     let (data_folder, config_path) = match data_dir {
         Some(dir) => {
             let config = dir.join("config.json");
@@ -102,15 +113,10 @@ fn start_service(data_dir: Option<PathBuf>) -> Result<(AppService<RealSystem>, P
         ),
     };
     let config = load_config(&config_path);
-    let data_path = resolve_data_path(&config, &data_folder);
-    let service = AppService::start(
-        RealSystem,
-        FileStore::new(data_path),
-        config_path.clone(),
-        Platform::current(),
-    )
-    .context("could not open the workspace")?;
-    Ok((service, config_path))
+    Ok(Paths {
+        data_path: resolve_data_path(&config, &data_folder),
+        config_path,
+    })
 }
 
 fn run(terminal: &mut Tui, app: &mut App, service: &mut AppService<RealSystem>) -> Result<()> {
@@ -132,7 +138,18 @@ fn main() -> Result<()> {
     let Some(options) = parse_args(env::args().skip(1))? else {
         return Ok(());
     };
-    let (mut service, config_path) = start_service(options.data_dir)?;
+    let Paths {
+        data_path,
+        config_path,
+    } = resolve_paths(options.data_dir)?;
+    let _lock = Lock::acquire(data_path.parent().unwrap_or(Path::new(".")))?;
+    let mut service = AppService::start(
+        RealSystem,
+        FileStore::new(data_path),
+        config_path.clone(),
+        Platform::current(),
+    )
+    .context("could not open the workspace")?;
     let mut prefs = Store::load(prefs::path_beside(&config_path));
     if options.theme.is_some() {
         prefs.prefs.theme = options.theme;

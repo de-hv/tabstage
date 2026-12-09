@@ -32,7 +32,7 @@ impl Fixture {
         self.find(|ticket| ticket.title == title)
     }
 
-    fn ctrl(&mut self, c: char) {
+    pub(super) fn ctrl(&mut self, c: char) {
         let key = KeyEvent::new(KeyCode::Char(c), KeyModifiers::CONTROL);
         self.app.handle_key(key, &mut self.service);
     }

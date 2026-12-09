@@ -3,6 +3,7 @@
 
 use std::cell::Cell;
 
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use tabstage_app::Command;
 use tabstage_core::{
     Icon, ProfileColor, ProfileId, StatusId, TagId, Target, Ticket, TicketId, TicketKind,
@@ -10,6 +11,9 @@ use tabstage_core::{
 };
 
 use crate::editor::LineEditor;
+use crate::markdown::Link;
+use crate::palette::Palette;
+use crate::settings::sorted_tags;
 
 /// What picking an item does.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -22,6 +26,10 @@ pub enum Choice {
     Icon(Option<Icon>),
     IconText,
     Place(TicketPlace),
+    /// A link of a note, to follow.
+    Link(Link),
+    /// The n-th option of a list the Settings panel keeps the meaning of.
+    Index(usize),
 }
 
 /// A row of a list popup.
@@ -42,7 +50,7 @@ pub struct Item {
 }
 
 impl Item {
-    fn new(key: Option<char>, label: impl Into<String>, choice: Choice) -> Self {
+    pub fn new(key: Option<char>, label: impl Into<String>, choice: Choice) -> Self {
         Self {
             key,
             checked: None,
@@ -55,17 +63,17 @@ impl Item {
         }
     }
 
-    fn dim(mut self) -> Self {
+    pub fn dim(mut self) -> Self {
         self.dim = true;
         self
     }
 
-    fn colored(mut self, color: ProfileColor) -> Self {
+    pub fn colored(mut self, color: ProfileColor) -> Self {
         self.color = Some(color);
         self
     }
 
-    fn current(mut self, current: bool) -> Self {
+    pub fn current(mut self, current: bool) -> Self {
         self.current = current;
         self
     }
@@ -74,10 +82,10 @@ impl Item {
 /// A list of items: j/k move, Enter or the item's key picks.
 #[derive(Debug)]
 pub struct List {
-    pub title: &'static str,
+    pub title: String,
     pub hint: &'static str,
-    /// The ticket or note the choice is for.
-    pub subject: Target,
+    /// The ticket or note the choice is for; none in Settings.
+    pub subject: Option<Target>,
     pub items: Vec<Item>,
     pub index: usize,
     /// Picking keeps the list open and Enter closes it (tags).
@@ -87,16 +95,16 @@ pub struct List {
 }
 
 impl List {
-    fn new(
-        title: &'static str,
+    pub fn new(
+        title: impl Into<String>,
         hint: &'static str,
-        subject: Target,
+        subject: Option<Target>,
         items: Vec<Item>,
         index: usize,
     ) -> Self {
         let index = index.min(items.len().saturating_sub(1));
         Self {
-            title,
+            title: title.into(),
             hint,
             subject,
             items,
@@ -111,9 +119,40 @@ impl List {
         self.index = self.index.saturating_add_signed(delta).min(last);
     }
 
-    fn at_current(items: &[Item]) -> usize {
+    /// Applies a key of a list that closes when something is picked.
+    pub fn pick_key(&mut self, key: KeyEvent) -> Pick {
+        if key
+            .modifiers
+            .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT)
+        {
+            return Pick::Stay;
+        }
+        match key.code {
+            KeyCode::Esc => return Pick::Close,
+            KeyCode::Char('j') | KeyCode::Down => self.step(1),
+            KeyCode::Char('k') | KeyCode::Up => self.step(-1),
+            KeyCode::Enter => return Pick::Chosen(self.index),
+            KeyCode::Char(c) => {
+                if let Some(index) = self.items.iter().position(|item| item.key == Some(c)) {
+                    return Pick::Chosen(index);
+                }
+            }
+            _ => {}
+        }
+        Pick::Stay
+    }
+
+    pub fn at_current(items: &[Item]) -> usize {
         items.iter().position(|item| item.current).unwrap_or(0)
     }
+}
+
+/// What a key did to a list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pick {
+    Stay,
+    Close,
+    Chosen(usize),
 }
 
 /// What a prompt does with its text.
@@ -130,14 +169,16 @@ pub enum Purpose {
     NewStatus(Option<TicketId>),
     NewTag(TicketId),
     IconText(Target),
+    /// A prompt of the Settings panel, which keeps what it is for.
+    Settings,
 }
 
 /// One line of text: Enter saves, Esc cancels.
 #[derive(Debug)]
 pub struct Prompt {
-    pub title: &'static str,
+    pub title: String,
     pub editor: LineEditor,
-    pub placeholder: Option<&'static str>,
+    pub placeholder: Option<String>,
     /// Whether an empty value may be saved, e.g. to clear a link.
     pub allow_empty: bool,
     /// Why the last save failed; the prompt stays open until the text changes.
@@ -146,9 +187,9 @@ pub struct Prompt {
 }
 
 impl Prompt {
-    pub fn new(title: &'static str, initial: &str, purpose: Purpose) -> Self {
+    pub fn new(title: impl Into<String>, initial: &str, purpose: Purpose) -> Self {
         Self {
-            title,
+            title: title.into(),
             editor: LineEditor::new(initial),
             placeholder: None,
             allow_empty: false,
@@ -157,8 +198,8 @@ impl Prompt {
         }
     }
 
-    pub const fn placeholder(mut self, placeholder: &'static str) -> Self {
-        self.placeholder = Some(placeholder);
+    pub fn placeholder(mut self, placeholder: &str) -> Self {
+        self.placeholder = Some(placeholder.to_owned());
         self
     }
 
@@ -172,8 +213,8 @@ impl Prompt {
 #[derive(Debug)]
 pub struct Confirm {
     pub message: String,
-    /// What gets deleted.
-    pub target: Target,
+    /// What gets deleted; none in Settings.
+    pub target: Option<Target>,
 }
 
 #[derive(Debug)]
@@ -181,6 +222,7 @@ pub enum Popup {
     List(List),
     Prompt(Prompt),
     Confirm(Confirm),
+    Palette(Palette),
     /// The file changed on disk before a change could be saved.
     Conflict {
         command: Command,
@@ -227,17 +269,10 @@ pub fn status_list(workspace: &Workspace, ticket: &Ticket) -> List {
     List::new(
         "status",
         "j/k · 1–9 set · 0 clear · n new · Esc",
-        Target::Ticket(ticket.id),
+        Some(Target::Ticket(ticket.id)),
         items,
         index,
     )
-}
-
-/// The workspace's tags, alphabetical: tags have no order of their own.
-fn sorted_tags(workspace: &Workspace) -> Vec<&tabstage_core::Tag> {
-    let mut tags: Vec<_> = workspace.tags().iter().collect();
-    tags.sort_by_key(|tag| tag.name.to_lowercase());
-    tags
 }
 
 pub fn tags_list(workspace: &Workspace, ticket: &Ticket, index: usize) -> List {
@@ -255,7 +290,7 @@ pub fn tags_list(workspace: &Workspace, ticket: &Ticket, index: usize) -> List {
     let mut list = List::new(
         "tags",
         "1–9 toggle · n new · Enter close",
-        Target::Ticket(ticket.id),
+        Some(Target::Ticket(ticket.id)),
         items,
         index,
     );
@@ -302,7 +337,7 @@ pub fn kind_list(parent: Option<&Ticket>, ticket: &Ticket) -> List {
     List::new(
         "type",
         "j/k move · 1–9 set · Esc close",
-        Target::Ticket(ticket.id),
+        Some(Target::Ticket(ticket.id)),
         items,
         index,
     )
@@ -330,7 +365,7 @@ pub fn icon_list(current: Option<&Icon>, subject: Target) -> List {
     List::new(
         "icon",
         "1–9 set · 0 default · t text · Esc",
-        subject,
+        Some(subject),
         items,
         index,
     )
@@ -369,7 +404,32 @@ pub fn move_list(workspace: &Workspace, subject: Target) -> List {
         .enumerate()
         .map(|(at, (place, label))| Item::new(digit(at), label, Choice::Place(place)))
         .collect();
-    List::new("move to", "1–9 move · Esc close", subject, items, 0)
+    List::new("move to", "1–9 move · Esc close", Some(subject), items, 0)
+}
+
+/// The links of the note on screen, to pick one to follow.
+pub fn links_list(workspace: &Workspace, subject: Target, links: &[Link]) -> List {
+    let items = links
+        .iter()
+        .enumerate()
+        .map(|(at, link)| {
+            let label = match link {
+                Link::Url(url) => url.clone(),
+                Link::Ticket(id) => workspace.ticket(*id).map_or_else(String::new, |found| {
+                    let key = found.ticket.key.as_deref().unwrap_or_default();
+                    format!("{key} {}", found.ticket.title).trim().to_owned()
+                }),
+            };
+            Item::new(digit(at), label, Choice::Link(link.clone()))
+        })
+        .collect();
+    List::new(
+        "links",
+        "j/k move · 1–9 follow · Esc close",
+        Some(subject),
+        items,
+        0,
+    )
 }
 
 fn is_inside(ticket: &Ticket, id: TicketId) -> bool {

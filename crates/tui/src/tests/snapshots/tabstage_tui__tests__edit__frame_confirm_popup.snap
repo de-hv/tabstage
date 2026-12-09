@@ -20,12 +20,12 @@ expression: fixture.screen()
 │                           └──────────────────────────────────────────────────────────────┘                    e edit │
 │                            │         ✗ PAY-213 Expired cards…        In Dev │ Tokenize with the PSP, never store the │
 │                            │     ▾ ■ PAY-220 Apple Pay    0/3   In Progress │ PAN.                                   │
-│                            │         □ PAY-221 Merchant ID s…  Ready to STG │ ☑ API endpoints                        │
-│                            │         □ PAY-222 Payment sheet button         │ ☐ UI review with Ana                   │
-│                            │         □ PAY-223 Domain verifi…         To Do │                                        │
-│                            │       □ PAY-230 Load test check…         To Do │ ── mentioned in                        │
-│                            │       🔥 PAY-231 Double charge …        In STG │ ≡ Standup notes                        │
-│                            │       ◇ PAY-232 Evaluate 3DS2 p… Ready to PROD │                                        │
+│                            │         □ PAY-221 Merchant ID s…  Ready to STG │                                        │
+│                            │         □ PAY-222 Payment sheet button         │ ☑ API endpoints                        │
+│                            │         □ PAY-223 Domain verifi…         To Do │ ☐ UI review with Ana                   │
+│                            │       □ PAY-230 Load test check…         To Do │                                        │
+│                            │       🔥 PAY-231 Double charge …        In STG │ ── mentioned in                        │
+│                            │       ◇ PAY-232 Evaluate 3DS2 p… Ready to PROD │ ≡ Standup notes                        │
 │                            │   ▾ ■ OPS-40 Migrate CI to new runners     0/2 │                                        │
 │                            │       □ OPS-41 Cache dependenci…  Ready to STG │                                        │
 │                            │       🐞 OPS-42 Flaky e2e on Sa…       In TEST │                                        │

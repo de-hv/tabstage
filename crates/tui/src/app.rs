@@ -1,6 +1,9 @@
 //! State of the UI and what the keys and the mouse do to it.
 
 mod edit;
+mod notes;
+mod palette;
+mod settings;
 
 use std::cell::Cell;
 use std::collections::BTreeMap;
@@ -14,11 +17,14 @@ use tabstage_app::{AppService, Snapshot, System};
 use tabstage_browsers::Opened;
 use tabstage_core::{Note, Profile, ProfileId, Target, TicketId, TicketRef, Workspace};
 
+pub use self::notes::NoteEdit;
 use crate::clipboard::{self, Clipboard};
 use crate::keymap::{self, Ctx, QUIT};
 use crate::layout::{self, Areas};
 use crate::popup::Popup;
 use crate::prefs;
+use crate::reveal::{self, Reveal};
+use crate::settings::Settings;
 use crate::theme::Theme;
 use crate::tree::{self, Row, RowId};
 use crate::ui;
@@ -82,9 +88,13 @@ pub struct App {
     pub help_open: bool,
     pub notice: Option<String>,
     pub popup: Option<Popup>,
+    /// The note being written in the detail pane.
+    pub editing: Option<NoteEdit>,
+    pub settings: Option<Settings>,
     /// Workspaces before each change, newest last, for `u`.
     history: Vec<Workspace>,
     pub clipboard: Box<dyn Clipboard>,
+    pub reveal: Box<dyn Reveal>,
     pub prefs: prefs::Store,
     /// Selection each profile had when it was left.
     remembered: BTreeMap<ProfileId, RowId>,
@@ -111,8 +121,11 @@ impl App {
             help_open: false,
             notice: None,
             popup: None,
+            editing: None,
+            settings: None,
             history: Vec::new(),
             clipboard: Box::new(clipboard::System::default()),
+            reveal: Box::new(reveal::System),
             prefs,
             remembered: BTreeMap::new(),
             tickets_offset: Cell::new(0),
@@ -202,7 +215,7 @@ impl App {
         self.pin_index.min(count.saturating_sub(1))
     }
 
-    fn current_target(&self) -> Option<Target> {
+    pub fn current_target(&self) -> Option<Target> {
         if self.source() == Pane::Pinned {
             return tree::pinned_items(&self.snapshot.workspace)
                 .get(self.pin_cursor())
@@ -240,10 +253,19 @@ impl App {
         }
         self.notice = None;
         if key.modifiers.contains(KeyModifiers::CONTROL) && key.code == KeyCode::Char('c') {
+            self.finish_note_edit(true, service);
             return Flow::Quit;
         }
         if let Some(popup) = self.popup.take() {
             self.popup_key(popup, key, service);
+            return Flow::Continue;
+        }
+        if self.settings.is_some() {
+            self.settings_key(key, service);
+            return Flow::Continue;
+        }
+        if self.editing.is_some() {
+            self.note_key(key, service);
             return Flow::Continue;
         }
         if self.help_open {
@@ -325,6 +347,8 @@ impl App {
                 self.help_open = true;
                 self.help_scroll.set(0);
             }
+            "palette" => self.open_palette(),
+            "settings" => self.open_settings(),
             other => self.edit_action(other, service),
         }
         Flow::Continue
@@ -545,7 +569,7 @@ impl App {
                     self.reveal(target, Pane::Tickets);
                 }
             }
-            Pane::Detail => self.notice = Some("Edit note: not available yet".to_owned()),
+            Pane::Detail => self.start_note_edit(),
         }
     }
 
@@ -558,7 +582,7 @@ impl App {
     }
 
     /// Shows an item in its profile's tree, unfolded down to it.
-    fn reveal(&mut self, target: Target, focus: Pane) {
+    pub(super) fn reveal(&mut self, target: Target, focus: Pane) {
         let workspace = &self.snapshot.workspace;
         let found = match target {
             Target::Ticket(id) => workspace
@@ -642,6 +666,13 @@ impl App {
             self.popup_mouse(popup, event, service);
             return;
         }
+        if self.settings.is_some() {
+            return;
+        }
+        if self.editing.is_some() {
+            self.note_mouse(event);
+            return;
+        }
         if self.help_open {
             let scroll = &self.help_scroll;
             match event.kind {
@@ -670,7 +701,7 @@ impl App {
                 } else if let Some(area) = inside(areas.tickets) {
                     self.click_tickets(area, event.column, event.row, double, service);
                 } else if let Some(area) = inside(areas.detail) {
-                    self.click_detail(area, event.row, service);
+                    self.click_detail(area, event.column, event.row, service);
                 }
             }
             MouseEventKind::ScrollDown | MouseEventKind::ScrollUp => {
@@ -793,7 +824,13 @@ impl App {
         }
     }
 
-    fn click_detail<S: System>(&mut self, area: Rect, row: u16, service: &mut AppService<S>) {
+    fn click_detail<S: System>(
+        &mut self,
+        area: Rect,
+        column: u16,
+        row: u16,
+        service: &mut AppService<S>,
+    ) {
         self.focus_pane(Pane::Detail);
         let inner = layout::inner(area);
         if row < inner.y {
@@ -804,7 +841,15 @@ impl App {
         let Some(clicked) = lines.get(line) else {
             return;
         };
-        if let Some(target) = clicked.target {
+        let cell = usize::from(column.saturating_sub(inner.x + 1));
+        let hit = clicked
+            .hits
+            .iter()
+            .find(|hit| (hit.from..hit.to).contains(&cell))
+            .map(|hit| hit.kind.clone());
+        if let Some(kind) = hit {
+            self.follow_hit(kind, service);
+        } else if let Some(target) = clicked.target {
             self.reveal(target, Pane::Detail);
         } else if let Some(action) = clicked.action {
             self.run(action, service);
@@ -812,7 +857,7 @@ impl App {
     }
 
     /// Opens a ticket's link in its profile's browser.
-    fn open_link<S: System>(&mut self, ticket: TicketId, service: &mut AppService<S>) {
+    pub(super) fn open_link<S: System>(&mut self, ticket: TicketId, service: &mut AppService<S>) {
         let has_link = self
             .snapshot
             .workspace
