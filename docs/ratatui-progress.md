@@ -13,8 +13,8 @@ Reglas de trabajo:
 | Fase | Estado | Commit | Notas |
 |---|---|---|---|
 | 0 · Esqueleto | hecha | 634a9f8 | binario arranca, chrome estático, 3 temas, snapshots |
-| 1 · Navegación y lectura | hecha | (este commit) | lanes, pinned, detalle, filtro, ayuda, responsive, ratón |
-| 2 · Edición | pendiente | | |
+| 1 · Navegación y lectura | hecha | e8b4eee | lanes, pinned, detalle, filtro, ayuda, responsive, ratón |
+| 2 · Edición | hecha | (este commit) | popups, prompts, undo, ratón, cambio externo |
 | 3 · Notas, paleta y settings | pendiente | | |
 | 4 · Ventana Tauri con terminal | pendiente | | |
 | 5 · Paridad y retirar React | pendiente | | |
@@ -26,6 +26,17 @@ Reglas de trabajo:
 3. Continuar con la primera fase no terminada, siguiendo ratatui-plan.md.
 
 ## Notas de la última fase
+
+Fase 2:
+- `handle_key`, `handle_mouse` y `run` reciben `&mut AppService<S>`; toda mutación pasa por `App::commit` (`app/edit.rs`): comprueba `has_external_change`, llama a `service.apply`, refresca el snapshot y guarda el workspace previo en la pila de undo (máx. 50, `UNDO_LIMIT`). `u` aplica `Command::Restore` sin registrarlo.
+- Cambio externo (o `StoreError::Conflict`): popup `Conflict` con `l` cargar (`reload`, vacía el undo) y `k` conservar lo mío (`force_save` y reintenta el comando). Esc cancela.
+- Popups (`popup.rs` estado y constructores, `ui/popup.rs` dibujo y geometría compartida con el ratón): lista (status, tags, tipo, icono, mover), prompt (`editor.rs`, una línea) y confirmación `[y/N]`. Errores del backend se muestran en línea en el prompt; fuera de un prompt, en el footer.
+- Crear (`a`, `A`, `n`) y mover seleccionan el elemento y despliegan su lane con `App::reveal`.
+- `y` usa `arboard` (`clipboard.rs`, detrás del trait `Clipboard` para los tests); si no hay portapapeles avisa "Couldn't copy the link".
+- Pegado (`Event::Paste`) va al prompt o al filtro.
+- Ratón: filas de popup, clic fuera cierra, `[y/N]`, rueda en listas; clic en status/tags/link del detalle abre su popup/enlace (`DetailLine::action`).
+- Desviaciones: el icono ofrece 9 emoji + `text…` + `default` (sin set de símbolos ni buscador); el backend no rechaza statuses duplicados, así que la TUI los rechaza (sin distinguir mayúsculas); `Enter` en el detalle y `e` siguen "not available yet" (fase 3).
+- Pendiente: palette `:`, editor de notas y settings (fase 3). Los tests de clipboard real no existen (se usa un doble).
 
 Fase 1:
 - `keymap.rs`: tabla única (id, teclas, label, grupo, contextos, footer, hint de lane, palette, `implemented`). Footer y `?` salen de ella; acciones de fases futuras avisan "not available yet". `fit_hints` + `HINT_PRIORITY` portados.

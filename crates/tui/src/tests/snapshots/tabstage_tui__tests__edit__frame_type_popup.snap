@@ -1,0 +1,34 @@
+---
+source: crates/tui/src/tests/edit.rs
+expression: fixture.screen()
+---
+ tabstage   Trabajo  Cliente Acme  Personal   [ ]                                                workspace.json · saved
+┌ [1] pinned ────────────────┬ [2] Trabajo · 23 ──────────────────────────────┬ [3] detail ────────────────────────────┐
+│ v2 PAY-200 …        In Dev │ ▾ To Do · 1                                    │ Tokenize card on save                  │
+│ 🔥 PAY-231 …        In STG │     ◇ OPS-43 Evaluate Sentry replay            │ □ task · PAY-211 · in PAY-210          │
+│ ≡ Standup notes            │ ▾ In Progress · 2                              │                                        │
+│ ✗ ACM-5 Lay…   In Progress │   ▾ ◆ WEB-100 Onboarding revamp            0/2 │ status    Ready to PROD                │
+│                            │     ▾ ■ WEB-101 Welcome ema… 1/2        In STG │ tags      #backend                     │
+│                            │         □ WEB-102 Copy in Spani… Ready to PROD │ link      https://jira.example.com/br… │
+│                            │         □ WEB-103 Email templates              │ opens in  no browser · Trabajo         │
+│                            │       ■ WEB-106 Progress checkl…        In Dev │                                        │
+│                            │     □ DATA-7 Weekly revenue export             │ ── note                         e edit │
+│                            │ ▾ In Dev · 2                                   │ No note · e writes one                 │
+│                            │   ▾ v2 PAY-2┌ type ─────────────────────────┐5 │                                        │
+│                            │     ▾ ■ PAY-│ 1 □ task ●                    │T │                                        │
+│                            │         □ PA│ 2 ✗ bug                       │D │                                        │
+│                            │         □ PA│ 3 ◇ spike                     │  │                                        │
+│                            │         ✗ PA│ j/k move · 1–9 set · Esc close│v │                                        │
+│                            │     ▾ ■ PAY-└───────────────────────────────┘s │                                        │
+│                            │         □ PAY-221 Merchant ID s…  Ready to STG │                                        │
+│                            │         □ PAY-222 Payment sheet button         │                                        │
+│                            │         □ PAY-223 Domain verifi…         To Do │                                        │
+│                            │       □ PAY-230 Load test check…         To Do │                                        │
+│                            │       🔥 PAY-231 Double charge …        In STG │                                        │
+│                            │       ◇ PAY-232 Evaluate 3DS2 p… Ready to PROD │                                        │
+│                            │   ▾ ■ OPS-40 Migrate CI to new runners     0/2 │                                        │
+│                            │       □ OPS-41 Cache dependenci…  Ready to STG │                                        │
+│                            │       🐞 OPS-42 Flaky e2e on Sa…       In TEST │                                        │
+│                            │ ▾ Ready to STG · 1                             │                                        │
+└────────────────────────────┴────────────────────────────────────────────────┴────────────────────────────────────────┘
+ j/k move  h/l fold  ⏎ open  o open link  s status  a add  A sub-ticket  / filter  ? help

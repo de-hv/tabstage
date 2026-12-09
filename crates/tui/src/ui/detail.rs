@@ -22,10 +22,23 @@ const BAR: usize = 10;
 pub struct DetailLine {
     pub line: Line<'static>,
     pub target: Option<Target>,
+    /// The action a click on the line runs.
+    pub action: Option<&'static str>,
 }
 
 fn plain(line: Line<'static>) -> DetailLine {
-    DetailLine { line, target: None }
+    DetailLine {
+        line,
+        target: None,
+        action: None,
+    }
+}
+
+fn clickable(line: Line<'static>, action: &'static str) -> DetailLine {
+    DetailLine {
+        action: Some(action),
+        ..plain(line)
+    }
 }
 
 fn dim(theme: &Theme, text: impl Into<String>) -> Span<'static> {
@@ -147,23 +160,27 @@ fn ticket_lines(
     out.push(DetailLine {
         line: Line::from(meta),
         target: parent.map(|parent| Target::Ticket(parent.id)),
+        action: None,
     });
     out.push(plain(Line::default()));
 
     let status = ticket.status.and_then(|status| workspace.status(status));
-    out.push(plain(field(
-        theme,
-        "status",
-        status.map_or_else(
-            || none(theme),
-            |status| {
-                vec![Span::styled(
-                    status.name.clone(),
-                    Style::new().fg(theme.color(status.color)),
-                )]
-            },
+    out.push(clickable(
+        field(
+            theme,
+            "status",
+            status.map_or_else(
+                || none(theme),
+                |status| {
+                    vec![Span::styled(
+                        status.name.clone(),
+                        Style::new().fg(theme.color(status.color)),
+                    )]
+                },
+            ),
         ),
-    )));
+        "status",
+    ));
 
     let tags: Vec<Span> = ticket
         .tags
@@ -179,25 +196,31 @@ fn ticket_lines(
             ]
         })
         .collect();
-    out.push(plain(field(
-        theme,
-        "tags",
-        if tags.is_empty() { none(theme) } else { tags },
-    )));
-
-    out.push(plain(field(
-        theme,
-        "link",
-        ticket.url.as_ref().map_or_else(
-            || none(theme),
-            |url| {
-                vec![Span::styled(
-                    fit(url.as_str(), cells.saturating_sub(LABEL)),
-                    Style::new().fg(theme.main),
-                )]
-            },
+    out.push(clickable(
+        field(
+            theme,
+            "tags",
+            if tags.is_empty() { none(theme) } else { tags },
         ),
-    )));
+        "tags",
+    ));
+
+    out.push(clickable(
+        field(
+            theme,
+            "link",
+            ticket.url.as_ref().map_or_else(
+                || none(theme),
+                |url| {
+                    vec![Span::styled(
+                        fit(url.as_str(), cells.saturating_sub(LABEL)),
+                        Style::new().fg(theme.main),
+                    )]
+                },
+            ),
+        ),
+        "open",
+    ));
 
     let view = app
         .snapshot
@@ -266,6 +289,7 @@ fn ticket_lines(
             out.push(DetailLine {
                 line: Line::from(spans),
                 target: Some(Target::Ticket(child.id)),
+                action: None,
             });
         }
     }
@@ -291,6 +315,7 @@ fn mention_line(theme: &Theme, note: &Note, cells: usize) -> DetailLine {
             Span::raw(format!(" {}", fit(&note.title, cells.saturating_sub(2)))),
         ]),
         target: Some(Target::Note(note.id)),
+        action: None,
     }
 }
 

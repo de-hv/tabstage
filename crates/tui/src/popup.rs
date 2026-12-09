@@ -1,0 +1,473 @@
+//! What the popups hold: lists to choose from, one-line prompts and
+//! questions. Drawing is in `ui/popup.rs`, the keys in `app/edit.rs`.
+
+use std::cell::Cell;
+
+use tabstage_app::Command;
+use tabstage_core::{
+    Icon, ProfileColor, ProfileId, StatusId, TagId, Target, Ticket, TicketId, TicketKind,
+    TicketPlace, Workspace,
+};
+
+use crate::editor::LineEditor;
+
+/// What picking an item does.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Choice {
+    Status(Option<StatusId>),
+    NewStatus,
+    Tag(TagId),
+    NewTag,
+    Kind(TicketKind),
+    Icon(Option<Icon>),
+    IconText,
+    Place(TicketPlace),
+}
+
+/// A row of a list popup.
+#[derive(Debug, Clone)]
+pub struct Item {
+    /// The key that picks it, shown before the label.
+    pub key: Option<char>,
+    /// `[x]` or `[ ]` before the label.
+    pub checked: Option<bool>,
+    /// The glyph of a kind, before the label.
+    pub kind: Option<TicketKind>,
+    pub label: String,
+    pub color: Option<ProfileColor>,
+    pub dim: bool,
+    /// Shows `●` after the label.
+    pub current: bool,
+    pub choice: Choice,
+}
+
+impl Item {
+    fn new(key: Option<char>, label: impl Into<String>, choice: Choice) -> Self {
+        Self {
+            key,
+            checked: None,
+            kind: None,
+            label: label.into(),
+            color: None,
+            dim: false,
+            current: false,
+            choice,
+        }
+    }
+
+    fn dim(mut self) -> Self {
+        self.dim = true;
+        self
+    }
+
+    fn colored(mut self, color: ProfileColor) -> Self {
+        self.color = Some(color);
+        self
+    }
+
+    fn current(mut self, current: bool) -> Self {
+        self.current = current;
+        self
+    }
+}
+
+/// A list of items: j/k move, Enter or the item's key picks.
+#[derive(Debug)]
+pub struct List {
+    pub title: &'static str,
+    pub hint: &'static str,
+    /// The ticket or note the choice is for.
+    pub subject: Target,
+    pub items: Vec<Item>,
+    pub index: usize,
+    /// Picking keeps the list open and Enter closes it (tags).
+    pub toggles: bool,
+    /// First row drawn, kept so the cursor stays in view.
+    pub offset: Cell<usize>,
+}
+
+impl List {
+    fn new(
+        title: &'static str,
+        hint: &'static str,
+        subject: Target,
+        items: Vec<Item>,
+        index: usize,
+    ) -> Self {
+        let index = index.min(items.len().saturating_sub(1));
+        Self {
+            title,
+            hint,
+            subject,
+            items,
+            index,
+            toggles: false,
+            offset: Cell::new(0),
+        }
+    }
+
+    pub fn step(&mut self, delta: isize) {
+        let last = self.items.len().saturating_sub(1);
+        self.index = self.index.saturating_add_signed(delta).min(last);
+    }
+
+    fn at_current(items: &[Item]) -> usize {
+        items.iter().position(|item| item.current).unwrap_or(0)
+    }
+}
+
+/// What a prompt does with its text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Purpose {
+    Rename(Target),
+    Key(TicketId),
+    Link(TicketId),
+    AddTicket {
+        place: TicketPlace,
+        status: Option<StatusId>,
+    },
+    AddNote(ProfileId),
+    NewStatus(Option<TicketId>),
+    NewTag(TicketId),
+    IconText(Target),
+}
+
+/// One line of text: Enter saves, Esc cancels.
+#[derive(Debug)]
+pub struct Prompt {
+    pub title: &'static str,
+    pub editor: LineEditor,
+    pub placeholder: Option<&'static str>,
+    /// Whether an empty value may be saved, e.g. to clear a link.
+    pub allow_empty: bool,
+    /// Why the last save failed; the prompt stays open until the text changes.
+    pub error: String,
+    pub purpose: Purpose,
+}
+
+impl Prompt {
+    pub fn new(title: &'static str, initial: &str, purpose: Purpose) -> Self {
+        Self {
+            title,
+            editor: LineEditor::new(initial),
+            placeholder: None,
+            allow_empty: false,
+            error: String::new(),
+            purpose,
+        }
+    }
+
+    pub const fn placeholder(mut self, placeholder: &'static str) -> Self {
+        self.placeholder = Some(placeholder);
+        self
+    }
+
+    pub const fn allow_empty(mut self) -> Self {
+        self.allow_empty = true;
+        self
+    }
+}
+
+/// A question only `y` answers yes.
+#[derive(Debug)]
+pub struct Confirm {
+    pub message: String,
+    /// What gets deleted.
+    pub target: Target,
+}
+
+#[derive(Debug)]
+pub enum Popup {
+    List(List),
+    Prompt(Prompt),
+    Confirm(Confirm),
+    /// The file changed on disk before a change could be saved.
+    Conflict {
+        command: Command,
+        /// Whether the change goes in the undo history.
+        record: bool,
+    },
+}
+
+// ---- builders -----------------------------------------------------------
+
+/// Digits 1 to 9 for the first nine items; the rest are reached with j/k.
+fn digit(index: usize) -> Option<char> {
+    u32::try_from(index + 1)
+        .ok()
+        .filter(|number| *number <= 9)
+        .and_then(|number| char::from_digit(number, 10))
+}
+
+pub fn status_list(workspace: &Workspace, ticket: &Ticket) -> List {
+    let current = ticket
+        .status
+        .filter(|status| workspace.status(*status).is_some());
+    let mut items: Vec<Item> = workspace
+        .statuses()
+        .iter()
+        .enumerate()
+        .map(|(at, status)| {
+            Item::new(
+                digit(at),
+                status.name.clone(),
+                Choice::Status(Some(status.id)),
+            )
+            .colored(status.color)
+            .current(Some(status.id) == current)
+        })
+        .collect();
+    items.push(
+        Item::new(Some('0'), "none", Choice::Status(None))
+            .dim()
+            .current(current.is_none()),
+    );
+    items.push(Item::new(Some('n'), "+ new status…", Choice::NewStatus).dim());
+    let index = List::at_current(&items);
+    List::new(
+        "status",
+        "j/k · 1–9 set · 0 clear · n new · Esc",
+        Target::Ticket(ticket.id),
+        items,
+        index,
+    )
+}
+
+/// The workspace's tags, alphabetical: tags have no order of their own.
+fn sorted_tags(workspace: &Workspace) -> Vec<&tabstage_core::Tag> {
+    let mut tags: Vec<_> = workspace.tags().iter().collect();
+    tags.sort_by_key(|tag| tag.name.to_lowercase());
+    tags
+}
+
+pub fn tags_list(workspace: &Workspace, ticket: &Ticket, index: usize) -> List {
+    let mut items: Vec<Item> = sorted_tags(workspace)
+        .into_iter()
+        .enumerate()
+        .map(|(at, tag)| {
+            let mut item = Item::new(digit(at), format!("#{}", tag.name), Choice::Tag(tag.id))
+                .colored(tag.color);
+            item.checked = Some(ticket.tags.contains(&tag.id));
+            item
+        })
+        .collect();
+    items.push(Item::new(Some('n'), "new tag…", Choice::NewTag).dim());
+    let mut list = List::new(
+        "tags",
+        "1–9 toggle · n new · Enter close",
+        Target::Ticket(ticket.id),
+        items,
+        index,
+    );
+    list.toggles = true;
+    list
+}
+
+/// Whether `parent` may hold a ticket of `kind` and everything under it.
+fn can_hold(parent: TicketKind, kind: TicketKind, children: &[Ticket]) -> bool {
+    kind.fits_under(parent)
+        && children
+            .iter()
+            .all(|child| can_hold(kind, child.kind, &child.children))
+}
+
+/// Only the kinds the parent can hold and that can still hold the
+/// sub-tickets the ticket has.
+pub fn kind_list(parent: Option<&Ticket>, ticket: &Ticket) -> List {
+    const ALL: [TicketKind; 5] = [
+        TicketKind::Epic,
+        TicketKind::Story,
+        TicketKind::Task,
+        TicketKind::Bug,
+        TicketKind::Spike,
+    ];
+    let items: Vec<Item> = ALL
+        .into_iter()
+        .filter(|kind| {
+            parent.is_none_or(|parent| kind.fits_under(parent.kind))
+                && ticket
+                    .children
+                    .iter()
+                    .all(|child| can_hold(*kind, child.kind, &child.children))
+        })
+        .enumerate()
+        .map(|(at, kind)| {
+            let mut item = Item::new(digit(at), kind.to_string(), Choice::Kind(kind))
+                .current(kind == ticket.kind);
+            item.kind = Some(kind);
+            item
+        })
+        .collect();
+    let index = List::at_current(&items);
+    List::new(
+        "type",
+        "j/k move · 1–9 set · Esc close",
+        Target::Ticket(ticket.id),
+        items,
+        index,
+    )
+}
+
+/// Emoji offered by the icon list; the rest are typed with `t`.
+const EMOJI: [&str; 9] = ["🚀", "🐛", "🔥", "⭐", "✅", "🧪", "📌", "💡", "🎯"];
+
+pub fn icon_list(current: Option<&Icon>, subject: Target) -> List {
+    let mut items =
+        vec![Item::new(Some('0'), "default", Choice::Icon(None)).current(current.is_none())];
+    for (at, emoji) in EMOJI.into_iter().enumerate() {
+        if let Ok(icon) = Icon::emoji(emoji) {
+            let is_current = current == Some(&icon);
+            items.push(Item::new(digit(at), emoji, Choice::Icon(Some(icon))).current(is_current));
+        }
+    }
+    let text = matches!(current, Some(Icon::Text(_)));
+    items.push(
+        Item::new(Some('t'), "text…", Choice::IconText)
+            .dim()
+            .current(text),
+    );
+    let index = List::at_current(&items);
+    List::new(
+        "icon",
+        "1–9 set · 0 default · t text · Esc",
+        subject,
+        items,
+        index,
+    )
+}
+
+/// Profiles and, for a ticket, the tickets that can hold it.
+pub fn move_list(workspace: &Workspace, subject: Target) -> List {
+    let mut places: Vec<(TicketPlace, String)> = Vec::new();
+    let moving = match subject {
+        Target::Ticket(id) => workspace.ticket(id).map(|found| found.ticket),
+        Target::Note(_) => None,
+    };
+    for profile in workspace.profiles() {
+        places.push((TicketPlace::Profile(profile.id), profile.name.clone()));
+        let Some(moving) = moving else { continue };
+        let mut stack: Vec<&Ticket> = profile.tickets.iter().rev().collect();
+        while let Some(ticket) = stack.pop() {
+            stack.extend(ticket.children.iter().rev());
+            if ticket.id == moving.id || is_inside(moving, ticket.id) {
+                continue;
+            }
+            if can_hold(ticket.kind, moving.kind, &moving.children) {
+                let key = ticket
+                    .key
+                    .as_ref()
+                    .map_or(String::new(), |key| format!("{key} "));
+                places.push((
+                    TicketPlace::Ticket(ticket.id),
+                    format!("↳ {key}{}", ticket.title),
+                ));
+            }
+        }
+    }
+    let items = places
+        .into_iter()
+        .enumerate()
+        .map(|(at, (place, label))| Item::new(digit(at), label, Choice::Place(place)))
+        .collect();
+    List::new("move to", "1–9 move · Esc close", subject, items, 0)
+}
+
+fn is_inside(ticket: &Ticket, id: TicketId) -> bool {
+    ticket
+        .children
+        .iter()
+        .any(|child| child.id == id || is_inside(child, id))
+}
+
+// ---- colors for new statuses and tags ----------------------------------
+
+fn next_color(
+    used: impl Iterator<Item = ProfileColor>,
+    order: &[u8],
+    count: usize,
+) -> ProfileColor {
+    let used: Vec<u8> = used.filter_map(ProfileColor::index).collect();
+    let index = order
+        .iter()
+        .copied()
+        .find(|color| !used.contains(color))
+        .unwrap_or_else(|| u8::try_from(count % 20).unwrap_or(0));
+    ProfileColor::Palette(index)
+}
+
+/// A palette color no status uses yet.
+pub fn next_status_color(workspace: &Workspace) -> ProfileColor {
+    next_color(
+        workspace.statuses().iter().map(|status| status.color),
+        &[14, 0, 5, 7, 16, 11, 3, 9, 18, 1],
+        workspace.statuses().len(),
+    )
+}
+
+/// A palette color no tag uses yet.
+pub fn next_tag_color(workspace: &Workspace) -> ProfileColor {
+    next_color(
+        workspace.tags().iter().map(|tag| tag.color),
+        &[12, 3, 16, 8, 18, 1, 6, 10, 14, 19],
+        workspace.tags().len(),
+    )
+}
+
+// ---- ticket lines ---------------------------------------------------------
+
+/// A ticket from a line of text: a leading key such as `PAY-214` (with an
+/// optional `:` or `-` after it) becomes its key, the rest its title.
+pub fn parse_ticket_line(text: &str) -> (Option<String>, String) {
+    let line = text.trim().trim_start_matches(['☐', '☑', '•']).trim_start();
+    let Some((key, rest)) = split_key(line) else {
+        return (None, line.chars().take(200).collect());
+    };
+    let rest = rest.trim_start();
+    let rest = rest.strip_prefix([':', '-', '–', '—']).unwrap_or(rest);
+    let title = rest.trim();
+    let key = key.to_uppercase();
+    let title = if title.is_empty() {
+        key.clone()
+    } else {
+        title.to_owned()
+    };
+    (Some(key), title)
+}
+
+/// A leading `LETTERS-DIGITS` and what follows it.
+fn split_key(line: &str) -> Option<(&str, &str)> {
+    let dash = line.find('-')?;
+    let (head, tail) = (&line[..dash], &line[dash + 1..]);
+    let mut head_chars = head.chars();
+    let valid_head = head_chars.next().is_some_and(|c| c.is_ascii_alphabetic())
+        && head.len() >= 2
+        && head_chars.all(|c| c.is_ascii_alphanumeric());
+    let digits = tail.chars().take_while(char::is_ascii_digit).count();
+    (valid_head && digits > 0).then(|| line.split_at(dash + 1 + digits))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_leading_key_is_split_from_the_title() {
+        let parse = |text| parse_ticket_line(text);
+        assert_eq!(
+            parse("PAY-214 Title"),
+            (Some("PAY-214".into()), "Title".into())
+        );
+        assert_eq!(
+            parse("pay-214: Fix it"),
+            (Some("PAY-214".into()), "Fix it".into())
+        );
+        assert_eq!(
+            parse("PAY-214 - Fix it"),
+            (Some("PAY-214".into()), "Fix it".into())
+        );
+        assert_eq!(parse("PAY-214"), (Some("PAY-214".into()), "PAY-214".into()));
+        assert_eq!(parse("Just a title"), (None, "Just a title".into()));
+        assert_eq!(parse("x-1 too short"), (None, "x-1 too short".into()));
+        assert_eq!(parse("☐ Buy milk"), (None, "Buy milk".into()));
+    }
+}

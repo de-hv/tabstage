@@ -1,5 +1,7 @@
 //! State of the UI and what the keys and the mouse do to it.
 
+mod edit;
+
 use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
@@ -9,10 +11,13 @@ use crossterm::event::{
 };
 use ratatui::layout::Rect;
 use tabstage_app::{AppService, Snapshot, System};
-use tabstage_core::{Note, Profile, ProfileId, Target, TicketId, TicketRef};
+use tabstage_browsers::Opened;
+use tabstage_core::{Note, Profile, ProfileId, Target, TicketId, TicketRef, Workspace};
 
+use crate::clipboard::{self, Clipboard};
 use crate::keymap::{self, Ctx, QUIT};
 use crate::layout::{self, Areas};
+use crate::popup::Popup;
 use crate::prefs;
 use crate::theme::Theme;
 use crate::tree::{self, Row, RowId};
@@ -76,6 +81,10 @@ pub struct App {
     pub filtering: bool,
     pub help_open: bool,
     pub notice: Option<String>,
+    pub popup: Option<Popup>,
+    /// Workspaces before each change, newest last, for `u`.
+    history: Vec<Workspace>,
+    pub clipboard: Box<dyn Clipboard>,
     pub prefs: prefs::Store,
     /// Selection each profile had when it was left.
     remembered: BTreeMap<ProfileId, RowId>,
@@ -101,6 +110,9 @@ impl App {
             filtering: false,
             help_open: false,
             notice: None,
+            popup: None,
+            history: Vec::new(),
+            clipboard: Box::new(clipboard::System::default()),
             prefs,
             remembered: BTreeMap::new(),
             tickets_offset: Cell::new(0),
@@ -222,13 +234,17 @@ impl App {
 
     // ---- keys -------------------------------------------------------------
 
-    pub fn handle_key(&mut self, key: KeyEvent) -> Flow {
+    pub fn handle_key<S: System>(&mut self, key: KeyEvent, service: &mut AppService<S>) -> Flow {
         if key.kind == KeyEventKind::Release {
             return Flow::Continue;
         }
         self.notice = None;
         if key.modifiers.contains(KeyModifiers::CONTROL) && key.code == KeyCode::Char('c') {
             return Flow::Quit;
+        }
+        if let Some(popup) = self.popup.take() {
+            self.popup_key(popup, key, service);
+            return Flow::Continue;
         }
         if self.help_open {
             self.help_key(key);
@@ -242,7 +258,7 @@ impl App {
             return Flow::Continue;
         };
         match keymap::entry_for(&name, self.pane().ctx()) {
-            Some(entry) => self.run(entry.id),
+            Some(entry) => self.run(entry.id, service),
             None => Flow::Continue,
         }
     }
@@ -279,7 +295,7 @@ impl App {
     }
 
     /// Runs an action as if its key was pressed in the focused pane.
-    pub fn run(&mut self, id: &str) -> Flow {
+    pub fn run<S: System>(&mut self, id: &str, service: &mut AppService<S>) -> Flow {
         let Some(entry) = keymap::find_entry(id) else {
             return Flow::Continue;
         };
@@ -309,7 +325,7 @@ impl App {
                 self.help_open = true;
                 self.help_scroll.set(0);
             }
-            _ => {}
+            other => self.edit_action(other, service),
         }
         Flow::Continue
     }
@@ -622,6 +638,10 @@ impl App {
     // ---- mouse ------------------------------------------------------------
 
     pub fn handle_mouse<S: System>(&mut self, event: MouseEvent, service: &mut AppService<S>) {
+        if let Some(popup) = self.popup.take() {
+            self.popup_mouse(popup, event, service);
+            return;
+        }
         if self.help_open {
             let scroll = &self.help_scroll;
             match event.kind {
@@ -641,7 +661,7 @@ impl App {
                 if event.row == areas.header.y {
                     self.click_tab(event.column);
                 } else if event.row == areas.footer.y {
-                    self.click_footer(event.column);
+                    self.click_footer(event.column, service);
                 } else if let Some(area) = inside(areas.pins) {
                     self.click_pins(area, event.row);
                     if double {
@@ -650,7 +670,7 @@ impl App {
                 } else if let Some(area) = inside(areas.tickets) {
                     self.click_tickets(area, event.column, event.row, double, service);
                 } else if let Some(area) = inside(areas.detail) {
-                    self.click_detail(area, event.row);
+                    self.click_detail(area, event.row, service);
                 }
             }
             MouseEventKind::ScrollDown | MouseEventKind::ScrollUp => {
@@ -702,7 +722,7 @@ impl App {
         }
     }
 
-    fn click_footer(&mut self, column: u16) {
+    fn click_footer<S: System>(&mut self, column: u16, service: &mut AppService<S>) {
         if self.filtering {
             return;
         }
@@ -710,7 +730,7 @@ impl App {
             .into_iter()
             .find(|(hint, x)| (*x..*x + hint.width() as u16).contains(&column));
         if let Some((hint, _)) = hit {
-            self.run(hint.id);
+            self.run(hint.id, service);
         }
     }
 
@@ -773,7 +793,7 @@ impl App {
         }
     }
 
-    fn click_detail(&mut self, area: Rect, row: u16) {
+    fn click_detail<S: System>(&mut self, area: Rect, row: u16, service: &mut AppService<S>) {
         self.focus_pane(Pane::Detail);
         let inner = layout::inner(area);
         if row < inner.y {
@@ -781,13 +801,17 @@ impl App {
         }
         let line = self.detail_scroll.get() + usize::from(row - inner.y);
         let lines = ui::detail::lines(self, inner.width.saturating_sub(2).into());
-        if let Some(target) = lines.get(line).and_then(|line| line.target) {
+        let Some(clicked) = lines.get(line) else {
+            return;
+        };
+        if let Some(target) = clicked.target {
             self.reveal(target, Pane::Detail);
+        } else if let Some(action) = clicked.action {
+            self.run(action, service);
         }
     }
 
-    /// Opens a ticket's link in its profile's browser; the only action that
-    /// reaches the service in this phase.
+    /// Opens a ticket's link in its profile's browser.
     fn open_link<S: System>(&mut self, ticket: TicketId, service: &mut AppService<S>) {
         let has_link = self
             .snapshot
@@ -796,12 +820,39 @@ impl App {
             .is_some_and(|found| found.ticket.url.is_some());
         self.notice = Some(if has_link {
             match service.open_ticket(ticket) {
-                Ok(_) => "Opened".to_owned(),
+                Ok(Opened::FocusedExisting) => {
+                    format!("Already open in {}", self.browser_name(ticket))
+                }
+                Ok(Opened::OpenedNew) => "Opened".to_owned(),
                 Err(error) => error.to_string(),
             }
         } else {
             "No link · L adds one".to_owned()
         });
         self.refresh(service.snapshot());
+    }
+
+    /// The browser the ticket's profile opens in.
+    fn browser_name(&self, ticket: TicketId) -> String {
+        let profile = self
+            .snapshot
+            .workspace
+            .ticket(ticket)
+            .map(|found| found.profile.id);
+        profile
+            .and_then(|id| {
+                self.snapshot
+                    .profiles
+                    .iter()
+                    .find(|view| view.profile == id)
+            })
+            .and_then(|view| view.browser.as_ref())
+            .and_then(|id| {
+                self.snapshot
+                    .browsers
+                    .iter()
+                    .find(|browser| &browser.id == id)
+            })
+            .map_or_else(|| "the browser".to_owned(), |browser| browser.name.clone())
     }
 }

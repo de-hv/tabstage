@@ -116,6 +116,11 @@ impl Theme {
         }
     }
 
+    /// Red, for what went wrong.
+    pub fn error(&self) -> Color {
+        self.named[0]
+    }
+
     /// `--st-test`: bugs.
     pub fn test(&self) -> Color {
         self.named[NAMED_ORANGE]

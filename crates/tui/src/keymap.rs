@@ -208,25 +208,28 @@ pub const KEYMAP: &[Entry] = &[
         .hint(HintSpec {
             label: Some("open link"),
             ..HintSpec::NONE
-        }),
+        })
+        .done(),
     Entry::new("status", &["s"], "Set status", "Item", ITEM)
         .footer()
         .hint(HintSpec {
             label: Some("status"),
             panes: Some(&[Ctx::Tickets, Ctx::Detail]),
             ..HintSpec::NONE
-        }),
-    Entry::new("statusPrev", &["<"], "Previous status", "Item", ITEM),
-    Entry::new("statusNext", &[">"], "Next status", "Item", ITEM),
+        })
+        .done(),
+    Entry::new("statusPrev", &["<"], "Previous status", "Item", ITEM).done(),
+    Entry::new("statusNext", &[">"], "Next status", "Item", ITEM).done(),
     Entry::new("tags", &["t"], "Edit tags", "Item", ITEM)
         .footer()
         .hint(HintSpec {
             label: Some("tags"),
             panes: Some(&[Ctx::Detail]),
             ..HintSpec::NONE
-        }),
-    Entry::new("kind", &["T"], "Change type", "Item", ITEM),
-    Entry::new("icon", &["i"], "Change icon", "Item", ITEM),
+        })
+        .done(),
+    Entry::new("kind", &["T"], "Change type", "Item", ITEM).done(),
+    Entry::new("icon", &["i"], "Change icon", "Item", ITEM).done(),
     Entry::new("editNote", &["e"], "Edit note", "Item", ITEM)
         .footer()
         .hint(HintSpec {
@@ -234,25 +237,27 @@ pub const KEYMAP: &[Entry] = &[
             panes: Some(&[Ctx::Detail]),
             ..HintSpec::NONE
         }),
-    Entry::new("rename", &["r"], "Rename", "Item", ITEM),
+    Entry::new("rename", &["r"], "Rename", "Item", ITEM).done(),
     Entry::new("link", &["L"], "Edit link", "Item", ITEM)
         .footer()
         .hint(HintSpec {
             label: Some("link"),
             panes: Some(&[Ctx::Detail]),
             ..HintSpec::NONE
-        }),
-    Entry::new("key", &["K"], "Edit key", "Item", ITEM),
-    Entry::new("copy", &["y"], "Copy link", "Item", ITEM),
+        })
+        .done(),
+    Entry::new("key", &["K"], "Edit key", "Item", ITEM).done(),
+    Entry::new("copy", &["y"], "Copy link", "Item", ITEM).done(),
     Entry::new("pin", &["p"], "Pin or unpin", "Item", ITEM)
         .footer()
         .hint(HintSpec {
             label: Some("unpin"),
             panes: Some(&[Ctx::Pinned]),
             ..HintSpec::NONE
-        }),
-    Entry::new("move", &["m"], "Move to…", "Item", ITEM),
-    Entry::new("delete", &["d"], "Delete", "Item", ITEM),
+        })
+        .done(),
+    Entry::new("move", &["m"], "Move to…", "Item", ITEM).done(),
+    Entry::new("delete", &["d"], "Delete", "Item", ITEM).done(),
     Entry::new(
         "add",
         &["a"],
@@ -269,17 +274,19 @@ pub const KEYMAP: &[Entry] = &[
             label: Some("add here"),
         }),
         ..HintSpec::NONE
-    }),
+    })
+    .done(),
     Entry::new("addChild", &["A"], "Add sub-ticket", "Create", TREE_DETAIL)
         .footer()
         .hint(HintSpec {
             label: Some("sub-ticket"),
             panes: Some(&[Ctx::Tickets]),
             ..HintSpec::NONE
-        }),
-    Entry::new("newStatus", &["S"], "New status", "Create", TREE_DETAIL),
-    Entry::new("newNote", &["n"], "New note", "Create", TREE_DETAIL),
-    Entry::new("undo", &["u"], "Undo", "Create", GLOBAL),
+        })
+        .done(),
+    Entry::new("newStatus", &["S"], "New status", "Create", TREE_DETAIL).done(),
+    Entry::new("newNote", &["n"], "New note", "Create", TREE_DETAIL).done(),
+    Entry::new("undo", &["u"], "Undo", "Create", GLOBAL).done(),
     Entry::new("filter", &["/"], "Filter", "Find", TREE)
         .footer()
         .done(),

@@ -72,7 +72,7 @@ impl Fixture {
     }
 
     fn press(&mut self, code: KeyCode) -> Flow {
-        self.app.handle_key(KeyEvent::from(code))
+        self.app.handle_key(KeyEvent::from(code), &mut self.service)
     }
 
     fn type_text(&mut self, text: &str) {
@@ -512,7 +512,7 @@ fn pinned_pane_lists_targets_and_enter_jumps_to_the_item() {
 fn ctrl_backslash_swaps_the_pinned_pane_and_is_remembered() {
     let mut fixture = Fixture::new(120, 30);
     let ctrl = KeyEvent::new(KeyCode::Char('\\'), KeyModifiers::CONTROL);
-    fixture.app.handle_key(ctrl);
+    fixture.app.handle_key(ctrl, &mut fixture.service);
     assert!(!fixture.app.pins_shown());
     let app = App::new(
         fixture.service.snapshot(),
@@ -523,7 +523,7 @@ fn ctrl_backslash_swaps_the_pinned_pane_and_is_remembered() {
 
     let mut medium = Fixture::new(90, 30);
     assert!(!medium.app.pins_shown());
-    medium.app.handle_key(ctrl);
+    medium.app.handle_key(ctrl, &mut medium.service);
     assert!(medium.app.pins_shown());
 }
 
@@ -649,10 +649,10 @@ fn every_action_of_the_react_keymap_is_in_the_table() {
 #[test]
 fn actions_of_later_phases_say_so_instead_of_doing_nothing() {
     let mut fixture = Fixture::new(120, 30);
-    fixture.press(KeyCode::Char('d'));
+    fixture.press(KeyCode::Char('e'));
     assert_eq!(
         fixture.app.notice.as_deref(),
-        Some("Delete: not available yet")
+        Some("Edit note: not available yet")
     );
     fixture.press(KeyCode::Char('j'));
     assert_eq!(fixture.app.notice, None);
@@ -767,7 +767,10 @@ fn the_selection_stays_visible_in_a_short_pane() {
 fn ctrl_c_and_q_quit() {
     let mut fixture = Fixture::new(120, 30);
     let ctrl_c = KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL);
-    assert_eq!(fixture.app.handle_key(ctrl_c), Flow::Quit);
+    assert_eq!(
+        fixture.app.handle_key(ctrl_c, &mut fixture.service),
+        Flow::Quit
+    );
     assert_eq!(fixture.press(KeyCode::Char('q')), Flow::Quit);
 }
 
@@ -791,3 +794,5 @@ fn every_line_has_the_same_display_width_even_with_emoji_icons() {
     let border = |line: &str| line.rfind('│').map(|at| line[..at].width());
     assert_eq!(border(emoji_row), Some(119));
 }
+
+mod edit;

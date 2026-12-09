@@ -2,8 +2,11 @@
 //! desktop app.
 
 mod app;
+mod clipboard;
+mod editor;
 mod keymap;
 mod layout;
+mod popup;
 mod prefs;
 mod terminal;
 mod theme;
@@ -116,7 +119,8 @@ fn run(terminal: &mut Tui, app: &mut App, service: &mut AppService<RealSystem>) 
         app.set_size(size.width, size.height);
         terminal.draw(|frame| ui::render(frame, app))?;
         match event::read()? {
-            Event::Key(key) if app.handle_key(key) == Flow::Quit => return Ok(()),
+            Event::Key(key) if app.handle_key(key, service) == Flow::Quit => return Ok(()),
+            Event::Paste(text) => app.handle_paste(&text),
             Event::Mouse(mouse) => app.handle_mouse(mouse, service),
             // The next iteration redraws for the new size.
             _ => {}
