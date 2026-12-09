@@ -11,6 +11,7 @@ use tabstage_core::{
 };
 
 use crate::editor::LineEditor;
+use crate::form::TicketForm;
 use crate::markdown::Link;
 use crate::palette::Palette;
 use crate::settings::sorted_tags;
@@ -31,6 +32,138 @@ pub enum Choice {
     /// The n-th option of a list the Settings panel keeps the meaning of.
     Index(usize),
     Profile(ProfileId),
+    Copy(CopyField),
+}
+
+/// A detail of a ticket or note that `y` copies.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CopyField {
+    Title,
+    Key,
+    Link,
+    /// `KEY Title`.
+    Reference,
+    /// `[KEY Title](url)`.
+    Markdown,
+    /// The note of a ticket, or the body of a note.
+    Note,
+}
+
+/// One thing that can be copied, with the text it puts on the clipboard.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CopyOption {
+    pub field: CopyField,
+    pub label: &'static str,
+    /// Names it in the notices: "Copied link".
+    pub noun: &'static str,
+    pub value: String,
+}
+
+/// What can be copied from an item; details it has no value for are left out.
+pub fn copy_options(workspace: &Workspace, target: Target) -> Vec<CopyOption> {
+    let option = |field, label, noun, value: String| CopyOption {
+        field,
+        label,
+        noun,
+        value,
+    };
+    let mut out = Vec::new();
+    match target {
+        Target::Ticket(id) => {
+            let Some(found) = workspace.ticket(id) else {
+                return out;
+            };
+            let ticket = found.ticket;
+            let key = ticket.key.as_deref().filter(|key| !key.is_empty());
+            let url = ticket.url.as_ref().map(|url| url.as_str().to_owned());
+            let reference = key.map_or_else(
+                || ticket.title.clone(),
+                |key| format!("{key} {}", ticket.title),
+            );
+            out.push(option(
+                CopyField::Title,
+                "title",
+                "title",
+                ticket.title.clone(),
+            ));
+            if let Some(key) = key {
+                out.push(option(CopyField::Key, "key", "key", key.to_owned()));
+            }
+            if let Some(url) = &url {
+                out.push(option(CopyField::Link, "link", "link", url.clone()));
+            }
+            if key.is_some() {
+                out.push(option(
+                    CopyField::Reference,
+                    "KEY Title",
+                    "key and title",
+                    reference.clone(),
+                ));
+            }
+            if let Some(url) = url {
+                out.push(option(
+                    CopyField::Markdown,
+                    "Markdown link",
+                    "Markdown link",
+                    format!("[{reference}]({url})"),
+                ));
+            }
+            if let Some(note) = ticket.note.as_ref().filter(|note| !note.trim().is_empty()) {
+                out.push(option(CopyField::Note, "note", "note", note.clone()));
+            }
+        }
+        Target::Note(id) => {
+            let Some((_, note)) = workspace.note(id) else {
+                return out;
+            };
+            out.push(option(
+                CopyField::Title,
+                "title",
+                "title",
+                note.title.clone(),
+            ));
+            if let Some(body) = note.body.as_ref().filter(|body| !body.trim().is_empty()) {
+                out.push(option(CopyField::Note, "body", "body", body.clone()));
+            }
+        }
+    }
+    out
+}
+
+/// The list `y` opens: one row per detail the item has.
+pub fn copy_list(workspace: &Workspace, target: Target) -> List {
+    let items = copy_options(workspace, target)
+        .into_iter()
+        .map(|option| {
+            let key = match option.field {
+                CopyField::Title => '1',
+                CopyField::Key => '2',
+                CopyField::Link => '3',
+                CopyField::Reference => '4',
+                CopyField::Markdown => '5',
+                // A note has no key or link, so its body is the second row.
+                CopyField::Note => match target {
+                    Target::Ticket(_) => '6',
+                    Target::Note(_) => '2',
+                },
+            };
+            let preview = option
+                .value
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ");
+            let mut item = Item::new(Some(key), option.label, Choice::Copy(option.field));
+            item.preview = Some(preview);
+            item
+        })
+        .collect();
+    List::new(
+        "copy",
+        "Enter or 1–6 copies · Esc cancel",
+        Some(target),
+        items,
+        0,
+    )
 }
 
 /// A row of a list popup.
@@ -47,6 +180,8 @@ pub struct Item {
     pub dim: bool,
     /// Shows `●` after the label.
     pub current: bool,
+    /// Dim text after the label: a sample of what picking it does.
+    pub preview: Option<String>,
     pub choice: Choice,
 }
 
@@ -60,6 +195,7 @@ impl Item {
             color: None,
             dim: false,
             current: false,
+            preview: None,
             choice,
         }
     }
@@ -234,10 +370,6 @@ pub enum Purpose {
     Rename(Target),
     Key(TicketId),
     Link(TicketId),
-    AddTicket {
-        place: TicketPlace,
-        status: Option<StatusId>,
-    },
     AddNote(ProfileId),
     NewStatus(Option<TicketId>),
     NewTag(TicketId),
@@ -282,12 +414,75 @@ impl Prompt {
     }
 }
 
-/// A question only `y` answers yes.
+/// One line of a question: text after an indent, with the glyph of a kind
+/// before the text when it names a ticket.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConfirmLine {
+    pub lead: String,
+    pub kind: Option<TicketKind>,
+    pub text: String,
+    pub dim: bool,
+}
+
+impl ConfirmLine {
+    pub fn plain(text: impl Into<String>) -> Self {
+        Self {
+            lead: String::new(),
+            kind: None,
+            text: text.into(),
+            dim: false,
+        }
+    }
+
+    pub fn dim(text: impl Into<String>) -> Self {
+        Self {
+            dim: true,
+            ..Self::plain(text)
+        }
+    }
+}
+
+/// A question only `y` answers yes; the default is no.
 #[derive(Debug)]
 pub struct Confirm {
+    /// The question as plain text.
     pub message: String,
+    /// The question drawn with the glyph of the ticket it names, instead of
+    /// `message`.
+    pub head: Option<ConfirmLine>,
+    /// What the answer affects, one line each.
+    pub lines: Vec<ConfirmLine>,
+    /// Said beside the answers: "u undoes it."
+    pub hint: &'static str,
+    /// What `y` does, in the `[y] delete` label.
+    pub yes: &'static str,
+    /// Draws the `y` answer in the danger color.
+    pub danger: bool,
     /// What gets deleted; none in Settings.
     pub target: Option<Target>,
+}
+
+impl Confirm {
+    pub fn new(message: impl Into<String>, yes: &'static str) -> Self {
+        Self {
+            message: message.into(),
+            head: None,
+            lines: Vec::new(),
+            hint: "",
+            yes,
+            danger: false,
+            target: None,
+        }
+    }
+
+    /// A question about deleting: `y` is drawn in the danger color.
+    pub fn delete(message: impl Into<String>) -> Self {
+        Self {
+            danger: true,
+            hint: "u undoes it.",
+            ..Self::new(message, "delete")
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -295,6 +490,7 @@ pub enum Popup {
     List(List),
     Prompt(Prompt),
     Confirm(Confirm),
+    Form(Box<TicketForm>),
     Palette(Palette),
     /// The file changed on disk before a change could be saved.
     Conflict {
@@ -349,13 +545,28 @@ pub fn status_list(workspace: &Workspace, ticket: &Ticket) -> List {
 }
 
 pub fn tags_list(workspace: &Workspace, ticket: &Ticket, index: usize) -> List {
+    tags_list_for(
+        workspace,
+        &ticket.tags,
+        Some(Target::Ticket(ticket.id)),
+        index,
+    )
+}
+
+/// The tags to toggle, `chosen` ones checked.
+pub fn tags_list_for(
+    workspace: &Workspace,
+    chosen: &[TagId],
+    subject: Option<Target>,
+    index: usize,
+) -> List {
     let mut items: Vec<Item> = sorted_tags(workspace)
         .into_iter()
         .enumerate()
         .map(|(at, tag)| {
             let mut item = Item::new(digit(at), format!("#{}", tag.name), Choice::Tag(tag.id))
                 .colored(tag.color);
-            item.checked = Some(ticket.tags.contains(&tag.id));
+            item.checked = Some(chosen.contains(&tag.id));
             item
         })
         .collect();
@@ -363,7 +574,7 @@ pub fn tags_list(workspace: &Workspace, ticket: &Ticket, index: usize) -> List {
     let mut list = List::new(
         "tags",
         "1–9 toggle · n new · Enter close",
-        Some(Target::Ticket(ticket.id)),
+        subject,
         items,
         index,
     );

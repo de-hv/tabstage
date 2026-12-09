@@ -252,7 +252,20 @@ pub const KEYMAP: &[Entry] = &[
         })
         .done(),
     Entry::new("key", &["#"], "Edit key", "Item", ITEM).done(),
-    Entry::new("copy", &["y"], "Copy link", "Item", ITEM).done(),
+    Entry::new("copy", &["y"], "Copy…", "Item", ITEM)
+        .footer()
+        .hint(HintSpec {
+            label: Some("copy"),
+            panes: Some(&[Ctx::Detail]),
+            ..HintSpec::NONE
+        })
+        .done(),
+    Entry::new("copyLink", &["Y"], "Copy link", "Item", ITEM).done(),
+    Entry::new("copyTitle", &[], "Copy title", "Item", ITEM).done(),
+    Entry::new("copyKey", &[], "Copy key", "Item", ITEM).done(),
+    Entry::new("copyReference", &[], "Copy KEY Title", "Item", ITEM).done(),
+    Entry::new("copyMarkdown", &[], "Copy Markdown link", "Item", ITEM).done(),
+    Entry::new("copyNote", &[], "Copy note", "Item", ITEM).done(),
     Entry::new(
         "move",
         &["m"],
@@ -267,11 +280,18 @@ pub const KEYMAP: &[Entry] = &[
         ..HintSpec::NONE
     })
     .done(),
-    Entry::new("delete", &["d"], "Delete", "Item", ITEM).done(),
+    Entry::new(
+        "delete",
+        &["d", "Delete", "Backspace"],
+        "Delete",
+        "Item",
+        ITEM,
+    )
+    .done(),
     Entry::new(
         "add",
         &["a"],
-        "Add ticket or note beside",
+        "New ticket or note beside",
         "Create",
         TREE_DETAIL,
     )
@@ -286,7 +306,7 @@ pub const KEYMAP: &[Entry] = &[
         ..HintSpec::NONE
     })
     .done(),
-    Entry::new("addChild", &["A"], "Add sub-ticket", "Create", TREE_DETAIL)
+    Entry::new("addChild", &["A"], "New sub-ticket", "Create", TREE_DETAIL)
         .footer()
         .hint(HintSpec {
             label: Some("sub-ticket"),
@@ -415,6 +435,8 @@ pub fn show_key(key: &str) -> String {
         "ArrowRight" => "→",
         "Enter" => "⏎",
         "Escape" => "Esc",
+        "Delete" => "Del",
+        "Backspace" => "⌫",
         " " => "Space",
         other => other,
     }
@@ -451,6 +473,8 @@ pub fn event_key(event: KeyEvent) -> Option<String> {
         KeyCode::Enter => Some("Enter".to_owned()),
         KeyCode::Esc => Some("Escape".to_owned()),
         KeyCode::Tab => Some("Tab".to_owned()),
+        KeyCode::Delete => Some("Delete".to_owned()),
+        KeyCode::Backspace => Some("Backspace".to_owned()),
         _ => None,
     }
 }

@@ -82,12 +82,13 @@ palette (<kbd>:</kbd> or <kbd>Ctrl K</kbd>) runs any action by name. This table 
 | <kbd>r</kbd> | Rename |
 | <kbd>L</kbd> | Edit link |
 | <kbd>#</kbd> | Edit key |
-| <kbd>y</kbd> | Copy link |
+| <kbd>y</kbd> | Copy… a list of what to copy: title, key, link, `KEY Title`, Markdown link, note (rows without a value are hidden) |
+| <kbd>Y</kbd> | Copy link straight away |
 | <kbd>m</kbd> | Move to another parent or profile (long lists filter as you type) |
 | <kbd>J</kbd> / <kbd>K</kbd> | Move the item down / up among its neighbours: its status lane, its siblings, or the notes (tickets pane) |
-| <kbd>d</kbd> | Delete |
-| <kbd>a</kbd> | Add ticket or note beside |
-| <kbd>A</kbd> | Add sub-ticket |
+| <kbd>d</kbd> / <kbd>Del</kbd> / <kbd>⌫</kbd> | Delete (asks first) |
+| <kbd>a</kbd> | Add ticket (a form) or note (a title prompt) beside |
+| <kbd>A</kbd> | Add sub-ticket (a form) |
 | <kbd>n</kbd> | New note |
 | <kbd>S</kbd> | New status (assigned to the selected ticket) |
 | <kbd>u</kbd> | Undo |
@@ -102,8 +103,13 @@ In the profiles pane: <kbd>a</kbd> new profile, <kbd>r</kbd> rename, <kbd>d</kbd
 takes its tickets), <kbd>J</kbd> / <kbd>K</kbd> reorder, <kbd>c</kbd> color (<kbd>#</kbd> for a hex), <kbd>b</kbd>
 browser, <kbd>⏎</kbd> / <kbd>l</kbd> go to the tickets.
 
-Item keys work in the tickets and detail panes, on the selected item. Delete asks first (<kbd>y</kbd> confirms) and
-<kbd>u</kbd> undoes the last change.
+The new-ticket form has title, type, status, tags and link. <kbd>↑</kbd>/<kbd>↓</kbd> move between fields,
+<kbd>←</kbd>/<kbd>→</kbd> cycle the type and status, <kbd>Space</kbd> or <kbd>⏎</kbd> on tags opens the tag list
+(<kbd>n</kbd> there makes a new tag), <kbd>⏎</kbd> or <kbd>Ctrl S</kbd> creates it as one change (one <kbd>u</kbd>),
+<kbd>Esc</kbd> cancels. Everything can be changed later with `s t T r # L`.
+
+Item keys work in the tickets and detail panes, on the selected item. Delete always opens a dialog that names the item and the sub-tickets that go with it; only <kbd>y</kbd> deletes
+(<kbd>Enter</kbd>, <kbd>n</kbd>, <kbd>Esc</kbd> or a click outside keep it). <kbd>u</kbd> undoes the last change.
 
 In the note editor <kbd>Esc</kbd>, <kbd>Ctrl S</kbd> or <kbd>Alt ⏎</kbd> save, and <kbd>Ctrl G</kbd>
 discards. In the desktop app <kbd>⌘K</kbd>, <kbd>⌘,</kbd>, <kbd>⌘⏎</kbd> and <kbd>⌘S</kbd> are
@@ -220,7 +226,7 @@ tabstage-tui [options]
 Use a terminal with truecolor and a font that has the glyphs `▸ ▾ ◆ ■ □ ✗ ◇ ≡ ▰ ▱` (JetBrains
 Mono, Fira Code, any Nerd Font, Menlo or SF Mono do). Terminal.app, iTerm2, Ghostty and WezTerm
 are the targets. Mouse support and bracketed paste are used when the terminal has them. Copying
-a link with <kbd>y</kbd> needs a clipboard (on Linux, X11 or Wayland).
+with <kbd>y</kbd> or <kbd>Y</kbd> needs a clipboard (on Linux, X11 or Wayland).
 
 ## Develop
 

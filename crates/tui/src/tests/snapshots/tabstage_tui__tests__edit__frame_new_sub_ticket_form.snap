@@ -1,0 +1,34 @@
+---
+source: crates/tui/src/tests/edit.rs
+expression: fixture.screen()
+---
+ tabstage                                                                                        workspace.json · saved
+┌ [1] profiles ──────┬ [2] Trabajo · 23 ──────────────────────────────────────┬ [3] PAY-200 ───────────────────────────┐
+│ ● Trabajo       23 │ ▾ To Do · 1                                            │ Checkout v2                            │
+│ ● Cliente Acme   7 │     ◎ OPS-43 Evaluate Sentry replay                    │ ϟ epic · PAY-200 · in Trabajo          │
+│ ● Personal       6 │ ▾ In Progress · 2                                      │                                        │
+│                    │   ▾ ϟ WEB-100 Onboarding revamp #frontend          0/2 │ status    In Dev                       │
+│                    │     ▾ ▮ WEB-101 Welcome email series 1/2        In STG │ tags      #backend #frontend           │
+│                    │         ✓ WEB-102 Copy in Spanish        Ready to PROD │ link      https://jira.example.com/br… │
+│                    │         ✓ WEB-103 Email templates #frontend            │ opens in  no browser · Trabajo         │
+│                    │       ▮ WEB-106 Progress checklist +1           In Dev │                                        │
+│                    │     ✓┌ new sub-ticket in PAY-200 ───────────────────────────────────┐ts 1/5 ▰▰▱▱▱▱▱▱▱▱          │
+│                    │ ▾ In │ title                                                        │ved cards          In TEST │
+│                    │   ▾ v│ type     ‹ ▮ story ›  ✓ task  ● bug  ◎ spike                 │ple Pay        In Progress │
+│                    │     ▾│ status   ‹ none ›                                            │ad test che…         To Do │
+│                    │      │ tags     none                                                │ouble charg…        In STG │
+│                    │      │ link     https://…  (optional)                               │aluate 3DS2… Ready to PROD │
+│                    │      │ everything can be changed later                              │                           │
+│                    │     ▾│ ↑↓ field · ←→ choose · ⏎ create · Esc cancel                 │                    e edit │
+│                    │      └──────────────────────────────────────────────────────────────┘                           │
+│                    │         ✓ PAY-222 Payment sheet button #frontend +1    │ One-page checkout with saved cards and │
+│                    │         ✓ PAY-223 Domain verificatio… +1         To Do │ Apple Pay.                             │
+│                    │       ✓ PAY-230 Load test checkout +1            To Do │                                        │
+│                    │       🔥 PAY-231 Double charge on re… +2        In STG │ Milestones                             │
+│                    │       ◎ PAY-232 Evaluate 3DS2 provider   Ready to PROD │ ☑ Kickoff with design                  │
+│                    │   ▾ ▮ OPS-40 Migrate CI to new runners #tech debt  0/2 │ ☑ API contract signed off              │
+│                    │       ✓ OPS-41 Cache dependencies +1      Ready to STG │ ☐ Rollout plan for EU                  │
+│                    │       🐞 OPS-42 Flaky e2e on Safari +1         In TEST │ ☐ Load test with QA                    │
+│                    │ ▾ Ready to STG · 1                                     │                                        │
+└────────────────────┴────────────────────────────────────────────────────────┴────────────────────────────────────────┘
+ j/k move  h/l fold  ⏎ open  o open link  s status  m move to  a add  A sub-ticket  / filter  ? help

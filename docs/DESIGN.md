@@ -133,14 +133,16 @@ The status popup (`s`) ends with `+ new status…`, which asks for a name, adds 
 - Width: fits the longest item for lists (at most the screen), 64 cells for prompts and confirmations, 72 for the palette, 112 for help and 100 for Settings. All shrink on small terminals.
 - Lists: `j`/`k` or arrows move, Enter chooses, the item's own key (`1` to `9`, `0` for none) chooses directly, `●` marks the current one.
 - Prompts: `›` caret and one line, pasted text works; Enter saves, Esc cancels; errors appear below in `acc`.
-- Confirmations: only `y` says yes; `[y/N]` is clickable.
+- New-ticket form (`a`, `A`, a lane header's `a`): title `new ticket in <profile>` or `new sub-ticket in <key or title>`, 64 cells wide, five rows (`title`, `type`, `status`, `tags`, `link`), a live line and a keys line. The focused row has the selection background and a bold `main` label. `type` lists only the kinds the place can hold (all five at the top level), the chosen one in `‹ ›` and in its color; `status` shows the chosen status in `‹ ›`, `none` last. The live line says `key PAY-300 · title Checkout v3` when the title has a key, an error in `error` (an invalid link keeps the form open on the link), or `everything can be changed later`. `↑↓` move (wrapping), `←→` cycle or move the cursor, Space/Enter on tags opens the tag list over the form, Enter or `Ctrl S` creates in one undo step, Esc cancels, Tab does nothing; a click focuses a row, picks a type, cycles the status or opens the tags.
+- Confirmations: a dialog with the question (the ticket's kind glyph before its name), what it affects below (for a delete: its sub-tickets, direct children with their own counts, at most 4 lines then `… and N more`), a hint (`u undoes it.`) and `[y] delete  [N] keep` on the last row. The default is no: only `y`/`Y` or a click on `[y] delete` says yes (in `error` for deletions). Enter, `n`, Esc and a click outside keep.
+- Copy list (`y`): one row per detail that has a value (`1` title, `2` key, `3` link, `4` KEY Title, `5` Markdown link, `6` note), each with a dim sample of the text; labels are aligned.
 - Every popup ends with one hint line that never wraps: `j/k move · 1–9 set · 0 clear · Esc close`.
 
 ## Settings
 
 - Two panes in one centered panel: `sections` (numbered 1 to 6) on the left, the selected section's rows on the right. The focused one is drawn in `main`, the selected row uses `sel` or `sel_focus`.
 - `j`/`k` move, `l` or Enter goes into a section, `h` or Esc goes back, Esc in the sections closes, `1` to `6` jump, `g`/`G` first and last. Tab does nothing while Settings is open.
-- Row actions use the popups (prompt, confirm, list); there are no inline forms. The footer line inside the panel is derived from the Settings keymap (`crates/tui/src/settings.rs`) and `?` lists its keys.
+- Row actions use the popups (prompt, confirm, list); the one form is the new-ticket form. The footer line inside the panel is derived from the Settings keymap (`crates/tui/src/settings.rs`) and `?` lists its keys.
 
 ## Footer
 

@@ -9,8 +9,8 @@ use tabstage_core::{Icon, NoteId, ProfileId, StatusId, Target, Ticket, TicketId,
 
 use super::{App, Current, Pane};
 use crate::popup::{
-    self, Choice, Confirm, List, Popup, Prompt, Purpose, next_status_color, next_tag_color,
-    parse_ticket_line,
+    self, Choice, Confirm, ConfirmLine, CopyField, CopyOption, List, Popup, Prompt, Purpose,
+    next_status_color, next_tag_color,
 };
 use crate::tree::{self, Row, RowId};
 use crate::ui;
@@ -51,6 +51,71 @@ fn count_below(ticket: &Ticket) -> usize {
         .iter()
         .map(|child| 1 + count_below(child))
         .sum()
+}
+
+/// How a ticket reads in a question: `PAY-214 Title`, or just the title.
+fn reference(ticket: &Ticket) -> String {
+    match ticket.key.as_deref().filter(|key| !key.is_empty()) {
+        Some(key) => format!("{key} {}", ticket.title),
+        None => ticket.title.clone(),
+    }
+}
+
+fn sub_tickets(count: usize) -> String {
+    if count == 1 {
+        "1 sub-ticket".to_owned()
+    } else {
+        format!("{count} sub-tickets")
+    }
+}
+
+/// Rows of children a delete question lists, with its "… and N more".
+const LISTED_CHILDREN: usize = 4;
+
+pub(crate) fn delete_ticket_question(ticket: &Ticket) -> Confirm {
+    let name = reference(ticket);
+    let mut confirm = Confirm::delete(format!("Delete {name}?"));
+    confirm.head = Some(ConfirmLine {
+        lead: "Delete ".to_owned(),
+        kind: Some(ticket.kind),
+        text: format!("{name}?"),
+        dim: false,
+    });
+    let count = count_below(ticket);
+    if count == 0 {
+        return confirm;
+    }
+    let verb = if count == 1 { "is" } else { "are" };
+    confirm.lines.push(ConfirmLine::plain(format!(
+        "Its {} {verb} deleted with it:",
+        sub_tickets(count)
+    )));
+    let children = &ticket.children;
+    let shown = if children.len() > LISTED_CHILDREN {
+        LISTED_CHILDREN - 1
+    } else {
+        children.len()
+    };
+    for child in &children[..shown] {
+        let below = count_below(child);
+        let mut text = reference(child);
+        if below > 0 {
+            text = format!("{text} ({})", sub_tickets(below));
+        }
+        confirm.lines.push(ConfirmLine {
+            lead: "  ".to_owned(),
+            kind: Some(child.kind),
+            text,
+            dim: false,
+        });
+    }
+    if children.len() > shown {
+        confirm.lines.push(ConfirmLine {
+            lead: "  ".to_owned(),
+            ..ConfirmLine::dim(format!("… and {} more", children.len() - shown))
+        });
+    }
+    confirm
 }
 
 /// Where `a` puts a new ticket or note.
@@ -183,6 +248,12 @@ impl App {
             "link" => self.act_text_field("link"),
             "key" => self.act_text_field("key"),
             "copy" => self.act_copy(),
+            "copyLink" => self.copy_field(CopyField::Link),
+            "copyTitle" => self.copy_field(CopyField::Title),
+            "copyKey" => self.copy_field(CopyField::Key),
+            "copyReference" => self.copy_field(CopyField::Reference),
+            "copyMarkdown" => self.copy_field(CopyField::Markdown),
+            "copyNote" => self.copy_field(CopyField::Note),
             "move" => {
                 if let Some(target) = self.item_or_notice() {
                     let list = popup::move_list(&self.snapshot.workspace, target);
@@ -339,26 +410,47 @@ impl App {
         self.open_prompt(prompt.allow_empty());
     }
 
+    /// `y`: the list of what can be copied from the item.
     fn act_copy(&mut self) {
-        let Some(ticket) = self.ticket_only("link") else {
+        let Some(target) = self.item_or_notice() else {
             return;
         };
-        let url = self
-            .snapshot
-            .workspace
-            .ticket(ticket)
-            .and_then(|found| found.ticket.url.as_ref().map(|url| url.as_str().to_owned()));
-        match url {
-            None => self.notify("No link · L adds one"),
-            Some(url) => {
-                let copied = self.clipboard.copy(&url);
-                self.notify(if copied {
-                    "Link copied"
-                } else {
-                    "Couldn't copy the link"
-                });
-            }
+        let list = popup::copy_list(&self.snapshot.workspace, target);
+        self.popup = Some(Popup::List(list));
+    }
+
+    /// Copies one detail of the current item and says so.
+    fn copy_field(&mut self, field: CopyField) {
+        let Some(target) = self.item_or_notice() else {
+            return;
+        };
+        let options = popup::copy_options(&self.snapshot.workspace, target);
+        match options.into_iter().find(|option| option.field == field) {
+            Some(option) => self.put_on_clipboard(&option),
+            None => self.notify(match field {
+                CopyField::Key => "No key · # adds one",
+                CopyField::Link | CopyField::Markdown => "No link · L adds one",
+                CopyField::Reference => "No key · # adds one",
+                CopyField::Note => "No note",
+                CopyField::Title => "Nothing to copy",
+            }),
         }
+    }
+
+    fn copy_field_of(&mut self, target: Target, field: CopyField) {
+        let options = popup::copy_options(&self.snapshot.workspace, target);
+        if let Some(option) = options.into_iter().find(|option| option.field == field) {
+            self.put_on_clipboard(&option);
+        }
+    }
+
+    fn put_on_clipboard(&mut self, option: &CopyOption) {
+        let copied = self.clipboard.copy(&option.value);
+        self.notify(if copied {
+            format!("Copied {}", option.noun)
+        } else {
+            format!("Couldn't copy the {}", option.noun)
+        });
     }
 
     fn act_delete(&mut self) {
@@ -366,27 +458,17 @@ impl App {
             return;
         };
         let workspace = &self.snapshot.workspace;
-        let message = match target {
-            Target::Ticket(id) => workspace.ticket(id).map(|found| {
-                let ticket = found.ticket;
-                let count = count_below(ticket);
-                let name = ticket.key.as_deref().unwrap_or(&ticket.title);
-                let extra = match count {
-                    0 => String::new(),
-                    1 => " and 1 sub-ticket".to_owned(),
-                    count => format!(" and {count} sub-tickets"),
-                };
-                format!("Delete {name}{extra}?")
-            }),
+        let confirm = match target {
+            Target::Ticket(id) => workspace
+                .ticket(id)
+                .map(|found| delete_ticket_question(found.ticket)),
             Target::Note(id) => workspace
                 .note(id)
-                .map(|(_, note)| format!("Delete {}?", note.title)),
+                .map(|(_, note)| Confirm::delete(format!("Delete note {}?", note.title))),
         };
-        if let Some(message) = message {
-            self.popup = Some(Popup::Confirm(Confirm {
-                message,
-                target: Some(target),
-            }));
+        if let Some(mut confirm) = confirm {
+            confirm.target = Some(target);
+            self.popup = Some(Popup::Confirm(confirm));
         }
     }
 
@@ -464,10 +546,7 @@ impl App {
             }
         };
         match plan {
-            Some(Add::Ticket { place, status }) => self.open_prompt(
-                Prompt::new("new ticket", "", Purpose::AddTicket { place, status })
-                    .placeholder("PAY-214 Title, or just a title"),
-            ),
+            Some(Add::Ticket { place, status }) => self.open_ticket_form(place, status),
             Some(Add::Note(profile)) => self.open_new_note(profile),
             None => {}
         }
@@ -493,17 +572,7 @@ impl App {
             self.notify(format!("A {kind} can't hold sub-tickets"));
             return;
         }
-        self.open_prompt(
-            Prompt::new(
-                "new sub-ticket",
-                "",
-                Purpose::AddTicket {
-                    place: TicketPlace::Ticket(ticket),
-                    status: None,
-                },
-            )
-            .placeholder("PAY-214 Title, or just a title"),
-        );
+        self.open_ticket_form(TicketPlace::Ticket(ticket), None);
     }
 
     fn undo<S: System>(&mut self, service: &mut AppService<S>) {
@@ -592,9 +661,10 @@ impl App {
         match popup {
             Popup::List(list) => self.list_key(list, key, service),
             Popup::Prompt(prompt) => self.prompt_key(prompt, key, service),
+            Popup::Form(form) => self.form_key(*form, key, service),
             Popup::Palette(palette) => self.palette_key(palette, key, service),
             Popup::Confirm(confirm) => match key.code {
-                KeyCode::Char('y') if no_modifiers(key) => {
+                KeyCode::Char('y' | 'Y') if no_modifiers(key) => {
                     if let Some(target) = confirm.target {
                         self.confirmed(target, service);
                     }
@@ -752,6 +822,7 @@ impl App {
                 Prompt::new("icon", "", Purpose::IconText(subject))
                     .placeholder("1 to 3 characters"),
             ),
+            (Choice::Copy(field), _) => self.copy_field_of(subject, field),
             (Choice::Place(place), _) => self.move_to(subject, place, service),
             (Choice::Link(link), _) => self.follow(link, service),
             _ => {}
@@ -823,20 +894,6 @@ impl App {
                     url: text.to_owned(),
                 };
                 self.commit(service, command, true)?;
-            }
-            Purpose::AddTicket { place, status } => {
-                let id = TicketId::new();
-                let (key, title) = parse_ticket_line(text);
-                let command = Command::AddTicket {
-                    id: Some(id),
-                    place: *place,
-                    title,
-                    key,
-                    status: *status,
-                    kind: None,
-                };
-                self.commit(service, command, true)?;
-                self.reveal(Target::Ticket(id), Pane::Tickets);
             }
             Purpose::AddNote(profile) => {
                 let id = NoteId::new();
@@ -913,7 +970,8 @@ impl App {
         if self.settings_paste(text) {
             return;
         }
-        if let Some(Popup::Prompt(prompt)) = &mut self.popup {
+        if self.form_paste(text) {
+        } else if let Some(Popup::Prompt(prompt)) = &mut self.popup {
             prompt.editor.insert_str(text);
             prompt.error.clear();
         } else if let Some(edit) = &mut self.editing {
@@ -937,6 +995,7 @@ impl App {
     ) {
         let area = ui::popup::area(&popup, self.size);
         match (event.kind, popup) {
+            (_, Popup::Form(form)) => self.form_mouse(*form, event),
             (MouseEventKind::Down(MouseButton::Left), popup) => {
                 if !area.contains((event.column, event.row).into()) {
                     return;

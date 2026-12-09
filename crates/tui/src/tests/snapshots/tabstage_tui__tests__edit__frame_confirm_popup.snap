@@ -12,16 +12,16 @@ expression: fixture.screen()
 │                    │         ✓ WEB-102 Copy in Spanish        Ready to PROD │ link      https://jira.example.com/br… │
 │                    │         ✓ WEB-103 Email templates #frontend            │ opens in  no browser · Trabajo         │
 │                    │       ▮ WEB-106 Progress checklist +1           In Dev │                                        │
-│                    │     ✓ DATA-7 Weekly revenue export #data               │ ── sub-tickets 1/3 ▰▰▰▱▱▱▱▱▱▱          │
-│                    │ ▾ In Dev · 2                                           │ ✓ PAY-211 Tokenize card… Ready to PROD │
-│                    │   ▾ v2 PAY-200 Checkout v2 #backend #frontend      1/5 │ ✓ PAY-212 Card list UI         In TEST │
-│                    │     ▾┌ confirm ─────────────────────────────────────────────────────┐pired cards…        In Dev │
-│                    │      │ Delete PAY-210 and 3 sub-tickets? [y/N]                      │                           │
-│                    │      └──────────────────────────────────────────────────────────────┘                    e edit │
-│                    │         ● PAY-213 Expired cards are … +2        In Dev │ Tokenize with the PSP, never store the │
-│                    │     ▾ ▮ PAY-220 Apple Pay #mobile    0/3   In Progress │ PAN.                                   │
-│                    │         ✓ PAY-221 Merchant ID setup +1    Ready to STG │                                        │
-│                    │         ✓ PAY-222 Payment sheet button #frontend +1    │ ☑ API endpoints                        │
+│                    │     ✓┌ confirm ─────────────────────────────────────────────────────┐ts 1/3 ▰▰▰▱▱▱▱▱▱▱          │
+│                    │ ▾ In │ Delete ▮ PAY-210 Saved cards?                                │kenize card… Ready to PROD │
+│                    │   ▾ v│                                                              │rd list UI         In TEST │
+│                    │     ▾│ Its 3 sub-tickets are deleted with it:                       │pired cards…        In Dev │
+│                    │      │   ✓ PAY-211 Tokenize card on save                            │                           │
+│                    │      │   ✓ PAY-212 Card list UI                                     │                    e edit │
+│                    │      │   ● PAY-213 Expired cards are still shown in the list after… │h the PSP, never store the │
+│                    │     ▾│                                                              │                           │
+│                    │      │ u undoes it.                            [y] delete  [N] keep │                           │
+│                    │      └──────────────────────────────────────────────────────────────┘nts                        │
 │                    │         ✓ PAY-223 Domain verificatio… +1         To Do │ ☐ UI review with Ana                   │
 │                    │       ✓ PAY-230 Load test checkout +1            To Do │                                        │
 │                    │       🔥 PAY-231 Double charge on re… +2        In STG │ ── mentioned in                        │

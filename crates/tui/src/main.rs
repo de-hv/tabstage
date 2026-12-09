@@ -4,6 +4,7 @@
 mod app;
 mod clipboard;
 mod editor;
+mod form;
 mod keymap;
 mod layout;
 mod lock;

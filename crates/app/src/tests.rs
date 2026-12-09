@@ -159,6 +159,8 @@ fn add_ticket_in(
             key: None,
             status: None,
             kind: None,
+            tags: Vec::new(),
+            url: None,
         })
         .expect("add ticket");
     ticket_named(service, title)
@@ -1044,6 +1046,8 @@ fn a_ticket_can_be_added_with_the_id_and_key_the_ui_chose() {
         key: Some("CAR-6210".into()),
         status: None,
         kind: None,
+        tags: Vec::new(),
+        url: None,
     };
 
     service.apply(add()).expect("add");
@@ -1132,6 +1136,8 @@ fn overlapping(service: &mut AppService<FakeSystem>) -> ProfileId {
             key: None,
             status: None,
             kind: None,
+            tags: Vec::new(),
+            url: None,
         },
     ] {
         service.apply(command).expect("setup");
@@ -1284,6 +1290,8 @@ fn an_id_already_here_is_kept_as_it_is_and_only_new_children_come_in() {
             key: None,
             status: None,
             kind: None,
+            tags: Vec::new(),
+            url: None,
         })
         .expect("mine");
 
@@ -1409,5 +1417,38 @@ fn opening_another_file_upgrades_it_on_save_and_keeps_the_original() {
     assert_eq!(
         reloaded.workspace.profiles()[0].notes.len(),
         source_workspace().profiles()[0].notes.len() + 1
+    );
+}
+
+#[test]
+fn add_ticket_carries_kind_tags_and_link_and_fails_whole() {
+    let fixture = Fixture::new();
+    let mut service = fixture.start(FakeSystem::new(None));
+    let profile = first_profile(&service);
+    service.apply(tag_cmd("urgent", None)).expect("tag");
+    let tag = service.document.workspace.tags()[0].id;
+    let add = |url: &str| Command::AddTicket {
+        id: None,
+        place: TicketPlace::Profile(profile),
+        title: "Full".into(),
+        key: Some("PAY-1".into()),
+        status: None,
+        kind: Some(TicketKind::Bug),
+        tags: vec![tag],
+        url: Some(url.into()),
+    };
+
+    let before = service.document.workspace.clone();
+    assert!(service.apply(add("nope")).is_err());
+    assert_eq!(service.document.workspace, before, "nothing half added");
+
+    service.apply(add("https://example.com/x")).expect("add");
+    let id = ticket_named(&service, "Full");
+    let found = service.document.workspace.ticket(id).expect("ticket");
+    assert_eq!(found.ticket.kind, TicketKind::Bug);
+    assert_eq!(found.ticket.tags, [tag]);
+    assert_eq!(
+        found.ticket.url.as_ref().map(TabUrl::as_str),
+        Some("https://example.com/x")
     );
 }

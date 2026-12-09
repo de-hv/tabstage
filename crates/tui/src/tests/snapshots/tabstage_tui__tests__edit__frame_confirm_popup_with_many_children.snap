@@ -11,17 +11,17 @@ expression: fixture.screen()
 │                    │     ▾ ▮ WEB-101 Welcome email series 1/2        In STG │ tags      none                         │
 │                    │         ✓ WEB-102 Copy in Spanish        Ready to PROD │ link      https://jira.example.com/br… │
 │                    │         ✓ WEB-103 Email templates #frontend            │ opens in  no browser · Trabajo         │
-│                    │       ▮ WEB-106 Progress checklist +1           In Dev │                                        │
-│                    │     ✓ DATA-7 Weekly revenue export #data               │ ── note                         e edit │
-│                    │ ▾ In Dev · 2                                           │ Compare with LogRocket. Timebox: 2     │
-│                    │   ▾ v2 PAY-200 Checkout v2 #backend #frontend      1/5 │ days.                                  │
-│                    │     ▾┌ new ticket ──────────────────────────────────────────────────┐                           │
-│                    │      │ › PAY-214 Title, or just a title                             │                           │
-│                    │      │ Enter saves · Esc cancels                                    │                           │
-│                    │      └──────────────────────────────────────────────────────────────┘                           │
-│                    │     ▾ ▮ PAY-220 Apple Pay #mobile    0/3   In Progress │                                        │
-│                    │         ✓ PAY-221 Merchant ID setup +1    Ready to STG │                                        │
-│                    │         ✓ PAY-222 Payment sheet button #frontend +1    │                                        │
+│                    │       ▮ WEB-106┌ confirm ────────────────────────────────┐                                      │
+│                    │     ✓ DATA-7 We│ Delete ϟ PAY-200 Checkout v2?           │─ note                         e edit │
+│                    │ ▾ In Dev · 2   │                                         │ompare with LogRocket. Timebox: 2     │
+│                    │   ▾ v2 PAY-200 │ Its 24 sub-tickets are deleted with it: │ays.                                  │
+│                    │     ▾ ▮ PAY-210│   ▮ PAY-210 Saved cards (3 sub-tickets) │                                      │
+│                    │         ✓ PAY-2│   ▮ PAY-210 Saved cards (3 sub-tickets) │                                      │
+│                    │         ✓ PAY-2│   ▮ PAY-210 Saved cards (3 sub-tickets) │                                      │
+│                    │         ● PAY-2│   … and 3 more                          │                                      │
+│                    │     ▾ ▮ PAY-220│                                         │                                      │
+│                    │         ✓ PAY-2│ u undoes it.       [y] delete  [N] keep │                                      │
+│                    │         ✓ PAY-2└─────────────────────────────────────────┘                                      │
 │                    │         ✓ PAY-223 Domain verificatio… +1         To Do │                                        │
 │                    │       ✓ PAY-230 Load test checkout +1            To Do │                                        │
 │                    │       🔥 PAY-231 Double charge on re… +2        In STG │                                        │

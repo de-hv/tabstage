@@ -683,6 +683,7 @@ fn footer_hints_follow_the_pane_and_the_lane_header() {
             "t tags",
             "e edit note",
             "L link",
+            "y copy",
             "? help"
         ]
     );
@@ -740,6 +741,7 @@ fn every_action_of_the_original_keymap_is_in_the_table() {
         "link",
         "key",
         "copy",
+        "copyLink",
         "profileNew",
         "profileRename",
         "profileDelete",

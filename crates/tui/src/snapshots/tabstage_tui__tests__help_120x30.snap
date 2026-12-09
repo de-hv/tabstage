@@ -6,8 +6,8 @@ expression: fixture.screen()
 ┌ [1] profiles ──────┬ [2] Trabajo · 23 ──────────────────────────────────────┬ [3] OPS-43 ────────────────────────────┐
 │ ● ┌ keys ────────────────────────────────────────────────────────────────────────────────────────────────────────┐   │
 │ ● │ Ticket types                                           Create                                                │   │
-│ ● │ ϟ epic   holds stories, tasks, bugs, spikes            Add ticket or note beside                          a  │   │
-│   │ ▮ story  holds tasks, bugs, spikes                     Add sub-ticket                                     A  │   │
+│ ● │ ϟ epic   holds stories, tasks, bugs, spikes            New ticket or note beside                          a  │   │
+│   │ ▮ story  holds tasks, bugs, spikes                     New sub-ticket                                     A  │   │
 │   │ ✓ task   holds nothing                                 New status                                         S  │   │
 │   │ ● bug    holds nothing                                 New note                                           n  │r… │
 │   │ ◎ spike  holds nothing                                 Undo                                               u  │   │

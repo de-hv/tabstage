@@ -6,8 +6,9 @@ use std::rc::Rc;
 use tabstage_core::{Icon, Ticket, TicketKind, Workspace};
 
 use super::*;
+use crate::app::delete_ticket_question;
 use crate::clipboard::Clipboard;
-use crate::popup::{Choice, List, Popup, Prompt};
+use crate::popup::{Choice, Confirm, List, Popup, Prompt};
 
 impl Fixture {
     /// What the service has saved.
@@ -41,6 +42,13 @@ impl Fixture {
         match &self.app.popup {
             Some(Popup::List(list)) => list,
             other => panic!("expected a list, found {other:?}"),
+        }
+    }
+
+    pub(super) fn form(&self) -> &crate::form::TicketForm {
+        match &self.app.popup {
+            Some(Popup::Form(form)) => form,
+            other => panic!("expected the new ticket form, found {other:?}"),
         }
     }
 
@@ -439,16 +447,23 @@ fn d_asks_first_and_only_y_deletes_with_the_sub_tickets() {
     let Some(Popup::Confirm(confirm)) = &fixture.app.popup else {
         panic!("a question");
     };
-    assert_eq!(confirm.message, "Delete PAY-210 and 3 sub-tickets?");
+    assert_eq!(confirm.message, "Delete PAY-210 Saved cards?");
+    assert_eq!(
+        confirm.lines[0].text,
+        "Its 3 sub-tickets are deleted with it:"
+    );
     fixture.press(KeyCode::Char('x'));
     assert!(fixture.app.popup.is_some(), "other keys do not answer");
     fixture.press(KeyCode::Char('N'));
     assert!(fixture.app.popup.is_none());
     assert!(fixture.saved().ticket(fixture.ticket("PAY-210")).is_some());
 
-    fixture.press(KeyCode::Char('d'));
-    fixture.press(KeyCode::Enter);
-    assert!(fixture.saved().ticket(fixture.ticket("PAY-210")).is_some());
+    for key in [KeyCode::Enter, KeyCode::Char('n'), KeyCode::Esc] {
+        fixture.press(KeyCode::Char('d'));
+        fixture.press(key);
+        assert!(fixture.app.popup.is_none());
+        assert!(fixture.saved().ticket(fixture.ticket("PAY-210")).is_some());
+    }
 
     let id = fixture.ticket("PAY-210");
     let child = fixture.ticket("PAY-211");
@@ -458,6 +473,79 @@ fn d_asks_first_and_only_y_deletes_with_the_sub_tickets() {
     assert!(fixture.saved().ticket(child).is_none());
     assert_eq!(fixture.app.notice.as_deref(), Some("Deleted · u to undo"));
     assert_eq!(fixture.selected_title(), "Apple Pay");
+
+    fixture.press(KeyCode::Char('u'));
+    assert!(fixture.saved().ticket(id).is_some());
+    assert!(fixture.saved().ticket(child).is_some());
+}
+
+#[test]
+fn the_delete_and_backspace_keys_open_the_question_too() {
+    for key in [KeyCode::Delete, KeyCode::Backspace] {
+        let mut fixture = Fixture::new(120, 30);
+        fixture.select("PAY-230");
+        fixture.press(key);
+        assert!(matches!(fixture.app.popup, Some(Popup::Confirm(_))));
+    }
+}
+
+#[test]
+fn clicking_outside_the_question_keeps_the_ticket() {
+    let mut fixture = Fixture::new(120, 30);
+    fixture.select("PAY-230");
+    fixture.press(KeyCode::Char('d'));
+    fixture.click(0, 0);
+    assert!(fixture.app.popup.is_none());
+    assert!(fixture.saved().ticket(fixture.ticket("PAY-230")).is_some());
+}
+
+fn question_with_children(more: usize) -> Confirm {
+    let fixture = Fixture::new(120, 30);
+    let mut epic = fixture
+        .saved()
+        .ticket(fixture.ticket("PAY-200"))
+        .expect("epic")
+        .ticket
+        .clone();
+    let extra = epic.children[0].clone();
+    epic.children.truncate(1);
+    for _ in 0..more {
+        epic.children.push(extra.clone());
+    }
+    delete_ticket_question(&epic)
+}
+
+#[test]
+fn the_question_lists_up_to_four_children_and_counts_the_rest() {
+    let few = question_with_children(2);
+    assert_eq!(few.lines.len(), 1 + 3);
+    let many = question_with_children(5);
+    assert_eq!(many.lines.len(), 1 + 4);
+    assert_eq!(many.lines[4].text, "… and 3 more");
+}
+
+#[test]
+fn frame_confirm_popup_with_many_children() {
+    let mut fixture = Fixture::new(120, 30);
+    let question = question_with_children(5);
+    fixture.app.popup = Some(Popup::Confirm(question));
+    insta::assert_snapshot!(fixture.screen());
+}
+
+#[test]
+fn frame_confirm_popup_without_children() {
+    let mut fixture = Fixture::new(120, 30);
+    fixture.select("PAY-230");
+    fixture.press(KeyCode::Char('d'));
+    insta::assert_snapshot!(fixture.screen());
+}
+
+#[test]
+fn frame_confirm_popup_for_a_note() {
+    let mut fixture = Fixture::new(120, 30);
+    fixture.press(KeyCode::Char('G'));
+    fixture.press(KeyCode::Char('d'));
+    insta::assert_snapshot!(fixture.screen());
 }
 
 #[test]
@@ -468,7 +556,8 @@ fn d_on_a_note_and_a_leaf_words_the_question_plainly() {
     let Some(Popup::Confirm(confirm)) = &fixture.app.popup else {
         panic!("a question");
     };
-    assert_eq!(confirm.message, "Delete PAY-230?");
+    assert_eq!(confirm.message, "Delete PAY-230 Load test checkout?");
+    assert!(confirm.lines.is_empty());
     fixture.press(KeyCode::Esc);
     fixture.press(KeyCode::Char('G'));
     fixture.press(KeyCode::Char('d'));
@@ -550,7 +639,7 @@ fn a_on_a_lane_header_adds_a_ticket_with_that_status() {
     fixture.press(KeyCode::Char('g'));
     assert!(fixture.app.on_lane());
     fixture.press(KeyCode::Char('a'));
-    assert_eq!(fixture.prompt().title, "new ticket");
+    assert_eq!(fixture.form().heading, "new ticket in Trabajo");
     fixture.submit("Something new");
     let id = fixture.by_title("Something new");
     let saved = fixture.saved();
@@ -629,7 +718,7 @@ fn capital_a_adds_the_default_kind_of_the_parent() {
     let mut fixture = Fixture::new(120, 30);
     fixture.select("PAY-200");
     fixture.press(KeyCode::Char('A'));
-    assert_eq!(fixture.prompt().title, "new sub-ticket");
+    assert_eq!(fixture.form().heading, "new sub-ticket in PAY-200");
     fixture.submit("A story");
     assert_eq!(
         fixture.data("PAY-200").children.last().map(|c| c.kind),
@@ -679,21 +768,104 @@ fn n_adds_a_note_to_the_current_profile() {
 
 // ---- copy, open ------------------------------------------------------
 
-#[test]
-fn y_copies_the_link_or_says_it_could_not() {
-    let mut fixture = Fixture::new(120, 30);
+fn recording(fixture: &mut Fixture) -> Recorder {
     let recorder = Recorder {
         works: true,
         ..Recorder::default()
     };
     fixture.app.clipboard = Box::new(recorder.clone());
+    recorder
+}
+
+#[test]
+fn y_lists_what_can_be_copied_and_hides_what_is_missing() {
+    let mut fixture = Fixture::new(120, 30);
     fixture.select("PAY-230");
     fixture.press(KeyCode::Char('y'));
-    assert_eq!(fixture.app.notice.as_deref(), Some("Link copied"));
+    let labels = fixture.labels();
+    assert_eq!(
+        &labels[..5],
+        ["title", "key", "link", "KEY Title", "Markdown link"]
+    );
+    assert!(fixture.list().items[0].preview.as_deref() == Some("Load test checkout"));
+    insta::assert_snapshot!(fixture.screen());
+    fixture.press(KeyCode::Esc);
+
+    fixture.press(KeyCode::Char('['));
+    let passport = fixture.by_title("Renew passport");
+    fixture.app.select(RowId::Ticket(passport));
+    fixture.press(KeyCode::Char('y'));
+    assert_eq!(fixture.labels(), ["title"]);
+}
+
+#[test]
+fn every_copy_choice_puts_its_text_on_the_clipboard() {
+    let expected = [
+        ('1', "Load test checkout", "Copied title"),
+        ('2', "PAY-230", "Copied key"),
+        ('4', "PAY-230 Load test checkout", "Copied key and title"),
+    ];
+    for (digit, text, notice) in expected {
+        let mut fixture = Fixture::new(120, 30);
+        let recorder = recording(&mut fixture);
+        fixture.select("PAY-230");
+        fixture.press(KeyCode::Char('y'));
+        fixture.press(KeyCode::Char(digit));
+        assert_eq!(recorder.copied.borrow().as_slice(), [text]);
+        assert_eq!(fixture.app.notice.as_deref(), Some(notice));
+        assert!(fixture.app.popup.is_none());
+    }
+
+    let mut fixture = Fixture::new(120, 30);
+    let recorder = recording(&mut fixture);
+    fixture.select("PAY-230");
+    let url = fixture
+        .data("PAY-230")
+        .url
+        .expect("link")
+        .as_str()
+        .to_owned();
+    fixture.press(KeyCode::Char('y'));
+    fixture.press(KeyCode::Char('3'));
+    assert_eq!(fixture.app.notice.as_deref(), Some("Copied link"));
+    fixture.press(KeyCode::Char('y'));
+    fixture.press(KeyCode::Char('5'));
+    assert_eq!(fixture.app.notice.as_deref(), Some("Copied Markdown link"));
+    let copied = recorder.copied.borrow();
+    assert_eq!(copied[0], url);
+    assert_eq!(copied[1], format!("[PAY-230 Load test checkout]({url})"));
+}
+
+#[test]
+fn copying_the_note_of_a_ticket_and_the_body_of_a_note() {
+    let mut fixture = Fixture::new(120, 30);
+    let recorder = recording(&mut fixture);
+    fixture.select("PAY-200");
+    let note = fixture.data("PAY-200").note;
+    fixture.press(KeyCode::Char('y'));
+    if let Some(note) = note {
+        fixture.press(KeyCode::Char('6'));
+        assert_eq!(recorder.copied.borrow()[0], note);
+    }
+    fixture.press(KeyCode::Esc);
+    fixture.press(KeyCode::Char('G'));
+    fixture.press(KeyCode::Char('y'));
+    assert_eq!(fixture.labels()[0], "title");
+    fixture.press(KeyCode::Enter);
+    assert_eq!(fixture.app.notice.as_deref(), Some("Copied title"));
+}
+
+#[test]
+fn capital_y_copies_the_link_or_says_it_could_not() {
+    let mut fixture = Fixture::new(120, 30);
+    let recorder = recording(&mut fixture);
+    fixture.select("PAY-230");
+    fixture.press(KeyCode::Char('Y'));
+    assert_eq!(fixture.app.notice.as_deref(), Some("Copied link"));
     assert_eq!(recorder.copied.borrow().len(), 1);
 
     fixture.app.clipboard = Box::new(Recorder::default());
-    fixture.press(KeyCode::Char('y'));
+    fixture.press(KeyCode::Char('Y'));
     assert_eq!(
         fixture.app.notice.as_deref(),
         Some("Couldn't copy the link")
@@ -702,7 +874,7 @@ fn y_copies_the_link_or_says_it_could_not() {
     fixture.press(KeyCode::Char('['));
     let passport = fixture.by_title("Renew passport");
     fixture.app.select(RowId::Ticket(passport));
-    fixture.press(KeyCode::Char('y'));
+    fixture.press(KeyCode::Char('Y'));
     assert_eq!(fixture.app.notice.as_deref(), Some("No link · L adds one"));
 }
 
@@ -924,12 +1096,10 @@ fn clicking_the_yes_of_a_question_confirms_it() {
     fixture.press(KeyCode::Char('d'));
     let area = popup_area(&fixture);
     fixture.click(area.x + 2, area.y + 1);
-    assert!(fixture.app.popup.is_some(), "only the [y/N] answers");
-    let Some(Popup::Confirm(confirm)) = &fixture.app.popup else {
-        panic!("a question");
-    };
-    let end = area.x + 2 + u16::try_from(confirm.message.chars().count()).expect("fits") + 1;
-    fixture.click(end + 1, area.y + 1);
+    assert!(fixture.app.popup.is_some(), "only the [y] delete answers");
+    fixture.click(area.right() - 4, area.bottom() - 2);
+    assert!(fixture.app.popup.is_some(), "[N] keep is not the answer");
+    fixture.click(area.right() - 21 + 1, area.bottom() - 2);
     assert!(fixture.saved().ticket(fixture.ticket("PAY-210")).is_some());
     assert!(fixture.app.popup.is_none());
     assert!(
@@ -1001,8 +1171,253 @@ fn frame_prompt_with_an_error() {
 }
 
 #[test]
-fn frame_new_ticket_prompt_with_placeholder() {
+fn frame_new_ticket_form() {
     let mut fixture = Fixture::new(120, 30);
+    fixture.press(KeyCode::Char('g'));
     fixture.press(KeyCode::Char('a'));
+    fixture.type_text("PAY-300 Checkout v3");
     insta::assert_snapshot!(fixture.screen());
+}
+
+#[test]
+fn frame_new_sub_ticket_form() {
+    let mut fixture = Fixture::new(120, 30);
+    fixture.select("PAY-200");
+    fixture.press(KeyCode::Char('A'));
+    insta::assert_snapshot!(fixture.screen());
+}
+
+// ---- the new ticket form ----------------------------------------------------
+
+use crate::form::{Field, Over};
+
+fn status_name(fixture: &Fixture) -> Option<String> {
+    let form = fixture.form();
+    let saved = fixture.saved();
+    form.status_value()
+        .and_then(|id| saved.status(id))
+        .map(|status| status.name.clone())
+}
+
+#[test]
+fn the_form_starts_with_the_kind_and_status_a_and_capital_a_default_to() {
+    let mut fixture = Fixture::new(120, 30);
+    fixture.select("PAY-200");
+    fixture.press(KeyCode::Char('a'));
+    assert_eq!(fixture.form().kind_value(), TicketKind::Story);
+    assert_eq!(fixture.form().kinds.len(), 5, "any kind at the top level");
+    assert_eq!(status_name(&fixture).as_deref(), Some("In Dev"));
+    fixture.press(KeyCode::Esc);
+
+    fixture.press(KeyCode::Char('g'));
+    fixture.press(KeyCode::Char('a'));
+    assert_eq!(status_name(&fixture).as_deref(), Some("To Do"));
+    fixture.press(KeyCode::Esc);
+
+    fixture.select("PAY-230");
+    fixture.press(KeyCode::Char('a'));
+    assert_eq!(fixture.form().heading, "new sub-ticket in PAY-200");
+    assert_eq!(fixture.form().kinds.len(), 4, "siblings fit the parent");
+    assert_eq!(status_name(&fixture), None);
+    fixture.press(KeyCode::Esc);
+
+    fixture.select("PAY-200");
+    fixture.press(KeyCode::Char('A'));
+    assert_eq!(fixture.form().kind_value(), TicketKind::Story);
+    assert_eq!(
+        fixture.form().kinds,
+        [
+            TicketKind::Story,
+            TicketKind::Task,
+            TicketKind::Bug,
+            TicketKind::Spike
+        ]
+    );
+    assert_eq!(status_name(&fixture), None, "sub-tickets start with none");
+    fixture.press(KeyCode::Esc);
+
+    fixture.select("PAY-210");
+    fixture.press(KeyCode::Char('A'));
+    assert_eq!(fixture.form().kind_value(), TicketKind::Task);
+    assert_eq!(
+        fixture.form().kinds,
+        [TicketKind::Task, TicketKind::Bug, TicketKind::Spike]
+    );
+}
+
+#[test]
+fn arrows_move_between_fields_and_cycle_choices_and_tab_does_nothing() {
+    let mut fixture = Fixture::new(120, 30);
+    fixture.select("PAY-200");
+    fixture.press(KeyCode::Char('A'));
+    assert_eq!(fixture.form().field, Field::Title);
+    fixture.press(KeyCode::Up);
+    assert_eq!(fixture.form().field, Field::Link, "wraps to the last");
+    fixture.press(KeyCode::Down);
+    fixture.press(KeyCode::Tab);
+    assert_eq!(fixture.form().field, Field::Title);
+    fixture.press(KeyCode::Down);
+    assert_eq!(fixture.form().field, Field::Kind);
+    fixture.press(KeyCode::Right);
+    assert_eq!(fixture.form().kind_value(), TicketKind::Task);
+    fixture.press(KeyCode::Left);
+    fixture.press(KeyCode::Left);
+    assert_eq!(fixture.form().kind_value(), TicketKind::Spike, "wraps");
+    fixture.press(KeyCode::Down);
+    fixture.press(KeyCode::Right);
+    assert_eq!(status_name(&fixture).as_deref(), Some("To Do"));
+    fixture.press(KeyCode::Left);
+    assert_eq!(status_name(&fixture), None, "none comes last");
+    fixture.press(KeyCode::Up);
+    fixture.press(KeyCode::Up);
+    fixture.type_text("ab");
+    fixture.press(KeyCode::Left);
+    fixture.type_text("X");
+    assert_eq!(
+        fixture.form().title.text(),
+        "aXb",
+        "arrows move the cursor in text"
+    );
+}
+
+#[test]
+fn enter_creates_with_every_field_as_one_undo_step() {
+    let mut fixture = Fixture::new(120, 30);
+    let original = fixture.saved();
+    fixture.select("PAY-200");
+    fixture.press(KeyCode::Char('A'));
+    fixture.type_text("PAY-300 Checkout v3");
+    fixture.press(KeyCode::Down);
+    fixture.press(KeyCode::Right);
+    fixture.press(KeyCode::Down);
+    fixture.press(KeyCode::Right);
+    fixture.press(KeyCode::Down);
+    fixture.press(KeyCode::Char(' '));
+    assert!(matches!(fixture.form().over, Some(Over::Tags(_))));
+    fixture.press(KeyCode::Char('1'));
+    fixture.press(KeyCode::Enter);
+    assert!(fixture.form().over.is_none());
+    fixture.press(KeyCode::Down);
+    fixture.type_text("https://example.com/x");
+    fixture.press(KeyCode::Enter);
+    assert!(fixture.app.popup.is_none());
+
+    let ticket = fixture.data("PAY-300");
+    assert_eq!(ticket.title, "Checkout v3");
+    assert_eq!(ticket.kind, TicketKind::Task);
+    assert_eq!(ticket.tags.len(), 1);
+    assert_eq!(
+        ticket.url.as_ref().map(|url| url.as_str()),
+        Some("https://example.com/x")
+    );
+    assert!(ticket.status.is_some());
+    assert_eq!(fixture.selected_title(), "Checkout v3");
+
+    fixture.press(KeyCode::Char('u'));
+    assert_eq!(fixture.saved(), original);
+}
+
+#[test]
+fn a_new_tag_is_created_from_the_form_and_chosen() {
+    let mut fixture = Fixture::new(120, 30);
+    fixture.select("PAY-230");
+    fixture.press(KeyCode::Char('a'));
+    fixture.type_text("Tagged");
+    for _ in 0..3 {
+        fixture.press(KeyCode::Down);
+    }
+    fixture.press(KeyCode::Enter);
+    fixture.press(KeyCode::Char('n'));
+    fixture.type_text("fresh");
+    fixture.press(KeyCode::Enter);
+    fixture.press(KeyCode::Esc);
+    assert_eq!(fixture.form().tags.len(), 1);
+    for _ in 0..3 {
+        fixture.press(KeyCode::Up);
+    }
+    fixture.press(KeyCode::Enter);
+    let saved = fixture.saved();
+    let ticket = saved
+        .ticket(fixture.by_title("Tagged"))
+        .expect("ticket")
+        .ticket
+        .clone();
+    let names: Vec<_> = ticket
+        .tags
+        .iter()
+        .filter_map(|id| saved.tag(*id))
+        .map(|tag| tag.name.as_str())
+        .collect();
+    assert_eq!(names, ["fresh"]);
+}
+
+#[test]
+fn an_invalid_link_keeps_the_form_open_with_the_error() {
+    let mut fixture = Fixture::new(120, 30);
+    let original = fixture.saved();
+    fixture.select("PAY-230");
+    fixture.press(KeyCode::Char('a'));
+    fixture.type_text("With link");
+    fixture.press(KeyCode::Up);
+    fixture.type_text("nope");
+    fixture.press(KeyCode::Enter);
+    assert_eq!(fixture.form().field, Field::Link);
+    assert_eq!(
+        fixture.form().error,
+        "Enter an address that starts with http:// or https://"
+    );
+    assert_eq!(fixture.saved(), original, "nothing was created");
+    insta::assert_snapshot!(fixture.screen());
+    fixture.ctrl('u');
+    fixture.type_text("https://example.com");
+    fixture.press(KeyCode::Enter);
+    assert!(fixture.app.popup.is_none());
+    assert!(fixture.data("PAY-230").url.is_some());
+}
+
+#[test]
+fn an_empty_title_is_not_created_and_esc_cancels() {
+    let mut fixture = Fixture::new(120, 30);
+    let original = fixture.saved();
+    fixture.select("PAY-230");
+    fixture.press(KeyCode::Char('a'));
+    fixture.press(KeyCode::Enter);
+    assert_eq!(fixture.form().error, "Give it a title");
+    fixture.type_text("typed");
+    fixture.press(KeyCode::Esc);
+    assert!(fixture.app.popup.is_none());
+    assert_eq!(fixture.saved(), original);
+}
+
+#[test]
+fn clicking_a_type_picks_it_and_a_field_focuses_it() {
+    let mut fixture = Fixture::new(120, 30);
+    fixture.select("PAY-230");
+    fixture.press(KeyCode::Char('a'));
+    let area = ui::form::area(fixture.app.size);
+    let spans = ui::form::kind_spans(fixture.form());
+    let bug = fixture
+        .form()
+        .kinds
+        .iter()
+        .position(|kind| *kind == TicketKind::Bug)
+        .expect("bug");
+    let column = area.x + 1 + u16::try_from(spans[bug].0 + 1).expect("fits");
+    fixture.click(column, area.y + 2);
+    assert_eq!(fixture.form().kind_value(), TicketKind::Bug);
+    assert_eq!(fixture.form().field, Field::Kind);
+    fixture.click(area.x + 5, area.y + 5);
+    assert_eq!(fixture.form().field, Field::Link);
+}
+
+#[test]
+fn ctrl_s_creates_from_any_field() {
+    let mut fixture = Fixture::new(120, 30);
+    fixture.select("PAY-230");
+    fixture.press(KeyCode::Char('a'));
+    fixture.type_text("Quick");
+    fixture.press(KeyCode::Down);
+    fixture.ctrl('s');
+    assert!(fixture.app.popup.is_none());
+    assert_eq!(fixture.selected_title(), "Quick");
 }

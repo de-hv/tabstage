@@ -42,11 +42,12 @@ fn prompt(title: &str, initial: &str, placeholder: &str) -> Popup {
     Popup::Prompt(Prompt::new(title, initial, Purpose::Settings).placeholder(placeholder))
 }
 
-fn confirm(message: String) -> Popup {
-    Popup::Confirm(Confirm {
-        message,
-        target: None,
-    })
+fn confirm(message: String, yes: &'static str) -> Popup {
+    Popup::Confirm(Confirm::new(message, yes))
+}
+
+fn confirm_delete(message: String) -> Popup {
+    Popup::Confirm(Confirm::delete(message))
 }
 
 impl App {
@@ -317,13 +318,13 @@ impl App {
         };
         match id {
             Id::Status(status) => Some(Dialog {
-                popup: confirm(format!(
+                popup: confirm_delete(format!(
                     "Delete the “{name}” status? {who} They stay, with no status."
                 )),
                 pending: Pending::DeleteStatus(status),
             }),
             Id::Tag(tag) => Some(Dialog {
-                popup: confirm(format!(
+                popup: confirm_delete(format!(
                     "Delete the “{name}” tag? {who} They keep everything else."
                 )),
                 pending: Pending::DeleteTag(tag),
@@ -491,7 +492,7 @@ impl App {
                 Pick::Chosen(index) => return self.chosen(state, pending, index, service),
             },
             Popup::Confirm(confirm) => match key.code {
-                KeyCode::Char('y') => return self.confirmed_setting(pending, service),
+                KeyCode::Char('y' | 'Y') => return self.confirmed_setting(pending, service),
                 KeyCode::Esc | KeyCode::Enter | KeyCode::Char('n' | 'N') => {}
                 _ => {
                     state.dialog = Some(Dialog {
@@ -938,7 +939,7 @@ impl App {
             file_name(&path),
         );
         Ok(Some(Dialog {
-            popup: confirm(message),
+            popup: confirm(message, "import"),
             pending: Pending::ImportConfirm(path),
         }))
     }
@@ -973,7 +974,10 @@ fn open_confirm(choice: &DataFileChoice) -> Dialog {
         ".".to_owned()
     };
     Dialog {
-        popup: confirm(format!("Tabstage will use this file from now on{upgrade}")),
+        popup: confirm(
+            format!("Tabstage will use this file from now on{upgrade}"),
+            "open",
+        ),
         pending: Pending::OpenConfirm(choice.path.clone()),
     }
 }

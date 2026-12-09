@@ -63,6 +63,12 @@ pub enum Command {
         /// default child kind under a ticket, when absent.
         #[serde(default)]
         kind: Option<TicketKind>,
+        /// Tags it starts with.
+        #[serde(default)]
+        tags: Vec<TagId>,
+        /// Its own address, if any.
+        #[serde(default)]
+        url: Option<String>,
     },
     /// Set what kind of work a ticket is.
     SetTicketKind {
@@ -1167,6 +1173,8 @@ impl<S: System> AppService<S> {
                 key,
                 status,
                 kind,
+                tags,
+                url,
             } => {
                 let id = workspace.add_ticket_as(id.unwrap_or_default(), place, &title, status)?;
                 if let Some(key) = key {
@@ -1174,6 +1182,12 @@ impl<S: System> AppService<S> {
                 }
                 if let Some(kind) = kind {
                     workspace.set_ticket_kind(id, kind)?;
+                }
+                for tag in tags {
+                    workspace.set_ticket_tag(id, tag, true)?;
+                }
+                if let Some(url) = url.filter(|url| !url.trim().is_empty()) {
+                    workspace.set_ticket_address(id, Some(TabUrl::parse(&url)?))?;
                 }
             }
             Command::SetTicketKind { ticket, kind } => workspace.set_ticket_kind(ticket, kind)?,

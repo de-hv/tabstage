@@ -1,6 +1,9 @@
 //! State of the UI and what the keys and the mouse do to it.
 
 mod edit;
+mod form;
+#[cfg(test)]
+pub(crate) use edit::delete_ticket_question;
 mod notes;
 mod palette;
 mod profiles;

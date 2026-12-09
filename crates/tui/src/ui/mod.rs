@@ -2,6 +2,7 @@
 
 pub mod detail;
 pub mod footer;
+pub mod form;
 pub mod header;
 mod help;
 pub mod list;
