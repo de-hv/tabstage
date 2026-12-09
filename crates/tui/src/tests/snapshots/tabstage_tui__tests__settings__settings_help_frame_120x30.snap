@@ -4,31 +4,31 @@ expression: fixture.screen()
 ---
  tabstage                                                                                        workspace.json · saved
 ┌ [1] profiles ──────┬ [2] T┌ settings keys ───────────────────────────────────────────────┐───────────────────────────┐
-│ ● Trabajo       23 │ ▾ To │ Move                                                         │try replay                 │
-│ ● Cliente Acme   7 │     ◇│ Move down                                              j · ↓ │S-43 · in Trabajo          │
-│ ● Person┌ sections ───────│ Move up                                                k · ↑ │─────────────────┐         │
-│         │ 1 Theme         │ Go to first                                                g │                 │         │
-│         │ 2 Statuses      │ Go to last                                                 G │                 │         │
-│         │ 3 Tags          │ Jump to a section                      1 · 2 · 3 · 4 · 5 · 6 │                 │.com/br… │
-│         │ 4 Profiles      │ Go to the section                                  ⏎ · l · → │                 │         │
-│         │ 5 Data file     │ Back to the sections                             h · ← · Esc │                 │         │
-│         │ 6 Import        │ Close settings                                           Esc │                 │  e edit │
-│         │                 │                                                              │                 │x: 2     │
+│ ● Trabajo       23 │ ▾ To │ Ticket types                                                 │try replay                 │
+│ ● Cliente Acme   7 │     ◎│ ϟ epic   holds stories, tasks, bugs, spikes                  │S-43 · in Trabajo          │
+│ ● Person┌ sections ───────│ ▮ story  holds tasks, bugs, spikes                           │─────────────────┐         │
+│         │ 1 Theme         │ ✓ task   holds nothing                                       │                 │         │
+│         │ 2 Statuses      │ ● bug    holds nothing                                       │                 │         │
+│         │ 3 Tags          │ ◎ spike  holds nothing                                       │                 │.com/br… │
+│         │ 4 Profiles      │ T changes the type                                           │                 │         │
+│         │ 5 Data file     │                                                              │                 │         │
+│         │ 6 Import        │ Move                                                         │                 │  e edit │
+│         │                 │ Move down                                              j · ↓ │                 │x: 2     │
+│         │                 │ Move up                                                k · ↑ │                 │         │
+│         │                 │ Go to first                                                g │                 │         │
+│         │                 │ Go to last                                                 G │                 │         │
+│         │                 │ Jump to a section                      1 · 2 · 3 · 4 · 5 · 6 │                 │         │
+│         │                 │ Go to the section                                  ⏎ · l · → │                 │         │
+│         │                 │ Back to the sections                             h · ← · Esc │                 │         │
+│         │                 │ Close settings                                           Esc │                 │         │
+│         │                 │                                                              │                 │         │
 │         │                 │ Theme                                                        │                 │         │
 │         │                 │ Apply the theme                                    ⏎ · Space │                 │         │
 │         │                 │                                                              │                 │         │
 │         │                 │ Rows                                                         │                 │         │
-│         │                 │ Rename                                                 ⏎ · r │                 │         │
-│         │                 │ Add after the selected row                                 a │                 │         │
-│         │                 │ Delete                                                     d │                 │         │
-│         │                 │ Move the row down                                          J │                 │         │
-│         │                 │ Move the row up                                            K │                 │         │
-│         │                 │ Change color                                               c │                 │         │
-│         │                 │ Choose the browser                                         b │                 │         │
-│         │                 │                                                              │                 │         │
-│         └─────────────────│ Data file                                                    │─────────────────┘         │
-│          j/k move  1–6 sec│ Show the data file in its folder                           o │                           │
-│                    │      │ Move the data to another folder…                           m │                           │
+│         └─────────────────│ Rename                                                 ⏎ · r │─────────────────┘         │
+│          j/k move  1–6 sec│ Add after the selected row                                 a │                           │
+│                    │      │ Delete                                                     d │                           │
 │                    │ ▾ Rea│ ? or Esc closes · j/k scrolls                                │                           │
 └────────────────────┴──────└──────────────────────────────────────────────────────────────┘───────────────────────────┘
  j/k move  h/l fold  ⏎ open  o open link  s status  m move to  a add  A sub-ticket  / filter  ? help

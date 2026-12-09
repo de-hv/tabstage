@@ -1,7 +1,7 @@
 //! The three themes, documented in `docs/DESIGN.md`.
 
 use ratatui::style::Color;
-use tabstage_core::ProfileColor;
+use tabstage_core::{ProfileColor, TicketKind};
 
 /// Colors of one theme.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -18,6 +18,31 @@ pub struct Theme {
     named: [Color; 8],
 }
 
+/// How a ticket kind looks: one terminal cell wide glyph and its color.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct KindStyle {
+    pub glyph: &'static str,
+    pub color: Color,
+}
+
+/// Kinds in the order the legends list them.
+pub const KINDS: [TicketKind; 5] = [
+    TicketKind::Epic,
+    TicketKind::Story,
+    TicketKind::Task,
+    TicketKind::Bug,
+    TicketKind::Spike,
+];
+
+/// What a kind can hold, for the legends.
+pub const fn holds(kind: TicketKind) -> &'static str {
+    match kind {
+        TicketKind::Epic => "stories, tasks, bugs, spikes",
+        TicketKind::Story => "tasks, bugs, spikes",
+        TicketKind::Task | TicketKind::Bug | TicketKind::Spike => "nothing",
+    }
+}
+
 const fn rgb(hex: u32) -> Color {
     Color::Rgb((hex >> 16) as u8, (hex >> 8) as u8, hex as u8)
 }
@@ -32,7 +57,10 @@ pub const THEMES: [(&str, &str, Theme); 3] = [
 /// Named color each of the 20 palette indexes maps to (see `--profile-n`).
 const PALETTE_TO_NAMED: [usize; 20] = [7, 0, 0, 1, 1, 2, 2, 3, 3, 3, 4, 4, 5, 5, 5, 6, 6, 6, 7, 7];
 
-const NAMED_ORANGE: usize = 1;
+const NAMED_RED: usize = 0;
+const NAMED_GREEN: usize = 3;
+const NAMED_CYAN: usize = 4;
+const NAMED_BLUE: usize = 5;
 const NAMED_VIOLET: usize = 6;
 
 impl Theme {
@@ -51,7 +79,7 @@ impl Theme {
             rgb(0xe5d36a),
             rgb(0x7fd69a),
             rgb(0x6fd3d0),
-            rgb(0x7db4f2),
+            rgb(0x7fb4f2),
             rgb(0xb79cf2),
             rgb(0xf29cc8),
         ],
@@ -128,14 +156,19 @@ impl Theme {
         self.named[0]
     }
 
-    /// `--st-test`: bugs.
-    pub fn test(&self) -> Color {
-        self.named[NAMED_ORANGE]
-    }
-
-    /// `--st-review`: spikes.
-    pub fn review(&self) -> Color {
-        self.named[NAMED_VIOLET]
+    /// The glyph and color of a ticket kind in this theme.
+    pub fn kind_style(&self, kind: TicketKind) -> KindStyle {
+        let (glyph, named) = match kind {
+            TicketKind::Epic => ("ϟ", NAMED_VIOLET),
+            TicketKind::Story => ("▮", NAMED_GREEN),
+            TicketKind::Task => ("✓", NAMED_BLUE),
+            TicketKind::Bug => ("●", NAMED_RED),
+            TicketKind::Spike => ("◎", NAMED_CYAN),
+        };
+        KindStyle {
+            glyph,
+            color: self.named[named],
+        }
     }
 }
 

@@ -1084,3 +1084,330 @@ fn restore_replaces_the_workspace_and_rejects_an_invalid_one() {
     assert_eq!(error.code(), "invalid");
     assert_eq!(service.document.workspace, before);
 }
+
+// ---- importing and merging data files ---------------------------------------
+
+fn sample_v7() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples/workspace-v7.json")
+}
+
+fn source_workspace() -> Workspace {
+    read_upgraded(&sample_v7())
+        .expect("sample")
+        .document
+        .workspace
+}
+
+fn color(index: u8) -> ProfileColor {
+    ProfileColor::new(index).expect("color")
+}
+
+/// A workspace that already has a status, a tag and a profile of the sample
+/// under another case, with other colors, and a ticket of its own.
+fn overlapping(service: &mut AppService<FakeSystem>) -> ProfileId {
+    let profile = first_profile(service);
+    for command in [
+        Command::RenameProfile {
+            profile,
+            name: "trabajo".to_owned(),
+        },
+        Command::SetProfileColor {
+            profile,
+            color: color(11),
+        },
+        Command::AddStatus {
+            name: "to do".to_owned(),
+            color: color(3),
+        },
+        Command::AddTag {
+            id: None,
+            name: "FRONTEND".to_owned(),
+            color: color(4),
+            ticket: None,
+        },
+        Command::AddTicket {
+            id: None,
+            place: TicketPlace::Profile(profile),
+            title: "Mine".to_owned(),
+            key: None,
+            status: None,
+            kind: None,
+        },
+    ] {
+        service.apply(command).expect("setup");
+    }
+    profile
+}
+
+fn count_all(workspace: &Workspace) -> (usize, usize) {
+    let profiles = workspace.profiles();
+    (
+        profiles
+            .iter()
+            .flat_map(|profile| &profile.tickets)
+            .map(count_tickets)
+            .sum(),
+        profiles.iter().map(|profile| profile.notes.len()).sum(),
+    )
+}
+
+/// Checks that `source`'s ticket is in `merged` with every field, its status
+/// and tags matched by name.
+fn assert_ticket_present(source: &Workspace, merged: &Workspace, ticket: &Ticket) {
+    let found = merged
+        .ticket(ticket.id)
+        .unwrap_or_else(|| panic!("{} is missing", ticket.title))
+        .ticket;
+    let status_name = |workspace: &Workspace, status: Option<StatusId>| {
+        status.map(|id| workspace.status(id).expect("status").name.to_lowercase())
+    };
+    let tag_names = |workspace: &Workspace, tags: &[TagId]| -> Vec<String> {
+        tags.iter()
+            .map(|id| workspace.tag(*id).expect("tag").name.to_lowercase())
+            .collect()
+    };
+    assert_eq!(found.title, ticket.title);
+    assert_eq!(found.key, ticket.key);
+    assert_eq!(found.url, ticket.url);
+    assert_eq!(found.kind, ticket.kind);
+    assert_eq!(found.icon, ticket.icon);
+    assert_eq!(found.note, ticket.note);
+    assert_eq!(
+        status_name(merged, found.status),
+        status_name(source, ticket.status)
+    );
+    assert_eq!(
+        tag_names(merged, &found.tags),
+        tag_names(source, &ticket.tags)
+    );
+    assert_eq!(found.children.len(), ticket.children.len());
+    for child in &ticket.children {
+        assert_ticket_present(source, merged, child);
+    }
+}
+
+#[test]
+fn merging_a_v7_file_matches_by_name_and_keeps_every_field() {
+    let fixture = Fixture::new();
+    let mut service = fixture.start(FakeSystem::new(None));
+    let profile = overlapping(&mut service);
+    let source = source_workspace();
+    let (source_tickets, source_notes) = count_all(&source);
+    let statuses_before = service.document.workspace.statuses().len();
+    let tags_before = service.document.workspace.tags().len();
+
+    let snapshot = service
+        .apply(Command::Merge {
+            source: source.clone(),
+        })
+        .expect("merge");
+    let merged = &snapshot.workspace;
+
+    let (tickets, notes) = count_all(merged);
+    assert_eq!(tickets, source_tickets + 1);
+    assert_eq!(notes, source_notes);
+    // Same names are reused, so only the other statuses and tags are added.
+    assert_eq!(
+        merged.statuses().len(),
+        statuses_before + source.statuses().len() - 1
+    );
+    assert_eq!(merged.tags().len(), tags_before + source.tags().len() - 1);
+    assert_eq!(
+        merged
+            .statuses()
+            .iter()
+            .filter(|status| status.name.to_lowercase() == "to do")
+            .count(),
+        1
+    );
+    // The existing ones keep their own color.
+    assert_eq!(merged.statuses()[0].color, color(3));
+    assert_eq!(merged.profiles().len(), source.profiles().len());
+    assert_eq!(merged.profiles()[0].id, profile);
+    assert_eq!(merged.profiles()[0].color, color(11));
+    assert_eq!(merged.profiles()[0].tickets[0].title, "Mine");
+    for source_profile in source.profiles() {
+        for ticket in &source_profile.tickets {
+            assert_ticket_present(&source, merged, ticket);
+        }
+        for note in &source_profile.notes {
+            let (_, found) = merged.note(note.id).expect("note");
+            assert_eq!(found, note);
+        }
+    }
+    for target in source.pinned() {
+        assert!(merged.pinned().contains(target));
+    }
+    merged.validate().expect("valid");
+}
+
+#[test]
+fn merging_the_same_file_twice_changes_nothing_the_second_time() {
+    let fixture = Fixture::new();
+    let mut service = fixture.start(FakeSystem::new(None));
+    overlapping(&mut service);
+    let source = source_workspace();
+    let first = service
+        .apply(Command::Merge {
+            source: source.clone(),
+        })
+        .expect("merge")
+        .workspace;
+
+    let second = service
+        .apply(Command::Merge { source })
+        .expect("merge again")
+        .workspace;
+
+    assert_eq!(second, first);
+}
+
+#[test]
+fn an_id_already_here_is_kept_as_it_is_and_only_new_children_come_in() {
+    let fixture = Fixture::new();
+    let mut service = fixture.start(FakeSystem::new(None));
+    let profile = first_profile(&service);
+    let mut source = Workspace::new();
+    let source_profile = source.profiles()[0].id;
+    let id = TicketId::new();
+    source
+        .add_ticket_as(id, TicketPlace::Profile(source_profile), "Theirs", None)
+        .expect("ticket");
+    let child = source
+        .add_ticket(TicketPlace::Ticket(id), "New child", None)
+        .expect("child");
+    service
+        .apply(Command::AddTicket {
+            id: Some(id),
+            place: TicketPlace::Profile(profile),
+            title: "Mine".to_owned(),
+            key: None,
+            status: None,
+            kind: None,
+        })
+        .expect("mine");
+
+    let merged = service
+        .apply(Command::Merge { source })
+        .expect("merge")
+        .workspace;
+
+    let tickets = &merged.profiles()[0].tickets;
+    assert_eq!(tickets.len(), 1);
+    assert_eq!(tickets[0].title, "Mine");
+    assert_eq!(tickets[0].children.len(), 1);
+    assert_eq!(tickets[0].children[0].id, child);
+}
+
+#[test]
+fn merging_an_older_copy_of_the_same_data_changes_nothing() {
+    let fixture = Fixture::new();
+    let current = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples/workspace.json");
+    fs::copy(&current, fixture.path()).expect("copy");
+    let mut service = fixture.start(FakeSystem::new(None));
+    let before = service.document.workspace.clone();
+
+    let after = service
+        .apply(Command::Merge {
+            source: source_workspace(),
+        })
+        .expect("merge")
+        .workspace;
+
+    assert_eq!(after, before);
+}
+
+#[test]
+fn inspecting_a_file_reads_it_in_memory_and_says_what_it_is() {
+    let before = fs::read(sample_v7()).expect("sample");
+
+    let ImportKind::Tickets(summary) = inspect_import(&sample_v7()).expect("inspect") else {
+        panic!("a v7 file has tickets");
+    };
+
+    assert_eq!(summary.version, 7);
+    assert_eq!(
+        (summary.profiles, summary.statuses, summary.tags),
+        (3, 7, 8)
+    );
+    assert_eq!(
+        summary.describe(),
+        format!(
+            "Format 7 · 3 profiles · {} tickets · {} notes · 7 statuses · 8 tags",
+            summary.tickets, summary.notes
+        )
+    );
+    assert_eq!(fs::read(sample_v7()).expect("sample"), before);
+}
+
+#[test]
+fn inspecting_tells_legacy_files_and_bad_files_apart() {
+    let fixture = Fixture::new();
+    let path = fixture.dir.path().join("x.json");
+    let write = |text: &str| fs::write(&path, text).expect("write");
+
+    write(r#"{"app":"tabstage","version":4,"workspace":{"profiles":[]}}"#);
+    assert_eq!(inspect_import(&path).expect("legacy"), ImportKind::Legacy);
+
+    write("nope");
+    let error = inspect_import(&path).expect_err("not json");
+    assert_eq!(
+        ErrorPayload::from(&error).message,
+        "file is not a Tabstage data file"
+    );
+
+    write(r#"{"app":"tabstage","version":99,"workspace":{}}"#);
+    let message = ErrorPayload::from(&inspect_import(&path).expect_err("newer")).message;
+    assert!(
+        message.contains("newer than this app supports"),
+        "{message}"
+    );
+
+    let message =
+        ErrorPayload::from(&inspect_import(&fixture.dir.path().join("none.json")).expect_err("io"))
+            .message;
+    assert!(message.starts_with("could not access"), "{message}");
+}
+
+#[test]
+fn opening_another_file_upgrades_it_on_save_and_keeps_the_original() {
+    let fixture = Fixture::new();
+    let mut service = fixture.start(FakeSystem::new(None));
+    let other = fixture.dir.path().join("elsewhere");
+    fs::create_dir_all(&other).expect("dir");
+    let file = other.join("real-data.json");
+    fs::copy(sample_v7(), &file).expect("copy");
+    let original = fs::read(&file).expect("read");
+
+    let snapshot = service
+        .relocate(file.clone(), Relocate::UseExisting)
+        .expect("relocate");
+    assert_eq!(
+        fs::read(&file).expect("read"),
+        original,
+        "opening writes nothing"
+    );
+    assert_eq!(snapshot.workspace, source_workspace());
+    assert_eq!(fixture.config().data_path, Some(file.clone()));
+
+    let profile = first_profile(&service);
+    service
+        .apply(Command::AddNote {
+            id: None,
+            profile,
+            title: "After".to_owned(),
+        })
+        .expect("save");
+
+    assert_eq!(
+        fs::read(other.join("real-data.v7-backup.json")).expect("backup"),
+        original
+    );
+    let saved = fs::read_to_string(&file).expect("read");
+    assert!(saved.contains(r#""version": 8"#));
+    let reloaded = FileStore::new(&file).load().expect("load").expect("doc");
+    assert_eq!(
+        reloaded.workspace.profiles()[0].notes.len(),
+        source_workspace().profiles()[0].notes.len() + 1
+    );
+}

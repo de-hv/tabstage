@@ -4,14 +4,14 @@ use std::cell::Cell;
 
 use ratatui::Frame;
 use ratatui::layout::Rect;
-use ratatui::style::Style;
+use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use tabstage_core::{Icon, Note, Status, Ticket, TicketKind, Workspace};
 
 use super::text::{filled, fit, pad, pad_left, spans_width, width};
 use crate::app::{App, Pane};
-use crate::theme::Theme;
+use crate::theme::{KINDS, Theme, holds};
 use crate::tree::{self, Row};
 
 /// The glyph of a kind in its color, or the custom icon when the item has
@@ -21,14 +21,35 @@ pub fn glyph(theme: &Theme, kind: TicketKind, icon: Option<&Icon>) -> Span<'stat
     if let Some(Icon::Emoji(text) | Icon::Text(text)) = icon {
         return Span::raw(text.clone());
     }
-    let (glyph, color) = match kind {
-        TicketKind::Epic => ("◆", theme.acc),
-        TicketKind::Story => ("■", theme.main),
-        TicketKind::Task => ("□", theme.dim),
-        TicketKind::Bug => ("✗", theme.test()),
-        TicketKind::Spike => ("◇", theme.review()),
-    };
-    Span::styled(glyph, Style::new().fg(color))
+    let style = theme.kind_style(kind);
+    Span::styled(style.glyph, Style::new().fg(style.color))
+}
+
+/// The legend of the ticket kinds, glyphs in the colors of `preview`.
+pub fn kind_legend(theme: &Theme, preview: &Theme) -> Vec<Line<'static>> {
+    let mut lines = vec![Line::styled(
+        "Ticket types",
+        Style::new().fg(theme.main).add_modifier(Modifier::BOLD),
+    )];
+    for kind in KINDS {
+        let style = preview.kind_style(kind);
+        lines.push(Line::from(vec![
+            Span::styled(style.glyph, Style::new().fg(style.color)),
+            Span::styled(
+                format!(" {:<6}", kind.to_string()),
+                Style::new().fg(style.color),
+            ),
+            Span::styled(
+                format!(" holds {}", holds(kind)),
+                Style::new().fg(theme.dim),
+            ),
+        ]));
+    }
+    lines.push(Line::from(vec![
+        Span::styled("T", Style::new().fg(theme.main)),
+        Span::styled(" changes the type", Style::new().fg(theme.dim)),
+    ]));
+    lines
 }
 
 /// The glyph of a note: `≡`, or its custom icon.

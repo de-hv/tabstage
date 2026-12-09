@@ -83,8 +83,11 @@ pub enum StoreError {
     #[error("file is not a Tabstage data file")]
     NotTabstage,
     /// The file was written by a newer version of the app.
-    #[error("data file version {0} is newer than this app supports")]
+    #[error("data file version {0} is newer than this app supports: update Tabstage to open it")]
     UnsupportedVersion(u32),
+    /// The file has a Tabstage header but its content cannot be read.
+    #[error("file looks like a Tabstage data file but its content is damaged")]
+    Damaged,
     /// The file is already in a current format: it is opened, not imported.
     #[error("data file version {0} is a current data file and opens instead of being imported")]
     CurrentFormat(u32),
@@ -127,6 +130,55 @@ pub fn to_json(document: &Document) -> String {
 /// [`StoreError::UnsupportedVersion`], [`StoreError::Legacy`] or
 /// [`StoreError::Invalid`].
 pub fn from_json(text: &str) -> Result<Document> {
+    from_json_versioned(text).map(|upgraded| upgraded.document)
+}
+
+/// A data file read into the current format, and the format it was in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Upgraded {
+    /// Format version of the file as it was.
+    pub version: u32,
+    /// Its content, in the shape this build works with.
+    pub document: Document,
+}
+
+/// Reads any Tabstage data file with tickets (formats
+/// [`TICKETS_VERSION`] to [`FORMAT_VERSION`]) into the current format, in
+/// memory. Nothing is written and the file is not changed in any way.
+///
+/// A file from before tickets is [`StoreError::Legacy`]: use
+/// [`read_legacy`] for it.
+///
+/// # Errors
+///
+/// [`StoreError::Io`] when it cannot be read, [`StoreError::NotTabstage`]
+/// when it is not JSON or was not written by Tabstage,
+/// [`StoreError::UnsupportedVersion`], [`StoreError::Legacy`],
+/// [`StoreError::Damaged`] or [`StoreError::Invalid`].
+pub fn read_upgraded(path: &Path) -> Result<Upgraded> {
+    let bytes = fs::read(path).map_err(|source| StoreError::Io {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    upgrade_text(&String::from_utf8_lossy(&bytes))
+}
+
+/// [`read_upgraded`] for text already read.
+///
+/// # Errors
+///
+/// As [`read_upgraded`], except [`StoreError::Io`].
+pub fn upgrade_text(text: &str) -> Result<Upgraded> {
+    from_json_versioned(text).map_err(|error| match error {
+        StoreError::Parse(_) => match serde_json::from_str::<Header>(text) {
+            Ok(_) => StoreError::Damaged,
+            Err(_) => StoreError::NotTabstage,
+        },
+        other => other,
+    })
+}
+
+fn from_json_versioned(text: &str) -> Result<Upgraded> {
     let header: Header = serde_json::from_str(text).map_err(StoreError::Parse)?;
     if !is_tabstage_file(header.app.as_deref(), header.workspace.is_some()) {
         return Err(StoreError::NotTabstage);
@@ -150,9 +202,12 @@ pub fn from_json(text: &str) -> Result<Document> {
         serde_json::from_str(text).map_err(StoreError::Parse)?
     };
     file.workspace.validate()?;
-    Ok(Document {
-        settings: file.settings,
-        workspace: file.workspace,
+    Ok(Upgraded {
+        version: header.version,
+        document: Document {
+            settings: file.settings,
+            workspace: file.workspace,
+        },
     })
 }
 
@@ -862,5 +917,73 @@ mod tests {
         }
         assert_eq!(fs::read_to_string(&path).expect("read"), original);
         assert!(backups(&dir).is_empty());
+    }
+
+    #[test]
+    fn reading_an_old_file_upgrades_it_in_memory_and_never_writes() {
+        for version in [5, 6, 7] {
+            let dir = tempfile::tempdir().expect("dir");
+            let doc = sample();
+            let original = old_file(version, &doc);
+            let path = dir.path().join("copy.json");
+            fs::write(&path, &original).expect("write");
+
+            let read = read_upgraded(&path).expect("read");
+
+            assert_eq!(read.version, version);
+            assert_eq!(read.document, doc);
+            assert_eq!(fs::read(&path).expect("read"), original.as_bytes());
+            assert!(backups(&dir).is_empty());
+            assert_eq!(fs::read_dir(dir.path()).expect("dir").count(), 1);
+        }
+    }
+
+    #[test]
+    fn the_v7_sample_is_read_unchanged_on_disk() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples/workspace-v7.json");
+        let before = fs::read(&path).expect("sample");
+
+        let read = read_upgraded(&path).expect("read");
+
+        assert_eq!(read.version, 7);
+        assert!(!read.document.workspace.profiles().is_empty());
+        assert_eq!(fs::read(&path).expect("sample"), before);
+    }
+
+    #[test]
+    fn reading_a_current_file_reports_its_version() {
+        let dir = tempfile::tempdir().expect("dir");
+        let path = dir.path().join("a.json");
+        fs::write(&path, to_json(&sample())).expect("write");
+
+        assert_eq!(read_upgraded(&path).expect("read").version, FORMAT_VERSION);
+    }
+
+    #[test]
+    fn reading_has_clear_errors() {
+        let dir = tempfile::tempdir().expect("dir");
+        let path = dir.path().join("a.json");
+        let newer = old_file(FORMAT_VERSION + 1, &sample());
+        fs::write(&path, &newer).expect("write");
+        let error = read_upgraded(&path).expect_err("newer");
+        assert!(matches!(error, StoreError::UnsupportedVersion(v) if v == FORMAT_VERSION + 1));
+        assert!(error.to_string().contains("newer"));
+
+        fs::write(&path, "this is not json").expect("write");
+        assert!(matches!(read_upgraded(&path), Err(StoreError::NotTabstage)));
+        fs::write(&path, r#"{"hello": 1}"#).expect("write");
+        assert!(matches!(read_upgraded(&path), Err(StoreError::NotTabstage)));
+        fs::write(
+            &path,
+            r#"{"app":"tabstage","version":7,"workspace":{"x":1}}"#,
+        )
+        .expect("write");
+        assert!(matches!(read_upgraded(&path), Err(StoreError::Damaged)));
+        fs::write(&path, r#"{"app":"tabstage","version":3,"workspace":{}}"#).expect("write");
+        assert!(matches!(read_upgraded(&path), Err(StoreError::Legacy(3))));
+        assert!(matches!(
+            read_upgraded(&dir.path().join("missing.json")),
+            Err(StoreError::Io { .. })
+        ));
     }
 }

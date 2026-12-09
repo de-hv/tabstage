@@ -4,29 +4,29 @@ expression: fixture.screen()
 ---
  tabstage                                                                                        workspace.json · saved
 ┌ [1] profiles ──────┬ [2] Trabajo · 23 ──────────────────────────────────────┬ [3] PAY-210 ───────────────────────────┐
-│ ● Trabajo       23 │     ▾ ■ WEB-101 Welcome email series 1/2        In STG │ Saved cards                            │
-│ ● Cliente Acme   7 │         □ WEB-102 Copy in Spanish        Ready to PROD │ ■ story · PAY-210 · in PAY-200         │
-│ ● Personal       6 │         □ WEB-103 Email templates #frontend            │                                        │
-│                    │       ■ WEB-106 Progress checklist +1           In Dev │ status    In TEST                      │
-│                    │     □ DATA-7 Weekly revenue export #data               │ tags      #backend                     │
+│ ● Trabajo       23 │     ▾ ▮ WEB-101 Welcome email series 1/2        In STG │ Saved cards                            │
+│ ● Cliente Acme   7 │         ✓ WEB-102 Copy in Spanish        Ready to PROD │ ▮ story · PAY-210 · in PAY-200         │
+│ ● Personal       6 │         ✓ WEB-103 Email templates #frontend            │                                        │
+│                    │       ▮ WEB-106 Progress checklist +1           In Dev │ status    In TEST                      │
+│                    │     ✓ DATA-7 Weekly revenue export #data               │ tags      #backend                     │
 │                    │ ▾ In Dev · 2                                           │ link      https://jira.example.com/br… │
 │                    │   ▾ v2 PAY-200 Checkout v2 #backend #frontend      1/5 │ opens in  no browser · Trabajo         │
-│                    │     ▾ ■ PAY-210 Saved cards #backend 1/3       In TEST │                                        │
-│                    │         □ PAY-211 Tokenize card on s… +1 Ready to PROD │ ── sub-tickets 1/3 ▰▰▰▱▱▱▱▱▱▱          │
-│                    │         □ PAY-212 Card list UI #frontend               │ □ PAY-211 Tokenize card… Ready to PROD │
-│                    │         ✗ PAY-213 Expired cards are … +2        In Dev │ □ PAY-212 Card list UI         In TEST │
-│                    │     ▾ ■ PAY-220 Apple Pay #mobile    0/3   In Progress │ ✗ PAY-213 Expired cards…        In Dev │
-│                    │         □ PAY-221 Merchant ID setup +1    Ready to STG │                                        │
-│                    │         □ PAY-222 Payment sheet button #frontend +1    │ ── note                         e edit │
-│                    │         □ PAY-223 Domain verificatio… +1         To Do │ Tokenize with the PSP, never store the │
-│                    │       □ PAY-230 Load test checkout +1            To Do │ PAN.                                   │
+│                    │     ▾ ▮ PAY-210 Saved cards #backend 1/3       In TEST │                                        │
+│                    │         ✓ PAY-211 Tokenize card on s… +1 Ready to PROD │ ── sub-tickets 1/3 ▰▰▰▱▱▱▱▱▱▱          │
+│                    │         ✓ PAY-212 Card list UI #frontend               │ ✓ PAY-211 Tokenize card… Ready to PROD │
+│                    │         ● PAY-213 Expired cards are … +2        In Dev │ ✓ PAY-212 Card list UI         In TEST │
+│                    │     ▾ ▮ PAY-220 Apple Pay #mobile    0/3   In Progress │ ● PAY-213 Expired cards…        In Dev │
+│                    │         ✓ PAY-221 Merchant ID setup +1    Ready to STG │                                        │
+│                    │         ✓ PAY-222 Payment sheet button #frontend +1    │ ── note                         e edit │
+│                    │         ✓ PAY-223 Domain verificatio… +1         To Do │ Tokenize with the PSP, never store the │
+│                    │       ✓ PAY-230 Load test checkout +1            To Do │ PAN.                                   │
 │                    │       🔥 PAY-231 Double charge on re… +2        In STG │                                        │
-│                    │       ◇ PAY-232 Evaluate 3DS2 provider   Ready to PROD │ ☑ API endpoints                        │
-│                    │   ▾ ■ OPS-40 Migrate CI to new runners #tech debt  0/2 │ ☐ UI review with Ana                   │
-│                    │       □ OPS-41 Cache dependencies +1      Ready to STG │                                        │
+│                    │       ◎ PAY-232 Evaluate 3DS2 provider   Ready to PROD │ ☑ API endpoints                        │
+│                    │   ▾ ▮ OPS-40 Migrate CI to new runners #tech debt  0/2 │ ☐ UI review with Ana                   │
+│                    │       ✓ OPS-41 Cache dependencies +1      Ready to STG │                                        │
 │                    │       🐞 OPS-42 Flaky e2e on Safari +1         In TEST │ ── mentioned in                        │
 │                    │ ▾ Ready to STG · 1                                     │ ≡ Standup notes                        │
-│                    │     ✗ WEB-120 Footer overlaps the cookie banner +1     │                                        │
+│                    │     ● WEB-120 Footer overlaps the cookie banner +1     │                                        │
 │                    │ ── notes                                               │                                        │
 │                    │   ≡ Standup notes                                      │                                        │
 │                    │   ≡ Retro ideas                                        │                                        │

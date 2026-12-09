@@ -6,8 +6,11 @@ use std::path::PathBuf;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use tabstage_app::config::data_file_in;
-use tabstage_app::{AppService, Command, Relocate, System, inspect_data_file};
+use tabstage_app::{
+    AppService, Command, ImportKind, Relocate, System, inspect_data_file, inspect_import,
+};
 use tabstage_core::{ProfileColor, TagId};
+use tabstage_store::FORMAT_VERSION;
 
 use super::App;
 use super::edit::{Failure, failure_text};
@@ -16,8 +19,8 @@ use crate::popup::{
     Choice, Confirm, Item, List, Pick, Popup, Prompt, Purpose, next_status_color, next_tag_color,
 };
 use crate::settings::{
-    self, COLOR_NAMES, Dialog, Id, Pending, Section, Settings, all_tickets, bound_browser,
-    browser_name, expand_home, hex_of, parse_hex, plural, row_count, sorted_tags,
+    self, COLOR_NAMES, DataFileChoice, Dialog, Id, Pending, Section, Settings, all_tickets,
+    bound_browser, browser_name, expand_home, hex_of, parse_hex, plural, row_count, sorted_tags,
 };
 use crate::theme::THEMES;
 
@@ -75,6 +78,19 @@ impl App {
         }
     }
 
+    /// Opens the prompt for a data file to import, over the main screen.
+    pub(super) fn open_import_dialog(&mut self) {
+        let mut state = Settings::new(Section::Import, true);
+        state.overlay = true;
+        state.dialog = Some(self.import_dialog());
+        self.settings = Some(state);
+    }
+
+    fn import_dialog(&self) -> Dialog {
+        let saved_aside = self.snapshot.legacy_backup.clone().unwrap_or_default();
+        import_prompt(&saved_aside)
+    }
+
     /// Pasted text goes to the prompt of Settings when one is open.
     pub(super) fn settings_paste(&mut self, text: &str) -> bool {
         let Some(settings) = &mut self.settings else {
@@ -98,6 +114,9 @@ impl App {
         let open = self.settings_step(&mut state, key, service);
         self.clamp_cursors(&mut state);
         if state.overlay && state.dialog.is_none() {
+            if state.section != Section::Profiles {
+                return;
+            }
             let last = self.snapshot.workspace.profiles().len().saturating_sub(1);
             let at = state.at().min(last);
             if at != self.profile {
@@ -204,10 +223,7 @@ impl App {
                 0 => self.reveal_data_file(service),
                 _ => state.dialog = Some(move_prompt()),
             },
-            "choose" => {
-                let saved_aside = self.snapshot.legacy_backup.clone().unwrap_or_default();
-                state.dialog = Some(import_prompt(&saved_aside));
-            }
+            "choose" => state.dialog = Some(self.import_dialog()),
             "help" => {
                 state.help = true;
                 state.help_scroll.set(0);
@@ -567,6 +583,11 @@ impl App {
                     );
                 }
             }
+            Pending::ImportChoice(choice) => match index {
+                0 => return !self.merge_file(*choice, service),
+                1 => state.dialog = Some(open_confirm(&choice)),
+                _ => {}
+            },
             Pending::Relocate(file) => match index {
                 0 => self.relocate_notice(file, Relocate::UseExisting, service),
                 1 => self.relocate_notice(file, Relocate::ReplaceWithMine, service),
@@ -612,9 +633,55 @@ impl App {
             Pending::ImportConfirm(path) => {
                 return !self.import_file(path, service);
             }
+            Pending::OpenConfirm(path) => return !self.open_file(path, service),
             _ => {}
         }
         true
+    }
+
+    /// Merges a data file into mine as one change. Returns whether the panel
+    /// can close: it did, or the data changed on disk and the conflict popup
+    /// took over.
+    fn merge_file<S: System>(
+        &mut self,
+        choice: DataFileChoice,
+        service: &mut AppService<S>,
+    ) -> bool {
+        // What the merge does only depends on both workspaces, so a trial run
+        // tells what the real one will report.
+        let report = self.snapshot.workspace.clone().merge(&choice.source);
+        match self.commit(
+            service,
+            Command::Merge {
+                source: choice.source,
+            },
+            true,
+        ) {
+            Ok(()) => {
+                self.notice = Some(report.to_string());
+                true
+            }
+            Err(Failure::Conflict) => true,
+            Err(Failure::Text(text)) => {
+                self.notice = Some(text);
+                false
+            }
+        }
+    }
+
+    /// Switches to a data file. Returns whether it worked.
+    fn open_file<S: System>(&mut self, path: PathBuf, service: &mut AppService<S>) -> bool {
+        match self.relocate_to(path.clone(), Relocate::UseExisting, service) {
+            Ok(()) => {
+                self.notice = Some(format!("Now using {}", file_name(&path)));
+                true
+            }
+            Err(Failure::Text(text)) => {
+                self.notice = Some(text);
+                false
+            }
+            Err(Failure::Conflict) => false,
+        }
     }
 
     /// Imports a file with the suggested role of each old item. Returns
@@ -821,6 +888,43 @@ impl App {
         service: &mut AppService<S>,
     ) -> Result<Option<Dialog>, Failure> {
         let path = expand_home(text);
+        if same_file(&path, service.data_path()) {
+            return Err(Failure::Text(
+                "That is the data file Tabstage is already using".to_owned(),
+            ));
+        }
+        let kind = inspect_import(&path).map_err(|error| Failure::Text(failure_text(&error)))?;
+        let summary = match kind {
+            ImportKind::Tickets(summary) => summary,
+            ImportKind::Legacy => return self.preview_legacy(path, service),
+        };
+        let items = vec![
+            Item::new(Some('1'), "Merge into my data", Choice::Index(0)),
+            Item::new(Some('2'), "Open this file instead", Choice::Index(1)),
+            Item::new(Some('3'), "Cancel", Choice::Index(2)),
+        ];
+        let list = List::new(
+            summary.describe(),
+            "1–3 choose · Esc cancels",
+            None,
+            items,
+            0,
+        );
+        Ok(Some(Dialog {
+            popup: Popup::List(list),
+            pending: Pending::ImportChoice(Box::new(DataFileChoice {
+                path,
+                version: summary.version,
+                source: summary.workspace,
+            })),
+        }))
+    }
+
+    fn preview_legacy<S: System>(
+        &mut self,
+        path: PathBuf,
+        service: &mut AppService<S>,
+    ) -> Result<Option<Dialog>, Failure> {
         let preview = service
             .preview_import(Some(path.clone()), &HashMap::new())
             .map_err(|error| Failure::Text(failure_text(&error)))?;
@@ -831,15 +935,46 @@ impl App {
             plural(summary.tickets, "ticket", "tickets"),
             plural(summary.notes, "note", "notes"),
             plural(summary.links, "link", "links"),
-            path.file_name().map_or_else(
-                || path.display().to_string(),
-                |n| n.to_string_lossy().into_owned()
-            ),
+            file_name(&path),
         );
         Ok(Some(Dialog {
             popup: confirm(message),
             pending: Pending::ImportConfirm(path),
         }))
+    }
+}
+
+fn file_name(path: &std::path::Path) -> String {
+    path.file_name().map_or_else(
+        || path.display().to_string(),
+        |name| name.to_string_lossy().into_owned(),
+    )
+}
+
+fn same_file(a: &std::path::Path, b: &std::path::Path) -> bool {
+    match (a.canonicalize(), b.canonicalize()) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => a == b,
+    }
+}
+
+/// The question before the data file of another path replaces this one.
+fn open_confirm(choice: &DataFileChoice) -> Dialog {
+    let upgrade = if choice.version < FORMAT_VERSION {
+        let stem = choice.path.file_stem().map_or_else(
+            || "workspace".to_owned(),
+            |s| s.to_string_lossy().into_owned(),
+        );
+        format!(
+            " and upgrade it to format {FORMAT_VERSION} when it saves; a copy of the original is kept as {stem}.v{}-backup.json.",
+            choice.version
+        )
+    } else {
+        ".".to_owned()
+    };
+    Dialog {
+        popup: confirm(format!("Tabstage will use this file from now on{upgrade}")),
+        pending: Pending::OpenConfirm(choice.path.clone()),
     }
 }
 
@@ -857,7 +992,11 @@ fn move_prompt() -> Dialog {
 /// `initial` is the file set aside at startup, if there is one.
 fn import_prompt(initial: &str) -> Dialog {
     Dialog {
-        popup: prompt("import data file", initial, "Path of a Tabstage data file"),
+        popup: prompt(
+            "import data file",
+            initial,
+            "Path of a Tabstage data file (.json)",
+        ),
         pending: Pending::ImportPath,
     }
 }

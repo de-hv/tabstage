@@ -387,6 +387,7 @@ pub const KEYMAP: &[Entry] = &[
     Entry::new("prevProfile", &["["], "Previous profile", "Find", GLOBAL).done(),
     Entry::new("nextProfile", &["]"], "Next profile", "Find", GLOBAL).done(),
     Entry::new("settings", &[","], "Settings", "App", GLOBAL).done(),
+    Entry::new("importData", &[], "Import data file…", "App", GLOBAL).done(),
     Entry::new("help", &["?"], "Help", "App", GLOBAL)
         .footer()
         .hint(HintSpec {

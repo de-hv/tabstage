@@ -5,7 +5,7 @@ expression: fixture.screen()
  tabstage                                                                                        workspace.json · saved
 ┌ [1] profiles ──────┬ [2] Trabajo · 23 ──────────────────────────────────────┬ [3] OPS-43 ────────────────────────────┐
 │ ● Trabajo       23 │ ▾ To Do · 1                                            │ Evaluate Sentry replay                 │
-│ ● Cliente Acme   7 │     ◇ OPS-43 Evaluate Sentry replay                    │ ◇ spike · OPS-43 · in Trabajo          │
+│ ● Cliente Acme   7 │     ◎ OPS-43 Evaluate Sentry replay                    │ ◎ spike · OPS-43 · in Trabajo          │
 │ ● Person┌ sections ────────┬ theme ────────────────────────────────────────────────────────────────────────┐         │
 │         │ 1 Theme          │ Colors of this terminal UI.                                                   │         │
 │         │ 2 Statuses       │                                                                               │         │
@@ -13,13 +13,13 @@ expression: fixture.screen()
 │         │ 4 Profiles       │   Tokyo ink                                                                   │         │
 │         │ 5 Data file      │   Paper terminal                                                              │         │
 │         │ 6 Import         │                                                                               │  e edit │
-│         │                  │                                                                               │x: 2     │
-│         │                  │                                                                               │         │
-│         │                  │                                                                               │         │
-│         │                  │                                                                               │         │
-│         │                  │                                                                               │         │
-│         │                  │                                                                               │         │
-│         │                  │                                                                               │         │
+│         │                  │ Ticket types                                                                  │x: 2     │
+│         │                  │ ϟ epic   holds stories, tasks, bugs, spikes                                   │         │
+│         │                  │ ▮ story  holds tasks, bugs, spikes                                            │         │
+│         │                  │ ✓ task   holds nothing                                                        │         │
+│         │                  │ ● bug    holds nothing                                                        │         │
+│         │                  │ ◎ spike  holds nothing                                                        │         │
+│         │                  │ T changes the type                                                            │         │
 │         │                  │                                                                               │         │
 │         │                  │                                                                               │         │
 │         │                  │                                                                               │         │

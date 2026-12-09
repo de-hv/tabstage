@@ -28,6 +28,8 @@ pub struct DetailLine {
     pub target: Option<Target>,
     /// The action a click on the line runs.
     pub action: Option<&'static str>,
+    /// Cells `from..to` where a click runs an action instead.
+    pub spot: Option<(usize, usize, &'static str)>,
     /// Links and task boxes of a note, by the cells they cover.
     pub hits: Vec<Hit>,
     /// The cell of the text cursor, on the line of the editor it is in.
@@ -39,6 +41,7 @@ fn plain(line: Line<'static>) -> DetailLine {
         line,
         target: None,
         action: None,
+        spot: None,
         hits: Vec::new(),
         cursor: None,
     }
@@ -142,9 +145,12 @@ fn ticket_lines(
         Style::new().add_modifier(Modifier::BOLD | Modifier::UNDERLINED),
     ))];
 
+    let kind = theme.kind_style(ticket.kind);
+    let kind_word = format!(" {}", ticket.kind);
+    let kind_cells = (0, width(kind.glyph) + width(&kind_word));
     let mut meta = vec![
         glyph(theme, ticket.kind, None),
-        Span::raw(format!(" {}", ticket.kind)),
+        Span::styled(kind_word, Style::new().fg(kind.color)),
     ];
     if let Some(key) = &ticket.key {
         meta.push(Span::raw(format!(" · {key}")));
@@ -159,6 +165,7 @@ fn ticket_lines(
     }
     out.push(DetailLine {
         target: parent.map(|parent| Target::Ticket(parent.id)),
+        spot: Some((kind_cells.0, kind_cells.1, "kind")),
         ..plain(Line::from(meta))
     });
     out.push(plain(Line::default()));

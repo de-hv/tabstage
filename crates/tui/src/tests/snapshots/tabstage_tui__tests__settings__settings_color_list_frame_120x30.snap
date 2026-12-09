@@ -5,7 +5,7 @@ expression: fixture.screen()
  tabstage                                                                                        workspace.json · saved
 ┌ [1] profiles ──────┬ [2] Trabajo · 23 ──────────────────────────────────────┬ [3] OPS-43 ────────────────────────────┐
 │ ● Trabajo       23 │ ▾ To Do · 1                                            │ Evaluate Sentry replay                 │
-│ ● Cliente Acme   7 │     ◇ OPS-43 Ev┌ color of To Do ──────────────────────────┐spike · OPS-43 · in Trabajo          │
+│ ● Cliente Acme   7 │     ◎ OPS-43 Ev┌ color of To Do ──────────────────────────┐spike · OPS-43 · in Trabajo          │
 │ ● Person┌ sections ────────┬ statuse│ 1 Rose ●                                 │───────────────────────────┐         │
 │         │ 1 Theme          │ The ste│ 2 Red                                    │file. Their order is the   │         │
 │         │ 2 Statuses       │ order t│ 3 Coral                                  │                           │         │

@@ -134,8 +134,9 @@ Everything lives in one JSON file, `workspace.json`:
 | Config (`config.json`, `tui.json`) | `~/Library/Application Support/io.github.de-hv.tabstage/` | `~/.config/io.github.de-hv.tabstage/` |
 
 Move the data file to another folder in Settings (<kbd>,</kbd>, Data file) or start with
-`--data <dir>` to use a folder that holds its own `workspace.json` and `config.json`. Cloud
-folders such as iCloud Drive, Dropbox, OneDrive or Google Drive are not allowed.
+`--data <dir>` to use a folder that holds its own `workspace.json` and `config.json`, or
+`--data <file.json>` to use that data file directly (the app's other files go in its folder).
+Cloud folders such as iCloud Drive, Dropbox, OneDrive or Google Drive are not allowed.
 
 **Data format 8.** The file records its format version. Files from older versions of Tabstage
 (including the profiles, groups, folders and tabs model) are upgraded automatically when they
@@ -143,6 +144,31 @@ are opened. Older versions cannot read the upgraded file.
 
 **Upgrades keep a backup.** The first save after an upgrade leaves the original beside the data
 file as `workspace.v{n}-backup.json` (never overwriting an existing different backup).
+
+**Import a data file.** Settings → Import (<kbd>,</kbd> <kbd>6</kbd>) or the palette command
+"Import data file…" asks for a path (`~` works) and reads the file in memory; the file you pick
+is never modified, whatever its version (5 to 8, or the groups/folders/tabs model before 0.5).
+A file with tickets offers:
+
+- **Merge into my data** adds what you do not have: statuses and tags are matched by name
+  (ignoring case, yours are reused, missing ones come with their colors), profiles are matched by
+  name (tickets and notes go after the ones already there, new profiles are added), and
+  tickets, notes, keys, links, icons, notes, sub-tickets, tags, statuses and pinned items come
+  along. An id is the item: a ticket or note whose id is already there is skipped and your
+  version stays, so importing the same file twice, or an older copy of your own data, changes
+  nothing; sub-tickets of a skipped ticket that you do not have yet are added under it. It is
+  one change: <kbd>u</kbd> takes it back.
+- **Open this file instead** makes Tabstage use that file from now on, after a confirmation. An
+  older file is upgraded to format 8 on the first save, leaving `<name>.v{n}-backup.json` beside it.
+  The file can have any name ending in `.json`.
+
+**Try real data safely.** Copy the file to a temporary folder and point the TUI at the copy, so
+the original is never touched:
+
+```sh
+mkdir /tmp/try && cp /path/to/workspace.json /tmp/try/
+tabstage-tui --data /tmp/try/workspace.json
+```
 
 **One program at a time.** `tabstage-tui` keeps a `tabstage-tui.lock` file beside
 `workspace.json` while it runs, so the terminal and the desktop app never write at once. The
@@ -184,7 +210,8 @@ tabstage-tui
 
 ```
 tabstage-tui [options]
-  --data <dir>     Folder to keep workspace.json and config.json in
+  --data <path>    Folder to keep workspace.json and config.json in, or a
+                   .json data file to use directly (config.json goes in its folder)
   --theme <name>   phosphor (default), tokyo or paper
   -h, --help       Show this help
   -V, --version    Show the version

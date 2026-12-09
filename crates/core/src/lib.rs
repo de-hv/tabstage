@@ -16,6 +16,6 @@ pub use ids::{NoteId, ProfileId, StatusId, TabId, TagId, TicketId};
 pub use profile::{DEFAULT_PROFILE_NAME, PROFILE_COLORS, Profile, ProfileColor, ProfileColorError};
 pub use url::{TabUrl, TabUrlError};
 pub use workspace::{
-    MAX_KEY_LEN, MAX_NOTE_LEN, Note, Status, Tag, Target, TextOwner, Ticket, TicketKind,
-    TicketPlace, TicketRef, Workspace, WorkspaceError, clean_detail,
+    MAX_KEY_LEN, MAX_NOTE_LEN, MergeReport, Note, Status, Tag, Target, TextOwner, Ticket,
+    TicketKind, TicketPlace, TicketRef, Workspace, WorkspaceError, clean_detail,
 };

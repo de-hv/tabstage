@@ -5,29 +5,29 @@ expression: fixture.screen()
  tabstage                                                                                        workspace.json · saved
 ┌ [1] profiles ──────┬ [2] Trabajo · 23 ──────────────────────────────────────┬ [3] PAY-211 ───────────────────────────┐
 │ ● Trabajo       23 │ ▾ To Do · 1                                            │ Tokenize card on save                  │
-│ ● Cliente Acme   7 │     ◇ OPS-43 Evaluate Sentry replay                    │ □ task · PAY-211 · in PAY-210          │
+│ ● Cliente Acme   7 │     ◎ OPS-43 Evaluate Sentry replay                    │ ✓ task · PAY-211 · in PAY-210          │
 │ ● Personal       6 │ ▾ In Progress · 2                                      │                                        │
-│                    │   ▾ ◆ WEB-100 Onboarding revamp #frontend          0/2 │ status    Ready to PROD                │
-│                    │     ▾ ■ WEB-101 Welcome email series 1/2        In STG │ tags      #backend                     │
-│                    │         □ WEB-102 Copy in Spanish        Ready to PROD │ link      https://jira.example.com/br… │
-│                    │         □ WEB-103 Email templates #frontend            │ opens in  no browser · Trabajo         │
-│                    │       ■ WEB-106 Progress checklist +1           In Dev │                                        │
-│                    │     □ DATA-7 Weekly revenue export #data               │ ── note                         e edit │
+│                    │   ▾ ϟ WEB-100 Onboarding revamp #frontend          0/2 │ status    Ready to PROD                │
+│                    │     ▾ ▮ WEB-101 Welcome email series 1/2        In STG │ tags      #backend                     │
+│                    │         ✓ WEB-102 Copy in Spanish        Ready to PROD │ link      https://jira.example.com/br… │
+│                    │         ✓ WEB-103 Email templates #frontend            │ opens in  no browser · Trabajo         │
+│                    │       ▮ WEB-106 Progress checklist +1           In Dev │                                        │
+│                    │     ✓ DATA-7 Weekly revenue export #data               │ ── note                         e edit │
 │                    │ ▾ In Dev · 2                                           │ No note · e writes one                 │
 │                    │   ▾ v2 PAY-200 Check┌ type ─────────────────────────┐5 │                                        │
-│                    │     ▾ ■ PAY-210 Save│ 1 □ task ●                    │T │                                        │
-│                    │         □ PAY-211 To│ 2 ✗ bug                       │D │                                        │
-│                    │         □ PAY-212 Ca│ 3 ◇ spike                     │  │                                        │
-│                    │         ✗ PAY-213 Ex│ j/k move · 1–9 set · Esc close│v │                                        │
-│                    │     ▾ ■ PAY-220 Appl└───────────────────────────────┘s │                                        │
-│                    │         □ PAY-221 Merchant ID setup +1    Ready to STG │                                        │
-│                    │         □ PAY-222 Payment sheet button #frontend +1    │                                        │
-│                    │         □ PAY-223 Domain verificatio… +1         To Do │                                        │
-│                    │       □ PAY-230 Load test checkout +1            To Do │                                        │
+│                    │     ▾ ▮ PAY-210 Save│ 1 ✓ task ●                    │T │                                        │
+│                    │         ✓ PAY-211 To│ 2 ● bug                       │D │                                        │
+│                    │         ✓ PAY-212 Ca│ 3 ◎ spike                     │  │                                        │
+│                    │         ● PAY-213 Ex│ j/k move · 1–9 set · Esc close│v │                                        │
+│                    │     ▾ ▮ PAY-220 Appl└───────────────────────────────┘s │                                        │
+│                    │         ✓ PAY-221 Merchant ID setup +1    Ready to STG │                                        │
+│                    │         ✓ PAY-222 Payment sheet button #frontend +1    │                                        │
+│                    │         ✓ PAY-223 Domain verificatio… +1         To Do │                                        │
+│                    │       ✓ PAY-230 Load test checkout +1            To Do │                                        │
 │                    │       🔥 PAY-231 Double charge on re… +2        In STG │                                        │
-│                    │       ◇ PAY-232 Evaluate 3DS2 provider   Ready to PROD │                                        │
-│                    │   ▾ ■ OPS-40 Migrate CI to new runners #tech debt  0/2 │                                        │
-│                    │       □ OPS-41 Cache dependencies +1      Ready to STG │                                        │
+│                    │       ◎ PAY-232 Evaluate 3DS2 provider   Ready to PROD │                                        │
+│                    │   ▾ ▮ OPS-40 Migrate CI to new runners #tech debt  0/2 │                                        │
+│                    │       ✓ OPS-41 Cache dependencies +1      Ready to STG │                                        │
 │                    │       🐞 OPS-42 Flaky e2e on Safari +1         In TEST │                                        │
 │                    │ ▾ Ready to STG · 1                                     │                                        │
 └────────────────────┴────────────────────────────────────────────────────────┴────────────────────────────────────────┘

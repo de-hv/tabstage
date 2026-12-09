@@ -26,7 +26,7 @@ use tabstage_core::{
 };
 use tabstage_store::{
     Document, FileStore, ImportSummary, LegacyTree, Role, Settings, StoreError, import_legacy,
-    read_legacy,
+    read_legacy, read_upgraded,
 };
 use thiserror::Error;
 
@@ -108,6 +108,13 @@ pub enum Command {
     RemoveTicket {
         /// The ticket.
         ticket: TicketId,
+    },
+    /// Add what another workspace has that this one does not, such as the
+    /// content of a data file from another computer (see
+    /// [`Workspace::merge`]). It is one change, so one undo.
+    Merge {
+        /// The workspace to bring in.
+        source: Workspace,
     },
     /// Replace the whole workspace, to undo changes. Fails when it is invalid.
     Restore {
@@ -580,6 +587,88 @@ pub fn inspect_data_file(path: &Path) -> Result<DataFileInfo> {
     })
 }
 
+/// What a file offered for import holds.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ImportKind {
+    /// Groups, folders and tabs from before tickets: they are imported with
+    /// [`AppService::preview_import`] and [`AppService::import`].
+    Legacy,
+    /// A data file with tickets, from this or an earlier version, read in
+    /// memory: merge it ([`Command::Merge`]) or open it instead.
+    Tickets(DataFileSummary),
+}
+
+/// A data file with tickets, upgraded in memory.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DataFileSummary {
+    /// Format version the file is in.
+    pub version: u32,
+    /// Its content in the current format.
+    pub workspace: Workspace,
+    /// Number of profiles.
+    pub profiles: usize,
+    /// Number of tickets, sub-tickets included.
+    pub tickets: usize,
+    /// Number of notes.
+    pub notes: usize,
+    /// Number of statuses.
+    pub statuses: usize,
+    /// Number of tags.
+    pub tags: usize,
+}
+
+impl DataFileSummary {
+    /// One line with what the file holds.
+    #[must_use]
+    pub fn describe(&self) -> String {
+        format!(
+            "Format {} · {} · {} · {} · {} · {}",
+            self.version,
+            plural(self.profiles, "profile", "profiles"),
+            plural(self.tickets, "ticket", "tickets"),
+            plural(self.notes, "note", "notes"),
+            plural(self.statuses, "status", "statuses"),
+            plural(self.tags, "tag", "tags"),
+        )
+    }
+}
+
+fn plural(count: usize, one: &str, many: &str) -> String {
+    format!("{count} {}", if count == 1 { one } else { many })
+}
+
+/// Looks at a file offered for import without changing anything: a file
+/// from before tickets, or a data file of format 5 or later, upgraded in
+/// memory.
+///
+/// # Errors
+///
+/// When the file cannot be read, was not written by Tabstage, is damaged or
+/// comes from a newer version.
+pub fn inspect_import(path: &Path) -> Result<ImportKind> {
+    match read_upgraded(path) {
+        Ok(upgraded) => {
+            let workspace = upgraded.document.workspace;
+            let profiles = workspace.profiles();
+            Ok(ImportKind::Tickets(DataFileSummary {
+                version: upgraded.version,
+                profiles: profiles.len(),
+                tickets: profiles
+                    .iter()
+                    .flat_map(|profile| &profile.tickets)
+                    .map(count_tickets)
+                    .sum(),
+                notes: profiles.iter().map(|profile| profile.notes.len()).sum(),
+                statuses: workspace.statuses().len(),
+                tags: workspace.tags().len(),
+                workspace,
+            }))
+        }
+        Err(StoreError::Legacy(_)) => Ok(ImportKind::Legacy),
+        Err(error) => Err(error.into()),
+    }
+}
+
 /// The browser a profile opens in here.
 struct Resolution<'a> {
     browser: Option<&'a BrowserInfo>,
@@ -986,7 +1075,11 @@ impl<S: System> AppService<S> {
             path: path.clone(),
             source,
         })?;
-        Ok((path, read_legacy(&text)?))
+        let tree = read_legacy(&text).map_err(|error| match error {
+            StoreError::Parse(_) => StoreError::NotTabstage,
+            other => other,
+        })?;
+        Ok((path, tree))
     }
 
     /// Opens tabs one after another in the profile's browser.
@@ -1108,6 +1201,10 @@ impl<S: System> AppService<S> {
                 }
             }
             Command::RemoveTicket { ticket } => workspace.remove_ticket(ticket).map(drop)?,
+            Command::Merge { source } => {
+                workspace.merge(&source);
+                workspace.validate()?;
+            }
             Command::Restore {
                 workspace: restored,
             } => {

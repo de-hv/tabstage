@@ -20,6 +20,10 @@ use crate::ids::{NoteId, ProfileId, StatusId, TagId, TicketId};
 use crate::profile::{DEFAULT_PROFILE_NAME, Profile, ProfileColor};
 use crate::url::TabUrl;
 
+mod merge;
+
+pub use merge::MergeReport;
+
 /// A piece of work, such as a Jira issue, with its sub-tickets.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Ticket {

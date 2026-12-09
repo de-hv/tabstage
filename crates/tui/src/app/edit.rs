@@ -21,9 +21,6 @@ pub const UNDO_LIMIT: usize = 50;
 /// The text the backend's message gets for an address that is not a web one.
 const INVALID_URL: &str = "Enter an address that starts with http:// or https://";
 
-/// What the backend's message for a current data file says, in terms of the TUI.
-const CURRENT_FILE: &str = "This is a current Tabstage data file, so it opens instead of being imported. In Settings, choose Data file, then Move to another folder… and pick the folder that holds it.";
-
 /// Why a change was not saved.
 pub enum Failure {
     /// Something to tell the user.
@@ -35,8 +32,6 @@ pub enum Failure {
 pub(super) fn failure_text(error: &AppError) -> String {
     if error.code() == "invalidUrl" {
         INVALID_URL.to_owned()
-    } else if error.code() == "currentFile" {
-        CURRENT_FILE.to_owned()
     } else {
         ErrorPayload::from(error).message
     }

@@ -5,15 +5,15 @@ expression: fixture.screen()
  tabstage                                                                                        workspace.json · saved
 ┌ [1] profiles ──────┬ [2] Cliente Acme · 7 ──────────────────────────────────┬ [3] ACM-9 ─────────────────────────────┐
 │ ● Trabajo       23 │ ▾ To Do · 1                                            │ New pricing page                       │
-│ ● Cliente Acme   7 │     ■ ACM-9 New pricing page #needs design             │ ■ story · ACM-9 · in Cliente Acme      │
+│ ● Cliente Acme   7 │     ▮ ACM-9 New pricing page #needs design             │ ▮ story · ACM-9 · in Cliente Acme      │
 │ ● Personal       6 │ ▾ In Dev · 1                                           │                                        │
 │                    │   ▾ 🚀 ACM-1 Landing performance                   0/2 │ status    To Do                        │
-│                    │     ▾ ■ ACM-2 Image pipeline         1/2       In TEST │ tags      #needs design                │
-│                    │         □ ACM-3 AVIF conversion          Ready to PROD │ link      https://acme.atlassian.net/… │
-│                    │         □ ACM-4 Lazy load below the fold #frontend     │ opens in  no browser · Cliente Acme    │
-│                    │       ✗ ACM-5 Layout shift on hero +2      In Progress │                                        │
+│                    │     ▾ ▮ ACM-2 Image pipeline         1/2       In TEST │ tags      #needs design                │
+│                    │         ✓ ACM-3 AVIF conversion          Ready to PROD │ link      https://acme.atlassian.net/… │
+│                    │         ✓ ACM-4 Lazy load below the fold #frontend     │ opens in  no browser · Cliente Acme    │
+│                    │       ● ACM-5 Layout shift on hero +2      In Progress │                                        │
 │                    │ ▾ Ready to PROD · 1                                    │ ── sub-tickets                         │
-│                    │     □ ACM-8 Monthly report #data                       │ No sub-tickets · A adds one            │
+│                    │     ✓ ACM-8 Monthly report #data                       │ No sub-tickets · A adds one            │
 │                    │ ── notes                                               │                                        │
 │                    │   ≡ Meeting 2 Dec                                      │ ── note                         e edit │
 │                    │                                                        │ No note · e writes one                 │

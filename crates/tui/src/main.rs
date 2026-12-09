@@ -45,14 +45,16 @@ tabstage-tui: Tabstage in the terminal
 Usage: tabstage-tui [options]
 
 Options:
-  --data <dir>     Folder to keep workspace.json and config.json in
+  --data <path>    Folder to keep workspace.json and config.json in, or a
+                   .json data file to use directly (config.json goes in its folder)
   --theme <name>   phosphor (default), tokyo or paper
   -h, --help       Show this help
   -V, --version    Show the version
 ";
 
 struct Options {
-    data_dir: Option<PathBuf>,
+    /// A folder, or a `.json` file.
+    data: Option<PathBuf>,
     /// Theme asked for on the command line; it is remembered for next time.
     theme: Option<String>,
 }
@@ -60,7 +62,7 @@ struct Options {
 /// `None` when the arguments asked for help or the version and it was printed.
 fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Option<Options>> {
     let mut options = Options {
-        data_dir: None,
+        data: None,
         theme: None,
     };
     let mut args = args.into_iter();
@@ -75,8 +77,8 @@ fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Option<Options>>
                 return Ok(None);
             }
             "--data" => {
-                let dir = args.next().context("--data needs a folder")?;
-                options.data_dir = Some(PathBuf::from(dir));
+                let path = args.next().context("--data needs a folder or a file")?;
+                options.data = Some(PathBuf::from(path));
             }
             "--theme" => {
                 let name = args.next().context("--theme needs a name")?;
@@ -97,27 +99,57 @@ struct Paths {
     config_path: PathBuf,
 }
 
-fn resolve_paths(data_dir: Option<PathBuf>) -> Result<Paths> {
-    let (data_folder, config_path) = match data_dir {
-        Some(dir) => {
-            let config = dir.join("config.json");
-            (dir, config)
+/// Whether `--data` names a data file rather than a folder.
+fn is_data_file(path: &Path) -> bool {
+    path.is_file()
+        || (!path.is_dir()
+            && path
+                .extension()
+                .is_some_and(|extension| extension.eq_ignore_ascii_case("json")))
+}
+
+/// The folder a path is in; the current one for a bare file name.
+fn folder_of(file: &Path) -> PathBuf {
+    match file.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => parent.to_path_buf(),
+        _ => PathBuf::from("."),
+    }
+}
+
+fn resolve_paths(data: Option<PathBuf>) -> Result<Paths> {
+    match data {
+        // A file is used as it is, whatever the config remembers, and the
+        // other files of the app live beside it.
+        Some(file) if is_data_file(&file) => {
+            let config_path = folder_of(&file).join("config.json");
+            Ok(Paths {
+                data_path: file,
+                config_path,
+            })
         }
-        None => (
-            dirs::data_dir()
+        Some(dir) => {
+            let config_path = dir.join("config.json");
+            let config = load_config(&config_path);
+            Ok(Paths {
+                data_path: resolve_data_path(&config, &dir),
+                config_path,
+            })
+        }
+        None => {
+            let data_folder = dirs::data_dir()
                 .context("no data folder on this system")?
-                .join(APP_IDENTIFIER),
-            dirs::config_dir()
+                .join(APP_IDENTIFIER);
+            let config_path = dirs::config_dir()
                 .context("no config folder on this system")?
                 .join(APP_IDENTIFIER)
-                .join("config.json"),
-        ),
-    };
-    let config = load_config(&config_path);
-    Ok(Paths {
-        data_path: resolve_data_path(&config, &data_folder),
-        config_path,
-    })
+                .join("config.json");
+            let config = load_config(&config_path);
+            Ok(Paths {
+                data_path: resolve_data_path(&config, &data_folder),
+                config_path,
+            })
+        }
+    }
 }
 
 /// How long a notice stays in the footer when no key clears it first.
@@ -178,8 +210,8 @@ fn main() -> Result<()> {
     let Paths {
         data_path,
         config_path,
-    } = resolve_paths(options.data_dir)?;
-    let lock = Lock::acquire(data_path.parent().unwrap_or(Path::new(".")))?;
+    } = resolve_paths(options.data)?;
+    let lock = Lock::acquire(&folder_of(&data_path))?;
     terminal::exit_cleanly_on_signals(lock.path().to_path_buf())
         .context("could not watch for signals")?;
     let mut service = AppService::start(

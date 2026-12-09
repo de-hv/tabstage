@@ -81,6 +81,18 @@ pub enum Pending {
     Relocate(PathBuf),
     ImportPath,
     ImportConfirm(PathBuf),
+    /// Merge a data file into mine, open it instead, or cancel.
+    ImportChoice(Box<DataFileChoice>),
+    /// Use this data file from now on.
+    OpenConfirm(PathBuf),
+}
+
+/// A data file with tickets that was offered for import.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DataFileChoice {
+    pub path: PathBuf,
+    pub version: u32,
+    pub source: Workspace,
 }
 
 /// A popup of the panel and what it is for.

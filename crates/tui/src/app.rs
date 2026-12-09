@@ -335,6 +335,7 @@ impl App {
             }
             "palette" => self.open_palette(),
             "settings" => self.open_settings(),
+            "importData" => self.open_import_dialog(),
             "profileNew" | "profileRename" | "profileDelete" | "profileColor"
             | "profileBrowser" => self.open_profile_dialog(id),
             "profileUp" => self.reorder_profile(-1, service),
@@ -815,8 +816,14 @@ impl App {
             .iter()
             .find(|hit| (hit.from..hit.to).contains(&cell))
             .map(|hit| hit.kind.clone());
+        let spot = clicked
+            .spot
+            .filter(|(from, to, _)| (*from..*to).contains(&cell))
+            .map(|(_, _, action)| action);
         if let Some(kind) = hit {
             self.follow_hit(kind, service);
+        } else if let Some(action) = spot {
+            self.run(action, service);
         } else if let Some(target) = clicked.target {
             self.reveal(target, Pane::Detail);
         } else if let Some(action) = clicked.action {

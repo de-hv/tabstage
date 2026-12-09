@@ -5,7 +5,7 @@ expression: fixture.screen()
  tabstage                                                                                        workspace.json · saved
 ┌ [1] profiles ──────┬ [2] Trabajo · 23 ──────────────────────────────────────┬ [3] OPS-43 ────────────────────────────┐
 │ ● Trabajo       23 │ ▾ To Do · 1                                            │ Evaluate Sentry replay                 │
-│ ● Cliente Acme   7 │     ◇ OPS-43 Evaluate Sentry replay                    │ ◇ spike · OPS-43 · in Trabajo          │
+│ ● Cliente Acme   7 │     ◎ OPS-43 Evaluate Sentry replay                    │ ◎ spike · OPS-43 · in Trabajo          │
 │ ● Person┌ sections ────────┬ profiles ─────────────────────────────────────────────────────────────────────┐         │
 │         │ 1 Theme          │ Profiles keep personal, work and client tabs apart. Each one opens in the     │         │
 │         │ 2 Statuses       │ browser you choose here.                                                      │         │

@@ -5,29 +5,29 @@ expression: fixture.screen()
  tabstage                                                                                        workspace.json · saved
 ┌ [1] profiles ──────┬ [2] Trabajo · 23 ──────────────────────────────────────┬ [3] OPS-43 ────────────────────────────┐
 │ ● ┌ keys ────────────────────────────────────────────────────────────────────────────────────────────────────────┐   │
-│ ● │ Move                                                   Create                                                │   │
-│ ● │ Move down                                      j · ↓   Add ticket or note beside                          a  │   │
-│   │ Move up                                        k · ↑   Add sub-ticket                                     A  │   │
-│   │ Expand, or go to first child                   l · →   New status                                         S  │   │
-│   │ Collapse, or go to parent                      h · ←   New note                                           n  │r… │
-│   │ Go to first                                        g   Undo                                               u  │   │
-│   │ Go to last                                         G                                                         │   │
+│ ● │ Ticket types                                           Create                                                │   │
+│ ● │ ϟ epic   holds stories, tasks, bugs, spikes            Add ticket or note beside                          a  │   │
+│   │ ▮ story  holds tasks, bugs, spikes                     Add sub-ticket                                     A  │   │
+│   │ ✓ task   holds nothing                                 New status                                         S  │   │
+│   │ ● bug    holds nothing                                 New note                                           n  │r… │
+│   │ ◎ spike  holds nothing                                 Undo                                               u  │   │
+│   │ T changes the type                                                                                           │   │
 │   │                                                        Profiles                                              │it │
-│   │ Panes                                                  New profile                                        a  │   │
-│   │ Next pane                                        Tab   Rename profile                                     r  │   │
-│   │ Focus profiles                                     1   Delete profile                                     d  │   │
-│   │ Focus tickets                                      2   Profile color                                      c  │   │
-│   │ Focus detail                                       3   Profile browser                                    b  │   │
-│   │ Open detail, or edit note                          ⏎   Move profile down                                  J  │   │
-│   │ Close, clear filter, or go back                  Esc   Move profile up                                    K  │   │
+│   │ Move                                                   New profile                                        a  │   │
+│   │ Move down                                      j · ↓   Rename profile                                     r  │   │
+│   │ Move up                                        k · ↑   Delete profile                                     d  │   │
+│   │ Expand, or go to first child                   l · →   Profile color                                      c  │   │
+│   │ Collapse, or go to parent                      h · ←   Profile browser                                    b  │   │
+│   │ Go to first                                        g   Move profile down                                  J  │   │
+│   │ Go to last                                         G   Move profile up                                    K  │   │
 │   │                                                                                                              │   │
-│   │ Item                                                   Find                                                  │   │
-│   │ Open link in browser                               o   Filter                                             /  │   │
-│   │ Set status                                         s   Command palette                               ^K · :  │   │
-│   │ Previous status                                    <   Previous profile                                   [  │   │
-│   │ Next status                                        >   Next profile                                       ]  │   │
-│   │ Edit tags                                          t                                                         │   │
-│   │ Change type                                        T   App                                                   │   │
+│   │ Panes                                                  Find                                                  │   │
+│   │ Next pane                                        Tab   Filter                                             /  │   │
+│   │ Focus profiles                                     1   Command palette                               ^K · :  │   │
+│   │ Focus tickets                                      2   Previous profile                                   [  │   │
+│   │ Focus detail                                       3   Next profile                                       ]  │   │
+│   │ Open detail, or edit note                          ⏎                                                         │   │
+│   │ Close, clear filter, or go back                  Esc   App                                                   │   │
 │   │ ? or Esc closes · j/k scrolls                                                                                │   │
 │   └──────────────────────────────────────────────────────────────────────────────────────────────────────────────┘   │
 └────────────────────┴────────────────────────────────────────────────────────┴────────────────────────────────────────┘

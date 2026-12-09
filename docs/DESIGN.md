@@ -59,7 +59,7 @@ A status is shown as its name in its color, right-aligned in a column. A custom 
 
 - The terminal chooses the font. Use one that has the glyphs below (JetBrains Mono, Fira Code, Nerd Font variants, Menlo, SF Mono). The desktop window bundles JetBrains Mono at 13 px.
 - Sentence case everywhere, including titles.
-- Glyphs: `▸ ▾` twisties, `◆ ■ □ ✗ ◇ ≡` kinds, `▰ ▱` progress, `●` current choice, `›` prompt caret, `─ │ ┌ ┐ └ ┘ ├ ┤ ┬ ┴ ┼` borders, `…` truncation, `·` separator.
+- Glyphs: `▸ ▾` twisties, `ϟ ▮ ✓ ● ◎ ≡` kinds, `▰ ▱` progress, `●` current choice, `›` prompt caret, `─ │ ┌ ┐ └ ┘ ├ ┤ ┬ ┴ ┼` borders, `…` truncation, `·` separator.
 
 ## Cell grid
 
@@ -113,11 +113,11 @@ After the title, each tag is `#name` in its color, one space apart. When the row
 
 | Kind | Glyph | Color |
 | --- | --- | --- |
-| Epic | ◆ | `acc` |
-| Story | ■ | `main` |
-| Task | □ | `dim` |
-| Bug | ✗ | orange |
-| Spike | ◇ | violet |
+| Epic | ϟ | violet |
+| Story | ▮ | green |
+| Task | ✓ | blue |
+| Bug | ● | red |
+| Spike | ◎ | cyan |
 | Note | ≡ | `dim` |
 
 A custom emoji icon replaces the glyph. Twisties are ▸ (folded) and ▾ (open). The tickets pane is grouped in status lanes, in workflow order with `No status` last, hidden when empty. A lane header is a selectable row: twisty, the status name in its color and a dim count of top-level tickets (`▾ In Dev · 3`); `h`, `l`, `⏎` or a click fold it, and the state is remembered per profile and status in `tui.json`. Tickets sit one level inside their lane. The notes start after a `── notes` rule.

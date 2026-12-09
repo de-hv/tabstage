@@ -961,11 +961,7 @@ fn import_asks_for_a_file_previews_it_and_imports_on_y() {
     let file = old.path().join("workspace.v4-backup.json");
     std::fs::write(&file, OLD_FILE).expect("old file");
     fixture.open_section('6');
-    assert!(
-        fixture
-            .screen()
-            .contains("Bring in groups, folders and tabs")
-    );
+    assert!(fixture.screen().contains("Bring in a Tabstage data file"));
     fixture.press(KeyCode::Enter);
     assert_eq!(fixture.dialog_prompt().title, "import data file");
     fixture.type_text(&file.display().to_string());
@@ -1007,16 +1003,17 @@ fn n_cancels_the_import() {
 }
 
 #[test]
-fn a_current_data_file_opens_instead_of_being_imported() {
+fn the_data_file_in_use_is_refused_as_an_import() {
     let mut fixture = Fixture::new(120, 30);
     let current = fixture.dir.path().join("workspace.json");
     fixture.open_section('6');
     fixture.press(KeyCode::Enter);
     fixture.type_text(&current.display().to_string());
     fixture.press(KeyCode::Enter);
-    assert!(fixture.dialog_prompt().error.starts_with(
-        "This is a current Tabstage data file, so it opens instead of being imported."
-    ));
+    assert_eq!(
+        fixture.dialog_prompt().error,
+        "That is the data file Tabstage is already using"
+    );
 }
 
 #[test]
@@ -1047,6 +1044,220 @@ fn settings_scope_follows_the_pane() {
     assert_eq!(fixture.settings().scope(), Scope::Sections);
     fixture.press(KeyCode::Char('4'));
     assert_eq!(fixture.settings().scope(), Scope::In(Section::Profiles));
+}
+
+// ---- importing a data file with tickets ---------------------------------------------------
+
+const SAMPLE_V7: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../samples/workspace-v7.json"
+);
+
+/// A copy of the v7 sample in a folder of its own, and the folder.
+fn v7_copy(name: &str) -> (tempfile::TempDir, PathBuf) {
+    let dir = tempfile::tempdir().expect("folder");
+    let file = dir.path().join(name);
+    std::fs::copy(SAMPLE_V7, &file).expect("copy");
+    (dir, file)
+}
+
+impl Fixture {
+    /// Types the path of a file in the import prompt of Settings → 6.
+    fn offer_import(&mut self, file: &Path) {
+        self.open_section('6');
+        self.press(KeyCode::Enter);
+        self.type_text(&file.display().to_string());
+        self.press(KeyCode::Enter);
+    }
+}
+
+fn ticket_count(workspace: &tabstage_core::Workspace) -> usize {
+    all_tickets(workspace).len()
+}
+
+#[test]
+fn a_data_file_with_tickets_offers_merge_open_or_cancel() {
+    let mut fixture = Fixture::new(120, 30);
+    let (_dir, file) = v7_copy("real.json");
+
+    fixture.offer_import(&file);
+
+    let list = fixture.dialog_list();
+    assert!(
+        list.title.starts_with("Format 7 · 3 profiles · "),
+        "{}",
+        list.title
+    );
+    assert!(list.title.ends_with(" · 7 statuses · 8 tags"));
+    assert_eq!(
+        fixture.dialog_labels(),
+        ["Merge into my data", "Open this file instead", "Cancel"]
+    );
+    insta::assert_snapshot!(fixture.screen());
+    let before = fixture.app.snapshot.workspace.clone();
+    fixture.press(KeyCode::Char('3'));
+    assert!(fixture.app.settings.is_some());
+    assert_eq!(fixture.app.snapshot.workspace, before);
+}
+
+#[test]
+fn merging_adds_the_file_as_one_undo_step_and_leaves_it_alone() {
+    let mut fixture = Fixture::new(120, 30);
+    let (_dir, file) = v7_copy("real.json");
+    let original = std::fs::read(&file).expect("read");
+    let before = fixture.app.snapshot.workspace.clone();
+
+    fixture.offer_import(&file);
+    fixture.press(KeyCode::Char('1'));
+
+    assert!(fixture.app.settings.is_none(), "the panel makes way");
+    let notice = fixture.app.notice.clone().expect("notice");
+    assert!(notice.starts_with("Imported "), "{notice}");
+    assert!(notice.contains("into 3 profiles (skipped "), "{notice}");
+    let merged = fixture.app.snapshot.workspace.clone();
+    assert!(ticket_count(&merged) > ticket_count(&before));
+    assert_eq!(std::fs::read(&file).expect("read"), original);
+    let saved = FileStore::new(fixture.dir.path().join("workspace.json"))
+        .load()
+        .expect("load")
+        .expect("document");
+    assert_eq!(saved.workspace, merged);
+
+    fixture.press(KeyCode::Char('u'));
+    assert_eq!(fixture.app.snapshot.workspace, before);
+}
+
+#[test]
+fn merging_the_same_file_again_adds_nothing() {
+    let mut fixture = Fixture::new(120, 30);
+    let dir = tempfile::tempdir().expect("folder");
+    let file = dir.path().join("other.json");
+    let mut source = tabstage_core::Workspace::new();
+    let profile = source.profiles()[0].id;
+    source
+        .rename_profile(profile, "Side project")
+        .expect("rename");
+    let status = source
+        .add_status("Brand new", ProfileColor::default())
+        .expect("status");
+    source
+        .add_ticket(
+            tabstage_core::TicketPlace::Profile(profile),
+            "Only there",
+            Some(status),
+        )
+        .expect("ticket");
+    source.add_note(profile, "A note").expect("note");
+    let document = tabstage_store::Document {
+        workspace: source,
+        ..Default::default()
+    };
+    std::fs::write(&file, tabstage_store::to_json(&document)).expect("write");
+
+    fixture.offer_import(&file);
+    fixture.press(KeyCode::Char('1'));
+    assert_eq!(
+        fixture.app.notice.as_deref(),
+        Some(
+            "Imported 1 ticket, 1 note, 1 status, 0 tags into 1 profile (skipped 0 already present)"
+        )
+    );
+    let first = fixture.app.snapshot.workspace.clone();
+
+    fixture.offer_import(&file);
+    fixture.press(KeyCode::Char('1'));
+
+    assert_eq!(fixture.app.snapshot.workspace, first);
+    assert_eq!(
+        fixture.app.notice.as_deref(),
+        Some(
+            "Imported 0 tickets, 0 notes, 0 statuses, 0 tags into 1 profile (skipped 2 already present)"
+        )
+    );
+}
+
+#[test]
+fn opening_the_file_instead_asks_first_then_upgrades_it_keeping_a_copy() {
+    let mut fixture = Fixture::new(120, 30);
+    let (dir, file) = v7_copy("real.json");
+    let original = std::fs::read(&file).expect("read");
+    let mine = fixture.dir.path().join("workspace.json");
+
+    fixture.offer_import(&file);
+    fixture.press(KeyCode::Char('2'));
+    let Popup::Confirm(confirm) = &fixture.dialog().popup else {
+        panic!("expected the question");
+    };
+    assert_eq!(
+        confirm.message,
+        "Tabstage will use this file from now on and upgrade it to format 8 when it saves; a copy of the original is kept as real.v7-backup.json."
+    );
+    fixture.press(KeyCode::Char('n'));
+    assert_eq!(fixture.service.data_path(), mine);
+
+    fixture.offer_import(&file);
+    fixture.press(KeyCode::Char('2'));
+    fixture.press(KeyCode::Char('y'));
+
+    assert_eq!(fixture.service.data_path(), file);
+    assert!(fixture.app.settings.is_none());
+    assert_eq!(fixture.app.notice.as_deref(), Some("Now using real.json"));
+    assert_eq!(
+        std::fs::read(&file).expect("read"),
+        original,
+        "opening writes nothing"
+    );
+    fixture
+        .service
+        .apply(Command::AddStatus {
+            name: "Parked".to_owned(),
+            color: ProfileColor::default(),
+        })
+        .expect("save");
+    assert_eq!(
+        std::fs::read(dir.path().join("real.v7-backup.json")).expect("backup"),
+        original
+    );
+    let text = std::fs::read_to_string(&file).expect("read");
+    assert!(text.contains(r#""version": 8"#));
+    assert!(text.contains("Parked"));
+}
+
+#[test]
+fn a_file_that_is_not_tabstage_or_is_too_new_gets_a_plain_message() {
+    let mut fixture = Fixture::new(120, 30);
+    let dir = tempfile::tempdir().expect("folder");
+    let junk = dir.path().join("junk.json");
+    std::fs::write(&junk, "{{ nope").expect("write");
+    fixture.offer_import(&junk);
+    assert_eq!(
+        fixture.dialog_prompt().error,
+        "file is not a Tabstage data file"
+    );
+    fixture.press(KeyCode::Esc);
+
+    let newer = dir.path().join("newer.json");
+    std::fs::write(&newer, r#"{"app":"tabstage","version":99,"workspace":{}}"#).expect("write");
+    fixture.offer_import(&newer);
+    let error = fixture.dialog_prompt().error.clone();
+    assert!(
+        error.starts_with("data file version 99 is newer than this app supports"),
+        "{error}"
+    );
+}
+
+#[test]
+fn the_palette_imports_a_data_file_without_changing_the_profile() {
+    let mut fixture = Fixture::new(120, 30);
+    fixture.press(KeyCode::Char('j'));
+    let profile = fixture.app.profile;
+    fixture.press(KeyCode::Char(':'));
+    fixture.type_text("import data");
+    fixture.press(KeyCode::Enter);
+    assert_eq!(fixture.dialog_prompt().title, "import data file");
+    fixture.press(KeyCode::Esc);
+    assert!(fixture.app.settings.is_none());
+    assert_eq!(fixture.app.profile, profile);
 }
 
 // ---- frames --------------------------------------------------------------------------------

@@ -5,29 +5,29 @@ expression: fixture.screen()
  tabstage                                                                                        workspace.json · saved
 ┌ [1] profiles ──────┬ [2] Trabajo · 23 ──────────────────────────────────────┬ [3] PAY-222 ───────────────────────────┐
 │ ● Trabajo       23 │ ▾ To Do · 1                                            │ Payment sheet button                   │
-│ ● Cliente Acme   7 │     ◇ OPS-43 Evaluate Sentry replay                    │ □ task · PAY-222 · in PAY-220          │
+│ ● Cliente Acme   7 │     ◎ OPS-43 Evaluate Sentry replay                    │ ✓ task · PAY-222 · in PAY-220          │
 │ ● Personal       6 │ ▾ In Progress · 2                                      │                                        │
-│                    │   ▾ ◆ WEB-100 Onboarding revamp #frontend          0/2 │ status    In Progress                  │
-│                    │     ▾ ■ WEB-101 Welcome email series 1/2        In STG │ tags      #frontend #mobile            │
-│                    │         □ WEB-102 Copy in Spanish        Ready to PROD │ link      https://jira.example.com/br… │
-│                    │         □ WEB-103 Email templates #frontend            │ opens in  no browser · Trabajo         │
-│                    │       ■ WEB-106 Pro┌ tags ───────────────────────────┐ │                                        │
-│                    │     □ DATA-7 Weekly│ 1 [ ] #backend                  │ │ ── note                         e edit │
+│                    │   ▾ ϟ WEB-100 Onboarding revamp #frontend          0/2 │ status    In Progress                  │
+│                    │     ▾ ▮ WEB-101 Welcome email series 1/2        In STG │ tags      #frontend #mobile            │
+│                    │         ✓ WEB-102 Copy in Spanish        Ready to PROD │ link      https://jira.example.com/br… │
+│                    │         ✓ WEB-103 Email templates #frontend            │ opens in  no browser · Trabajo         │
+│                    │       ▮ WEB-106 Pro┌ tags ───────────────────────────┐ │                                        │
+│                    │     ✓ DATA-7 Weekly│ 1 [ ] #backend                  │ │ ── note                         e edit │
 │                    │ ▾ In Dev · 2       │ 2 [ ] #blocked                  │ │ No note · e writes one                 │
 │                    │   ▾ v2 PAY-200 Chec│ 3 [ ] #data                     │ │                                        │
-│                    │     ▾ ■ PAY-210 Sav│ 4 [x] #frontend                 │ │                                        │
-│                    │         □ PAY-211 T│ 5 [x] #mobile                   │ │                                        │
-│                    │         □ PAY-212 C│ 6 [ ] #needs design             │ │                                        │
-│                    │         ✗ PAY-213 E│ 7 [ ] #tech debt                │ │                                        │
-│                    │     ▾ ■ PAY-220 App│ 8 [ ] #urgent                   │ │                                        │
-│                    │         □ PAY-221 M│ n new tag…                      │ │                                        │
-│                    │         □ PAY-222 P│ 1–9 toggle · n new · Enter close│ │                                        │
-│                    │         □ PAY-223 D└─────────────────────────────────┘ │                                        │
-│                    │       □ PAY-230 Load test checkout +1            To Do │                                        │
+│                    │     ▾ ▮ PAY-210 Sav│ 4 [x] #frontend                 │ │                                        │
+│                    │         ✓ PAY-211 T│ 5 [x] #mobile                   │ │                                        │
+│                    │         ✓ PAY-212 C│ 6 [ ] #needs design             │ │                                        │
+│                    │         ● PAY-213 E│ 7 [ ] #tech debt                │ │                                        │
+│                    │     ▾ ▮ PAY-220 App│ 8 [ ] #urgent                   │ │                                        │
+│                    │         ✓ PAY-221 M│ n new tag…                      │ │                                        │
+│                    │         ✓ PAY-222 P│ 1–9 toggle · n new · Enter close│ │                                        │
+│                    │         ✓ PAY-223 D└─────────────────────────────────┘ │                                        │
+│                    │       ✓ PAY-230 Load test checkout +1            To Do │                                        │
 │                    │       🔥 PAY-231 Double charge on re… +2        In STG │                                        │
-│                    │       ◇ PAY-232 Evaluate 3DS2 provider   Ready to PROD │                                        │
-│                    │   ▾ ■ OPS-40 Migrate CI to new runners #tech debt  0/2 │                                        │
-│                    │       □ OPS-41 Cache dependencies +1      Ready to STG │                                        │
+│                    │       ◎ PAY-232 Evaluate 3DS2 provider   Ready to PROD │                                        │
+│                    │   ▾ ▮ OPS-40 Migrate CI to new runners #tech debt  0/2 │                                        │
+│                    │       ✓ OPS-41 Cache dependencies +1      Ready to STG │                                        │
 │                    │       🐞 OPS-42 Flaky e2e on Safari +1         In TEST │                                        │
 │                    │ ▾ Ready to STG · 1                                     │                                        │
 └────────────────────┴────────────────────────────────────────────────────────┴────────────────────────────────────────┘

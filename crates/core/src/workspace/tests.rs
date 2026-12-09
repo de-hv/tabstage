@@ -748,3 +748,43 @@ fn tags_are_left_out_of_the_json_until_used() {
     let back: Workspace = serde_json::from_str(&json).expect("parse");
     assert_eq!(back, workspace);
 }
+
+// ---- merge ----------------------------------------------------------------
+
+#[test]
+fn merge_skips_known_ids_and_adds_only_new_children_under_them() {
+    let (mut mine, profile, _, ticket) = work();
+    let mut theirs = Workspace::new();
+    let their_profile = first_profile(&theirs);
+    theirs
+        .add_ticket_as(
+            ticket,
+            TicketPlace::Profile(their_profile),
+            "An older title",
+            None,
+        )
+        .expect("ticket");
+    let child = theirs
+        .add_ticket(TicketPlace::Ticket(ticket), "New child", None)
+        .expect("child");
+    let note = theirs.add_note(their_profile, "Standup").expect("note");
+    theirs.pin(Target::Ticket(child)).expect("pin");
+    theirs.pin(Target::Note(note)).expect("pin");
+
+    let report = mine.merge(&theirs);
+
+    assert_eq!((report.tickets, report.notes, report.skipped), (1, 1, 1));
+    assert_eq!(report.profiles_created, 0);
+    let found = &mine.profile(profile).expect("profile").tickets;
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].title, "Carrier Commissions");
+    assert_eq!(found[0].children.len(), 1);
+    assert_eq!(found[0].children[0].id, child);
+    assert_eq!(mine.pinned(), &[Target::Ticket(child), Target::Note(note)]);
+    mine.validate().expect("valid");
+    assert_eq!(
+        report.to_string(),
+        "Imported 1 ticket, 1 note, 0 statuses, 0 tags into 1 profile (skipped 1 already present)"
+    );
+    assert_eq!(mine.merge(&theirs).tickets, 0);
+}

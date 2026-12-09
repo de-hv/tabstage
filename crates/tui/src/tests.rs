@@ -931,3 +931,76 @@ fn a_key_means_one_action_in_each_pane() {
         }
     }
 }
+
+use crate::{folder_of, resolve_paths};
+use std::path::{Path, PathBuf};
+
+// ---- --data ---------------------------------------------------------------------------------
+
+#[test]
+fn data_takes_a_folder_or_a_json_file() {
+    let dir = tempfile::tempdir().expect("dir");
+    let file = dir.path().join("copy.json");
+    std::fs::write(&file, "{}").expect("file");
+
+    let by_file = resolve_paths(Some(file.clone())).expect("file");
+    assert_eq!(by_file.data_path, file);
+    assert_eq!(by_file.config_path, dir.path().join("config.json"));
+
+    let missing = dir.path().join("new.json");
+    let by_name = resolve_paths(Some(missing.clone())).expect("name");
+    assert_eq!(by_name.data_path, missing);
+
+    let by_folder = resolve_paths(Some(dir.path().to_path_buf())).expect("folder");
+    assert_eq!(by_folder.data_path, dir.path().join("workspace.json"));
+    assert_eq!(by_folder.config_path, dir.path().join("config.json"));
+}
+
+#[test]
+fn a_data_file_wins_over_the_location_its_folder_remembers() {
+    let dir = tempfile::tempdir().expect("dir");
+    let file = dir.path().join("copy.json");
+    std::fs::write(
+        dir.path().join("config.json"),
+        r#"{"dataPath": "/elsewhere/workspace.json"}"#,
+    )
+    .expect("config");
+
+    assert_eq!(
+        resolve_paths(Some(file.clone())).expect("file").data_path,
+        file
+    );
+}
+
+#[test]
+fn a_bare_file_name_keeps_its_files_in_the_current_folder() {
+    assert_eq!(folder_of(Path::new("copy.json")), PathBuf::from("."));
+    assert_eq!(folder_of(Path::new("a/copy.json")), PathBuf::from("a"));
+}
+
+#[test]
+fn the_tui_opens_a_v7_file_given_with_data_and_leaves_it_unchanged_until_a_save() {
+    let dir = tempfile::tempdir().expect("dir");
+    let file = dir.path().join("real.json");
+    std::fs::copy(
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../samples/workspace-v7.json"
+        ),
+        &file,
+    )
+    .expect("copy");
+    let original = std::fs::read(&file).expect("read");
+    let paths = resolve_paths(Some(file.clone())).expect("paths");
+
+    let service = AppService::start(
+        NoBrowsers(Vec::new()),
+        FileStore::new(paths.data_path),
+        paths.config_path,
+        Platform::Linux,
+    )
+    .expect("start");
+
+    assert_eq!(service.snapshot().workspace.profiles().len(), 3);
+    assert_eq!(std::fs::read(&file).expect("read"), original);
+}

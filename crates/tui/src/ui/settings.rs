@@ -62,7 +62,7 @@ fn note_lines(app: &App, section: Section, cells: usize) -> Vec<Line<'static>> {
         Section::Statuses => "The steps tickets move through, shared by every profile. Their order is the order the < and > keys step through.".to_owned(),
         Section::Tags => "Labels for any ticket or sub-ticket, shared by every profile. Listed alphabetically.".to_owned(),
         Section::Profiles => "Profiles keep personal, work and client tabs apart. Each one opens in the browser you choose here.".to_owned(),
-        Section::Import => "Bring in groups, folders and tabs from a Tabstage data file saved before version 0.5, such as a copy from another computer. Suggested roles decide what becomes a status, a ticket or a note; nothing here is replaced.".to_owned(),
+        Section::Import => "Bring in a Tabstage data file, such as a copy from another computer or one from an earlier version: merge it into your data, or open it instead. Files from before version 0.5 (groups, folders and tabs) are converted with suggested roles. The file you choose is never changed by merging.".to_owned(),
         Section::Data => return data_note(app, cells),
     };
     wrap(&text, cells)
@@ -346,6 +346,17 @@ fn render_content(frame: &mut Frame, app: &App, state: &Settings, area: Rect) {
         };
         lines.push(filled(spans, total, fill));
     }
+    if state.section == Section::Theme {
+        let preview = THEMES
+            .get(at)
+            .map_or(*theme, |(_, _, candidate)| *candidate);
+        lines.push(Line::default());
+        for line in super::list::kind_legend(theme, &preview) {
+            let mut spans = vec![Span::raw(" ")];
+            spans.extend(line.spans);
+            lines.push(Line::from(spans));
+        }
+    }
     frame.render_widget(Paragraph::new(lines), area);
 }
 
@@ -379,6 +390,8 @@ fn render_help(frame: &mut Frame, app: &App, state: &Settings) {
     let screen = frame.area();
     let popup_width = (screen.width * 94 / 100).clamp(20, 64).min(screen.width);
     let cells = usize::from(popup_width).saturating_sub(4);
+    lines.extend(super::list::kind_legend(theme, theme));
+    lines.push(Line::default());
     for group in groups {
         lines.push(Line::styled(
             group.to_owned(),

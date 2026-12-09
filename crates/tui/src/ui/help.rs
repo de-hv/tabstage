@@ -6,6 +6,7 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Clear, Paragraph};
 
+use super::list::kind_legend;
 use super::text::{fit, pad, width};
 use crate::app::App;
 use crate::keymap::{self, KEYMAP};
@@ -57,9 +58,10 @@ fn body(theme: &Theme, cells: usize, two_columns: bool) -> Vec<Line<'static>> {
     } else {
         cells
     };
-    let blocks: Vec<Vec<Line>> = groups
-        .iter()
-        .map(|group| group_lines(theme, group, column))
+    let mut legend = kind_legend(theme, theme);
+    legend.push(Line::default());
+    let blocks: Vec<Vec<Line>> = std::iter::once(legend)
+        .chain(groups.iter().map(|group| group_lines(theme, group, column)))
         .collect();
     if !two_columns {
         return blocks.into_iter().flatten().collect();
