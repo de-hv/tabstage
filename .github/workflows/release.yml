@@ -77,8 +77,54 @@ jobs:
           releaseDraft: false
           args: ${{ matrix.args }}
 
-  checksums:
+  arch-package:
     needs: [release-please, build]
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+      VERSION: ${{ needs.release-please.outputs.version }}
+      TAG: ${{ needs.release-please.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Render the PKGBUILD from the amd64 .deb
+        run: |
+          mkdir -p arch-build
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "Tabstage_${VERSION}_amd64.deb" --dir arch-build
+          SHA256=$(sha256sum "arch-build/Tabstage_${VERSION}_amd64.deb" | awk '{ print $1 }')
+          sh packaging/aur/render.sh "$VERSION" "$SHA256" > arch-build/PKGBUILD
+          rm "arch-build/Tabstage_${VERSION}_amd64.deb"
+          cat arch-build/PKGBUILD
+          chmod -R a+rwX arch-build
+
+      - name: Build the package with makepkg
+        run: |
+          docker run --rm -v "$PWD/arch-build:/build" -w /build archlinux:base-devel bash -euxc '
+            pacman -Syu --noconfirm
+            useradd -m builder
+            chown -R builder /build
+            su builder -c "cd /build && makepkg --nodeps --noconfirm"
+          '
+          ls arch-build
+
+      - name: Upload the package to the release
+        run: gh release upload "$TAG" arch-build/*.pkg.tar.zst --clobber --repo "$GITHUB_REPOSITORY"
+
+      - name: Publish to the AUR
+        if: env.AUR_SSH_PRIVATE_KEY != ''
+        uses: KSXGitHub/github-actions-deploy-aur@v4
+        with:
+          pkgname: tabstage-bin
+          pkgbuild: arch-build/PKGBUILD
+          commit_username: github-actions[bot]
+          commit_email: 41898282+github-actions[bot]@users.noreply.github.com
+          ssh_private_key: ${{ env.AUR_SSH_PRIVATE_KEY }}
+          commit_message: "Tabstage: ${{ needs.release-please.outputs.version }}"
+          updpkgsums: false
+
+  checksums:
+    needs: [release-please, build, arch-package]
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

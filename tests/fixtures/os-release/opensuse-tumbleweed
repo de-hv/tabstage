@@ -1,0 +1,6 @@
+NAME="openSUSE Tumbleweed"
+ID="opensuse-tumbleweed"
+ID_LIKE="opensuse suse"
+VERSION_ID="20250101"
+PRETTY_NAME="openSUSE Tumbleweed"
+HOME_URL="https://www.opensuse.org/"

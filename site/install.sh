@@ -2,13 +2,17 @@
 # Installs Tabstage from its GitHub releases.
 #
 #   curl -fsSL https://de-hv.github.io/tabstage/install.sh | sh
-#   curl -fsSL https://de-hv.github.io/tabstage/install.sh | sh -s -- --system
+#   curl -fsSL https://de-hv.github.io/tabstage/install.sh | sh -s -- --appimage
 #
-# macOS: copies Tabstage.app to /Applications (or ~/Applications).
-# Linux: installs the AppImage for your user, or with --system the .deb or
-# .rpm package through apt or dnf.
+# macOS: with Homebrew installs the cask de-hv/tap/tabstage, otherwise copies
+# Tabstage.app from the .dmg to /Applications (or ~/Applications).
+# Linux: installs the native package for your distribution: .deb with apt,
+# .rpm with dnf or zypper, and on Arch-based systems the AUR package
+# tabstage-bin (paru or yay) or the release .pkg.tar.zst with pacman. Without
+# sudo or on other distributions it installs the AppImage for your user.
 #
 # Every download is checked against the SHA256SUMS file of the release.
+# The method used is remembered so --uninstall can remove it the same way.
 
 set -eu
 
@@ -26,9 +30,11 @@ usage() {
 Usage: install.sh [options]
 
   --version vX.Y.Z  Install that release instead of the latest
-  --system          Linux: install the .deb or .rpm package system-wide
-  --uninstall       Remove Tabstage installed by this script
-  --dry-run         Show what would be installed, change nothing
+  --appimage        Linux: install the AppImage for your user, not a package
+  --no-brew         macOS: install the .dmg even if Homebrew is available
+  --system          Accepted for compatibility, native packages are the default
+  --uninstall       Remove Tabstage the way this script installed it
+  --dry-run         Show what would be installed and the commands, change nothing
   -h, --help        Show this help
 USAGE
 }
@@ -62,7 +68,7 @@ release_tag() {
 }
 
 # pick_asset OS ARCH KIND URLS -> the URL to download, or nothing.
-# KIND is app (dmg or AppImage), deb or rpm.
+# KIND is app (dmg or AppImage), deb, rpm or pkg (Arch).
 pick_asset() {
   os=$1 arch=$2 kind=$3 urls=$4
   case "$os/$kind/$arch" in
@@ -73,14 +79,98 @@ pick_asset() {
     linux/deb/aarch64) pattern='_arm64\.deb$' ;;
     linux/rpm/x86_64) pattern='\.x86_64\.rpm$' ;;
     linux/rpm/aarch64) pattern='\.aarch64\.rpm$' ;;
+    linux/pkg/x86_64) pattern='-x86_64\.pkg\.tar\.zst$' ;;
     *) return 0 ;;
   esac
-  printf '%s\n' "$urls" | grep -E "$pattern" | head -n 1 || true
+  printf '%s\n' "$urls" | grep -E -e "$pattern" | head -n 1 || true
 }
 
 # expected_sum FILE SUMS -> the SHA-256 listed for FILE in a SHA256SUMS text.
 expected_sum() {
   printf '%s\n' "$2" | awk -v file="$1" '$2 == file || $2 == "*" file { print $1; exit }'
+}
+
+# distro_family OS_RELEASE_FILE -> debian, fedora, suse, arch or unknown.
+distro_family() {
+  ids=$(sed -n -e 's/^ID=//p' -e 's/^ID_LIKE=//p' "$1" 2>/dev/null | tr -d "\"'" | tr '\n' ' ')
+  for id in $ids; do
+    case $id in
+      debian | ubuntu) echo debian; return 0 ;;
+      fedora | rhel | centos) echo fedora; return 0 ;;
+      suse | opensuse*) echo suse; return 0 ;;
+      arch | archlinux) echo arch; return 0 ;;
+    esac
+  done
+  echo unknown
+}
+
+has_word() {
+  case " $1 " in
+    *" $2 "*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# choose_method OS FAMILY ARCH FLAGS TOOLS -> brew, dmg, apt, dnf, zypper,
+# aur, pacman or appimage. FLAGS and TOOLS are space separated words: the
+# flags appimage, no-brew and pinned (a --version was given), and the tools
+# found among sudo, brew, paru and yay.
+choose_method() {
+  os=$1 family=$2 arch=$3 flags=$4 tools=$5
+  case $os in
+    macos)
+      if has_word "$tools" brew && ! has_word "$flags" no-brew && ! has_word "$flags" pinned; then
+        echo brew
+      else
+        echo dmg
+      fi
+      ;;
+    linux)
+      if has_word "$flags" appimage || ! has_word "$tools" sudo; then
+        echo appimage
+        return 0
+      fi
+      case $family in
+        debian) echo apt ;;
+        fedora) echo dnf ;;
+        suse) echo zypper ;;
+        arch)
+          if [ "$arch" != x86_64 ]; then
+            echo appimage
+          elif ! has_word "$flags" pinned && { has_word "$tools" paru || has_word "$tools" yay; }; then
+            echo aur
+          else
+            echo pacman
+          fi
+          ;;
+        *) echo appimage ;;
+      esac
+      ;;
+  esac
+}
+
+# method_kind METHOD -> the release asset kind it needs, or none.
+method_kind() {
+  case $1 in
+    apt) echo deb ;;
+    dnf | zypper) echo rpm ;;
+    pacman) echo pkg ;;
+    dmg | appimage) echo app ;;
+    *) echo none ;;
+  esac
+}
+
+method_label() {
+  case $1 in
+    brew) echo "Homebrew cask de-hv/tap/tabstage" ;;
+    dmg) echo "the .dmg, copied to the Applications folder" ;;
+    apt) echo "the .deb package, with apt" ;;
+    dnf) echo "the .rpm package, with dnf" ;;
+    zypper) echo "the .rpm package, with zypper" ;;
+    aur) echo "the AUR package tabstage-bin" ;;
+    pacman) echo "the .pkg.tar.zst package, with pacman" ;;
+    appimage) echo "the AppImage, for your user" ;;
+  esac
 }
 
 # --- Side effects ----------------------------------------------------------
@@ -169,42 +259,106 @@ DESKTOP
   say "AppImages need FUSE 2; if it does not start, install libfuse2 (or fuse-libs)."
 }
 
-install_package() {
-  file=$1 kind=$2
-  case $kind in
-    deb) sudo apt-get install -y "$file" ;;
-    rpm) sudo dnf install -y "$file" ;;
+run() {
+  if [ "$dry_run" -eq 1 ]; then
+    say "  $*"
+  else
+    "$@"
+  fi
+}
+
+as_root() {
+  if [ "$(id -u)" -eq 0 ]; then
+    run "$@"
+  else
+    run sudo "$@"
+  fi
+}
+
+available_tools() {
+  found=""
+  for tool in sudo brew paru yay; do
+    command -v "$tool" >/dev/null 2>&1 || continue
+    # AUR helpers refuse to run as root.
+    if [ "$(id -u)" -eq 0 ] && { [ "$tool" = paru ] || [ "$tool" = yay ]; }; then
+      continue
+    fi
+    found="$found $tool"
+  done
+  if [ "$(id -u)" -eq 0 ]; then
+    found="$found sudo"
+  fi
+  echo "$found"
+}
+
+method_file() {
+  case $os in
+    macos) echo "$HOME/Library/Application Support/tabstage-installer/install-method" ;;
+    *) echo "${XDG_DATA_HOME:-$HOME/.local/share}/tabstage/install-method" ;;
   esac
-  say "Installed the $APP_NAME package"
+}
+
+remember_method() {
+  [ "$dry_run" -eq 0 ] || return 0
+  file=$(method_file)
+  mkdir -p "$(dirname "$file")"
+  printf '%s\n' "$1" >"$file"
+}
+
+aur_helper() {
+  if has_word "$tools" paru; then echo paru; else echo yay; fi
+}
+
+install_brew() {
+  if brew list --cask tabstage >/dev/null 2>&1; then
+    run brew upgrade --cask de-hv/tap/tabstage
+  else
+    run brew install --cask de-hv/tap/tabstage
+  fi
+}
+
+install_native() {
+  method=$1 file=$2
+  case $method in
+    apt) as_root apt-get install -y "$file" ;;
+    dnf) as_root dnf install -y "$file" ;;
+    zypper) as_root zypper --non-interactive install --allow-unsigned-rpm "$file" ;;
+    pacman) as_root pacman -U "$file" ;;
+  esac
 }
 
 uninstall() {
-  case $os in
-    macos)
-      rm -rf "/Applications/$APP_NAME.app" "$HOME/Applications/$APP_NAME.app"
-      ;;
-    linux)
-      rm -f "$HOME/.local/bin/tabstage" \
+  method=""
+  [ ! -f "$(method_file)" ] || method=$(head -n 1 "$(method_file)")
+  if [ -z "$method" ]; then
+    case $os in
+      macos) method=dmg ;;
+      *) method=appimage ;;
+    esac
+  fi
+  say "Removing $APP_NAME (installed with: $(method_label "$method" || true))"
+  case $method in
+    apt) as_root apt-get remove -y tabstage ;;
+    dnf) as_root dnf remove -y tabstage ;;
+    zypper) as_root zypper --non-interactive remove tabstage ;;
+    aur | pacman) as_root pacman -R tabstage-bin ;;
+    brew) run brew uninstall --cask tabstage ;;
+    dmg) run rm -rf "/Applications/$APP_NAME.app" "$HOME/Applications/$APP_NAME.app" ;;
+    appimage)
+      run rm -f "$HOME/.local/bin/tabstage" \
         "${XDG_DATA_HOME:-$HOME/.local/share}/applications/tabstage.desktop" \
         "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/128x128/apps/tabstage.png"
       ;;
+    *) fail "unknown install method '$method' in $(method_file)" ;;
   esac
-  say "Removed $APP_NAME. Your groups stay in its data folder."
-}
-
-package_kind() {
-  if command -v apt-get >/dev/null 2>&1; then
-    echo deb
-  elif command -v dnf >/dev/null 2>&1; then
-    echo rpm
-  else
-    fail "--system needs apt or dnf; run without --system to install the AppImage"
-  fi
+  run rm -f "$(method_file)"
+  say "Done. Your groups stay in the $APP_NAME data folder."
 }
 
 main() {
   version=""
-  system=0
+  appimage=0
+  no_brew=0
   dry_run=0
   remove=0
   while [ $# -gt 0 ]; do
@@ -214,7 +368,9 @@ main() {
         version=$2
         shift
         ;;
-      --system) system=1 ;;
+      --system) ;;
+      --appimage) appimage=1 ;;
+      --no-brew) no_brew=1 ;;
       --uninstall) remove=1 ;;
       --dry-run) dry_run=1 ;;
       -h | --help)
@@ -232,40 +388,76 @@ main() {
     macos | linux) ;;
     *) fail "Tabstage only supports macOS and Linux (found $os)" ;;
   esac
+  if [ "$appimage" -eq 1 ] && [ "$os" != linux ]; then
+    fail "--appimage is only for Linux"
+  fi
 
   if [ "$remove" -eq 1 ]; then
     uninstall
     exit 0
   fi
 
-  kind=app
-  if [ "$system" -eq 1 ]; then
-    [ "$os" = linux ] || fail "--system is only for Linux"
-    kind=$(package_kind)
+  family=""
+  [ "$os" != linux ] || family=$(distro_family "${TABSTAGE_OS_RELEASE:-/etc/os-release}")
+  if [ "${TABSTAGE_TOOLS+set}" = set ]; then
+    tools=$TABSTAGE_TOOLS
+  else
+    tools=$(available_tools)
+  fi
+  flags=""
+  [ "$appimage" -eq 0 ] || flags="$flags appimage"
+  [ "$no_brew" -eq 0 ] || flags="$flags no-brew"
+  [ -z "$version" ] || flags="$flags pinned"
+
+  method=$(choose_method "$os" "$family" "$arch" "$flags" "$tools")
+  kind=$(method_kind "$method")
+
+  if [ "$os" = linux ]; then
+    say "Detected: Linux $arch, distribution family ${family}"
+  else
+    say "Detected: macOS $arch"
+  fi
+  say "Installing $APP_NAME with $(method_label "$method")"
+  [ "$dry_run" -eq 0 ] || say "Dry run, nothing will change. Commands:"
+
+  tag=${version:-latest}
+  file=""
+  if [ "$kind" != none ]; then
+    [ -n "${TABSTAGE_RELEASE_JSON:-}" ] || need curl
+    release=$(fetch_release) || fail "could not read the release from GitHub"
+    tag=$(printf '%s\n' "$release" | release_tag)
+    urls=$(printf '%s\n' "$release" | asset_urls)
+    url=$(pick_asset "$os" "$arch" "$kind" "$urls")
+    [ -n "$url" ] || fail "no $kind download for $os $arch in release ${tag:-unknown}"
+    if [ "$dry_run" -eq 1 ]; then
+      say "  download $url"
+      file="./${url##*/}"
+    else
+      sums_url=$(printf '%s\n' "$urls" | grep '/SHA256SUMS$' | head -n 1 || true)
+      dir=$(mktemp -d)
+      trap 'rm -rf "$dir"' EXIT INT TERM
+      file=$(download "$url" "$dir" "$sums_url")
+    fi
   fi
 
-  [ -n "${TABSTAGE_RELEASE_JSON:-}" ] || need curl
-  release=$(fetch_release) || fail "could not read the release from GitHub"
-  tag=$(printf '%s\n' "$release" | release_tag)
-  urls=$(printf '%s\n' "$release" | asset_urls)
-  url=$(pick_asset "$os" "$arch" "$kind" "$urls")
-  [ -n "$url" ] || fail "no $kind download for $os $arch in release ${tag:-unknown}"
-
-  if [ "$dry_run" -eq 1 ]; then
-    say "$APP_NAME $tag: would install $url"
-    exit 0
-  fi
-
-  sums_url=$(printf '%s\n' "$urls" | grep '/SHA256SUMS$' | head -n 1 || true)
-  dir=$(mktemp -d)
-  trap 'rm -rf "$dir"' EXIT INT TERM
-  file=$(download "$url" "$dir" "$sums_url")
-  case "$os/$kind" in
-    macos/app) install_macos "$file" "$dir" ;;
-    linux/app) install_appimage "$file" "$tag" ;;
-    linux/deb | linux/rpm) install_package "$file" "$kind" ;;
+  case $method in
+    brew) install_brew ;;
+    aur) run "$(aur_helper)" -S tabstage-bin ;;
+    apt | dnf | zypper | pacman) install_native "$method" "$file" ;;
+    dmg)
+      if [ "$dry_run" -eq 1 ]; then say "  copy $APP_NAME.app to /Applications"; else install_macos "$file" "$dir"; fi
+      ;;
+    appimage)
+      if [ "$dry_run" -eq 1 ]; then say "  install $file as ~/.local/bin/tabstage"; else install_appimage "$file" "$tag"; fi
+      ;;
   esac
-  say "Done. Open $APP_NAME from your applications."
+
+  remember_method "$method"
+  if [ "$dry_run" -eq 1 ]; then
+    say "$APP_NAME $tag: would install with $method"
+  else
+    say "Done. Open $APP_NAME from your applications."
+  fi
 }
 
 if [ "${TABSTAGE_INSTALL_LIB:-}" != 1 ]; then

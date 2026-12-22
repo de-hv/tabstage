@@ -1,0 +1,20 @@
+# Maintainer: de-hv
+pkgname=tabstage-bin
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc="Groups of tabs that open in the browser you choose"
+arch=('x86_64')
+url="https://de-hv.github.io/tabstage/"
+license=('MIT')
+depends=('webkit2gtk-4.1' 'libayatana-appindicator' 'gtk3')
+provides=('tabstage')
+conflicts=('tabstage')
+options=('!strip')
+noextract=("Tabstage_${pkgver}_amd64.deb")
+source=("https://github.com/de-hv/tabstage/releases/download/v${pkgver}/Tabstage_${pkgver}_amd64.deb")
+sha256sums=('@SHA256@')
+
+package() {
+  ar x "Tabstage_${pkgver}_amd64.deb"
+  tar -xf data.tar.* -C "$pkgdir"
+}

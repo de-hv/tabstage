@@ -9,6 +9,7 @@
     { "name": "Tabstage_0.1.0_arm64.deb", "browser_download_url": "https://github.com/de-hv/tabstage/releases/download/v0.1.0/Tabstage_0.1.0_arm64.deb" },
     { "name": "Tabstage-0.1.0-1.x86_64.rpm", "browser_download_url": "https://github.com/de-hv/tabstage/releases/download/v0.1.0/Tabstage-0.1.0-1.x86_64.rpm" },
     { "name": "Tabstage-0.1.0-1.aarch64.rpm", "browser_download_url": "https://github.com/de-hv/tabstage/releases/download/v0.1.0/Tabstage-0.1.0-1.aarch64.rpm" },
+    { "name": "tabstage-bin-0.1.0-1-x86_64.pkg.tar.zst", "browser_download_url": "https://github.com/de-hv/tabstage/releases/download/v0.1.0/tabstage-bin-0.1.0-1-x86_64.pkg.tar.zst" },
     { "name": "SHA256SUMS", "browser_download_url": "https://github.com/de-hv/tabstage/releases/download/v0.1.0/SHA256SUMS" }
   ]
 }

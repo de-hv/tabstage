@@ -53,11 +53,26 @@ upgraded file.
 curl -fsSL https://de-hv.github.io/tabstage/install.sh | sh
 ```
 
-On Linux this installs the AppImage for your user; add `-s -- --system` to install the `.deb`
-or `.rpm` with apt or dnf instead. On macOS you can also use Homebrew:
+The script picks the right package for your system and shows what it will do (`--dry-run`
+prints the commands without running them):
+
+| System | Installs |
+|---|---|
+| Ubuntu, Mint, Pop!_OS, Debian | `.deb` with `apt-get` |
+| Fedora, RHEL-likes | `.rpm` with `dnf` |
+| openSUSE | `.rpm` with `zypper` |
+| Arch, CachyOS, EndeavourOS, Manjaro | AUR `tabstage-bin` with `paru` or `yay`, else the release `.pkg.tar.zst` with `pacman -U` |
+| macOS | Homebrew cask if `brew` exists, else the `.dmg` |
+| Other Linux, or no `sudo` | AppImage in `~/.local/bin` |
+
+Options: `--appimage` forces the AppImage on Linux, `--no-brew` forces the `.dmg` on macOS,
+`--version vX.Y.Z` installs that release, and `--uninstall` removes Tabstage the same way it
+was installed (your data stays). Pass them with `sh -s -- --appimage`. `--system` is still
+accepted and does nothing, since native packages are now the default.
 
 ```sh
-brew install --cask de-hv/tap/tabstage
+brew install --cask de-hv/tap/tabstage   # macOS
+yay -S tabstage-bin                      # Arch, CachyOS
 ```
 
 Or download a file from the [latest release](https://github.com/de-hv/tabstage/releases/latest).
@@ -103,9 +118,10 @@ tests, so the TypeScript types cannot drift from the Rust JSON. Regenerate it wi
 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org). release-please
 keeps a release PR open on `main`; merging it tags the version, builds the macOS universal
-`.dmg` and the Linux `.AppImage`, `.deb` and `.rpm` (x86_64 and arm64), publishes
-`SHA256SUMS`, and updates the Homebrew cask in `de-hv/homebrew-tap` when the
-`HOMEBREW_TAP_TOKEN` secret is set.
+`.dmg` and the Linux `.AppImage`, `.deb` and `.rpm` (x86_64 and arm64), builds the Arch
+`.pkg.tar.zst` from the amd64 `.deb`, publishes `SHA256SUMS`, updates the Homebrew cask in
+`de-hv/homebrew-tap` when the `HOMEBREW_TAP_TOKEN` secret is set, and pushes `tabstage-bin`
+to the AUR when `AUR_SSH_PRIVATE_KEY` is set.
 
 ## License
 
