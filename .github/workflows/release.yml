@@ -113,7 +113,7 @@ jobs:
 
       - name: Publish to the AUR
         if: env.AUR_SSH_PRIVATE_KEY != ''
-        uses: KSXGitHub/github-actions-deploy-aur@v4
+        uses: KSXGitHub/github-actions-deploy-aur@v4.2.0
         with:
           pkgname: tabstage-bin
           pkgbuild: arch-build/PKGBUILD
@@ -125,6 +125,8 @@ jobs:
 
   checksums:
     needs: [release-please, build, arch-package]
+    # The Arch package is optional: without it the other installers and the cask still ship.
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -141,6 +143,7 @@ jobs:
 
   homebrew:
     needs: [release-please, checksums]
+    if: ${{ !cancelled() && needs.checksums.result == 'success' }}
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -173,6 +173,16 @@ method_label() {
   esac
 }
 
+# aur_has_package -> success when tabstage-bin is published in the AUR.
+aur_has_package() {
+  case ${TABSTAGE_AUR:-} in
+    yes) return 0 ;;
+    no) return 1 ;;
+  esac
+  command -v curl >/dev/null 2>&1 || return 1
+  curl -fsS "https://aur.archlinux.org/rpc/v5/info?arg%5B%5D=tabstage-bin" 2>/dev/null | grep -q '"resultcount": *[1-9]'
+}
+
 # --- Side effects ----------------------------------------------------------
 
 need() {
@@ -410,6 +420,10 @@ main() {
   [ -z "$version" ] || flags="$flags pinned"
 
   method=$(choose_method "$os" "$family" "$arch" "$flags" "$tools")
+  if [ "$method" = aur ] && ! aur_has_package; then
+    say "tabstage-bin is not in the AUR yet, using the release package instead"
+    method=pacman
+  fi
   kind=$(method_kind "$method")
 
   if [ "$os" = linux ]; then
@@ -428,6 +442,12 @@ main() {
     tag=$(printf '%s\n' "$release" | release_tag)
     urls=$(printf '%s\n' "$release" | asset_urls)
     url=$(pick_asset "$os" "$arch" "$kind" "$urls")
+    if [ -z "$url" ] && [ "$kind" = pkg ]; then
+      say "Release ${tag:-unknown} has no Arch package, installing the AppImage instead"
+      method=appimage
+      kind=app
+      url=$(pick_asset "$os" "$arch" "$kind" "$urls")
+    fi
     [ -n "$url" ] || fail "no $kind download for $os $arch in release ${tag:-unknown}"
     if [ "$dry_run" -eq 1 ]; then
       say "  download $url"

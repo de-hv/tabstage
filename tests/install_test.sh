@@ -96,7 +96,13 @@ contains "Ubuntu dry run" "$(dry_run_for ubuntu sudo)" "sudo apt-get install -y 
 contains "Mint dry run" "$(dry_run_for linuxmint sudo)" "sudo apt-get install -y ./Tabstage_0.1.0_amd64.deb"
 contains "Fedora dry run" "$(dry_run_for fedora sudo)" "sudo dnf install -y ./Tabstage-0.1.0-1.x86_64.rpm"
 contains "openSUSE dry run" "$(dry_run_for opensuse-tumbleweed sudo)" "sudo zypper --non-interactive install --allow-unsigned-rpm ./Tabstage-0.1.0-1.x86_64.rpm"
-contains "CachyOS with paru dry run" "$(dry_run_for cachyos "sudo paru")" "paru -S tabstage-bin"
+contains "CachyOS with paru dry run" "$(TABSTAGE_AUR=yes dry_run_for cachyos "sudo paru")" "paru -S tabstage-bin"
+contains "paru without the AUR package uses the release package" "$(TABSTAGE_AUR=no dry_run_for cachyos "sudo paru")" "sudo pacman -U ./tabstage-bin-0.1.0-1-x86_64.pkg.tar.zst"
+NO_PKG=$(mktemp)
+grep -v 'pkg.tar.zst' "$FIXTURE" >"$NO_PKG"
+contains "a release without the Arch package falls back to the AppImage" \
+  "$(FIXTURE=$NO_PKG dry_run_for arch sudo)" "install ./Tabstage_0.1.0_amd64.AppImage as ~/.local/bin/tabstage"
+rm -f "$NO_PKG"
 contains "Arch without helper dry run" "$(dry_run_for arch sudo)" "sudo pacman -U ./tabstage-bin-0.1.0-1-x86_64.pkg.tar.zst"
 contains "unknown distro dry run" "$(dry_run_for unknown sudo)" "$base/Tabstage_0.1.0_amd64.AppImage"
 contains "--appimage dry run" "$(dry_run_for ubuntu sudo --appimage)" "$base/Tabstage_0.1.0_amd64.AppImage"
