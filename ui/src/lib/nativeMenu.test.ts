@@ -17,7 +17,8 @@ describe('native context menu', () => {
 
   it('is turned off on the app’s elements but kept in text fields', () => {
     restore = suppressNativeContextMenu();
-    document.body.innerHTML = '<div id="row"><span>Ticket</span></div><input id="text" /><textarea id="note"></textarea><input id="pick" type="color" />';
+    document.body.innerHTML =
+      '<div id="row"><span>Ticket</span></div><input id="text" /><textarea id="note"></textarea><input id="pick" type="color" />';
 
     expect(rightClick(document.querySelector('#row span')!)).toBe(true);
     expect(rightClick(document.querySelector('#pick')!)).toBe(true);

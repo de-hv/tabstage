@@ -1,9 +1,11 @@
 //! The macOS menu bar: Tauri's default menu with a fuller "About Tabstage"
-//! panel and Help links. Linux gets no menu bar, as before.
+//! panel, "Settings…" and Help links. Linux gets no menu bar, as before.
 
 use tauri::menu::{AboutMetadata, HELP_SUBMENU_ID, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tauri::{AppHandle, Runtime};
 use tauri_plugin_opener::OpenerExt;
+
+use crate::window;
 
 const WEBSITE: &str = "https://de-hv.github.io/tabstage/";
 const REPOSITORY: &str = "https://github.com/de-hv/tabstage";
@@ -11,6 +13,7 @@ const REPOSITORY: &str = "https://github.com/de-hv/tabstage";
 const WEBSITE_ID: &str = "help-website";
 const RELEASE_NOTES_ID: &str = "help-release-notes";
 const REPORT_ISSUE_ID: &str = "help-report-issue";
+const SETTINGS_ID: &str = "app-settings";
 
 /// The native About panel shows no links on macOS, so the credits say what
 /// the app is and what it is built with, and the links live in Help.
@@ -44,6 +47,15 @@ pub(crate) fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         )?;
         app_menu.remove_at(0)?;
         app_menu.insert(&about, 0)?;
+        // The standard "Settings…" item. The key is the menu's, so ⌘, reaches the
+        // app through `handle` and not as a key press in the page.
+        app_menu.insert_items(
+            &[
+                &PredefinedMenuItem::separator(app)?,
+                &MenuItem::with_id(app, SETTINGS_ID, "Settings…", true, Some("CmdOrCtrl+,"))?,
+            ],
+            1,
+        )?;
     }
 
     if let Some(help) = menu
@@ -61,8 +73,12 @@ pub(crate) fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
 }
 
 /// Opens the page a Help item points to.
-pub(crate) fn handle<R: Runtime>(app: &AppHandle<R>, event: &MenuEvent) {
+pub(crate) fn handle(app: &AppHandle, event: &MenuEvent) {
     let version = app.package_info().version.to_string();
+    if event.id().as_ref() == SETTINGS_ID {
+        window::open_settings(app);
+        return;
+    }
     let url = match event.id().as_ref() {
         WEBSITE_ID => WEBSITE.to_owned(),
         RELEASE_NOTES_ID => format!("{REPOSITORY}/releases/tag/v{version}"),

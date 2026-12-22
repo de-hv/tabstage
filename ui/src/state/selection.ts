@@ -1,10 +1,27 @@
 import type { Icon, Target, TextOwner, TicketKind, TicketPlace, Uuid } from '../api/types';
 
-/** What the main area shows: a profile's board, a ticket or a note. */
+/** What the main area shows: a profile's overview, a ticket or a note. */
 export type Selection = { kind: 'profile'; id: Uuid } | { kind: 'ticket'; id: Uuid } | { kind: 'note'; id: Uuid };
 
-/** Something "Delete" applies to. */
-export type AnyTarget = Target | { profile: Uuid };
+/** A field the sidebar shows to add something to the active profile. */
+export type Adding =
+  | { kind: 'ticket'; status: Uuid | null }
+  | { kind: 'subTicket'; parent: Uuid; ticketKind: TicketKind }
+  | { kind: 'note' };
+
+/** What the new ticket form collects. */
+export interface NewTicket {
+  place: TicketPlace;
+  title: string;
+  /** Id in the tracker, such as `PROJ-123`. */
+  key?: string;
+  url?: string;
+  status: Uuid | null;
+  kind?: TicketKind;
+}
+
+/** Sections of the Settings panel. */
+export type SettingsSection = 'general' | 'statuses' | 'tags' | 'profiles' | 'data' | 'import' | 'shortcuts';
 
 /** Actions the sidebar and the main area share; the app implements them. */
 export interface ItemActions {
@@ -14,14 +31,20 @@ export interface ItemActions {
   openTicketAll: (ticket: Uuid) => void;
   /** Copies an address to the clipboard and says so. */
   copyLink: (url: string) => void;
+  /** Copies a ticket id to the clipboard and says so. */
+  copyId: (id: string) => void;
   /** Opens an address, such as a link in a note, in a profile's browser. */
   openUrl: (profile: Uuid, url: string) => void;
-  /** Adds a ticket and shows it. */
-  newTicket: (place: TicketPlace, title: string, status: Uuid | null, kind?: TicketKind) => Promise<boolean>;
+  /** Adds a ticket and shows it. Resolves to the error message to show, or `null` once added. */
+  newTicket: (ticket: NewTicket) => Promise<string | null>;
   /** Adds a note and shows it. */
   newNote: (profile: Uuid, title: string) => Promise<boolean>;
+  /** Shows the sidebar field to add a ticket, sub-ticket or note. */
+  startAdding: (adding: Adding) => void;
   /** Deletes, asking first when it holds sub-tickets. */
-  requestDelete: (target: AnyTarget) => void;
+  requestDelete: (target: Target) => void;
+  /** Deletes after asking, even when it holds nothing. */
+  confirmDelete: (target: Target) => void;
   setIcon: (target: Target, icon: Icon | null) => void;
   /** Shows a ticket or note and starts editing its text. */
   editText: (owner: TextOwner) => void;
@@ -33,4 +56,5 @@ export interface ItemActions {
   editStatuses: () => void;
   /** Opens Settings at the tags. */
   editTags: () => void;
+  openSettings: (section: SettingsSection) => void;
 }

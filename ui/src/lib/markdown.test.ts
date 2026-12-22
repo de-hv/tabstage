@@ -19,9 +19,7 @@ describe('toggleTask', () => {
 
 describe('plainText', () => {
   it('drops the marks and shows tasks as boxes', () => {
-    expect(plainText('## Steps\n- [x] **Deploy** [now](https://a.dev)\n- [ ] Ping `#ops`')).toBe(
-      'Steps\n☑ Deploy now\n☐ Ping #ops',
-    );
+    expect(plainText('## Steps\n- [x] **Deploy** [now](https://a.dev)\n- [ ] Ping `#ops`')).toBe('Steps\n☑ Deploy now\n☐ Ping #ops');
   });
 
   it('keeps the first lines only', () => {
@@ -50,9 +48,7 @@ describe('linkTicketKeys', () => {
   const keys = new Map([['CAR-6210', 't1']]);
 
   it('links known keys, case-insensitively, outside code and links', () => {
-    expect(linkTicketKeys('Ask about car-6210 and CAR-1', keys)).toBe(
-      'Ask about [car-6210](tabstage://ticket/t1) and CAR-1',
-    );
+    expect(linkTicketKeys('Ask about car-6210 and CAR-1', keys)).toBe('Ask about [car-6210](tabstage://ticket/t1) and CAR-1');
     expect(linkTicketKeys('`CAR-6210` [CAR-6210](https://x.dev/CAR-6210) https://x.dev/CAR-6210', keys)).toBe(
       '`CAR-6210` [CAR-6210](https://x.dev/CAR-6210) https://x.dev/CAR-6210',
     );

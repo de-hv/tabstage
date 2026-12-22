@@ -27,6 +27,7 @@ export function TagEditor({ workspace, apply }: Props) {
             <li key={tag.id} className="tag-row">
               <ProfileColorButton
                 profile={tag}
+                shape="swatch"
                 onChange={(color) => void apply({ type: 'setTagColor', tag: tag.id, color })}
               />
               <TagName tag={tag} apply={apply} />

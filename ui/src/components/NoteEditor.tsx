@@ -10,8 +10,6 @@ import {
   List,
   ListChecks,
   LoaderCircle,
-  NotebookText,
-  Pencil,
   Ticket,
   TriangleAlert,
 } from 'lucide-react';
@@ -29,6 +27,7 @@ import {
   useNoteTextSize,
 } from '../state/useNoteTextSize';
 import { Tip } from './Tooltip';
+import { shortcutText, shortcutTextAt } from '../lib/shortcuts';
 
 const SAVE_DELAY_MS = 600;
 export const MAX_NOTE_LENGTH = 20_000;
@@ -47,8 +46,8 @@ interface Props {
   onOpenTicket?: (ticket: string) => void;
   /** Creates a ticket from the selected text; adds a toolbar button. */
   onCreateTicket?: (text: string) => void;
-  /** Label of the panel, "Note" by default. */
-  label?: string;
+  /** Told when editing starts or stops, so the view can make room for the editor. */
+  onEditingChange?: (editing: boolean) => void;
 }
 
 type Status = 'idle' | 'saving' | 'saved' | 'failed';
@@ -74,7 +73,7 @@ export function NoteEditor({
   ticketKeys,
   onOpenTicket,
   onCreateTicket,
-  label = 'Note',
+  onEditingChange,
 }: Props) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(note);
@@ -123,6 +122,10 @@ export function NoteEditor({
   useEffect(() => {
     if (editing) area.current?.focus();
   }, [editing]);
+
+  const changeRef = useRef(onEditingChange);
+  changeRef.current = onEditingChange;
+  useEffect(() => changeRef.current?.(editing), [editing]);
 
   const change = (text: string) => {
     setDraft(text);
@@ -182,13 +185,12 @@ export function NoteEditor({
     <section
       className="note"
       aria-label="Note"
+      data-editing={editing}
       style={{ '--note-scale': textSize / 100 } as CSSProperties}
       onKeyDown={onSizeKeys}
     >
-      <header className="note__bar">
-        <NotebookText className="icon" aria-hidden="true" />
-        <span className="note__label">{label}</span>
-        {editing && (
+      {editing && (
+        <header className="note__bar">
           <div className="note__tools" role="toolbar" aria-label="Formatting">
             {TOOLS.map(({ format: kind, label, icon: Icon, keys }) => (
               <Tip key={kind} label={label} keys={keys}>
@@ -225,20 +227,10 @@ export function NoteEditor({
               </Tip>
             )}
           </div>
-        )}
-        <SaveStatus status={status} />
-        <TextSize size={textSize} onChange={setTextSize} />
-        {editing ? (
-          <button type="button" className="button note__toggle" onClick={finish}>
-            Done
-          </button>
-        ) : (
-          <button type="button" className="button note__toggle" onClick={start}>
-            <Pencil className="icon" aria-hidden="true" />
-            {note ? 'Edit' : 'Add'}
-          </button>
-        )}
-      </header>
+          <SaveStatus status={status} />
+          <TextSize size={textSize} onChange={setTextSize} />
+        </header>
+      )}
       {editing ? (
         <textarea
           ref={area}
@@ -265,13 +257,18 @@ export function NoteEditor({
         />
       ) : (
         <button type="button" className="note__empty" onClick={start}>
-          Add a note: steps, links, decisions. Markdown works.
+          No note yet. Press <kbd>e</kbd> to write one: steps, links, decisions. Markdown works.
         </button>
       )}
       {editing && (
-        <p className="note__hint">
-          Saves as you type · <kbd>⌘Enter</kbd> or <kbd>Esc</kbd> to finish
-        </p>
+        <footer className="note__foot">
+          <button type="button" className="ab ab--primary" onClick={finish}>
+            <span className="ab__key" aria-hidden="true">{shortcutText('saveNote')}</span> save
+          </button>
+          <span className="muted small">
+            saves as you type · <kbd>esc</kbd> to finish · markdown · {draft.split('\n').length} lines
+          </span>
+        </footer>
       )}
     </section>
   );
@@ -281,7 +278,7 @@ export function NoteEditor({
 function TextSize({ size, onChange }: { size: number; onChange: (size: number) => void }) {
   return (
     <div className="note__size" role="group" aria-label="Text size">
-      <Tip label="Smaller text" keys="⌘−">
+      <Tip label="Smaller text" keys={shortcutTextAt('textSize', 1)}>
         <button
           type="button"
           className="icon-button"
@@ -292,7 +289,7 @@ function TextSize({ size, onChange }: { size: number; onChange: (size: number) =
           <AArrowDown className="icon" aria-hidden="true" />
         </button>
       </Tip>
-      <Tip label="Normal size" keys="⌘0">
+      <Tip label="Normal size" keys={shortcutTextAt('textSize', 2)}>
         <button
           type="button"
           className="note__size-value"
@@ -302,7 +299,7 @@ function TextSize({ size, onChange }: { size: number; onChange: (size: number) =
           {size}%
         </button>
       </Tip>
-      <Tip label="Larger text" keys="⌘=">
+      <Tip label="Larger text" keys={shortcutTextAt('textSize', 0)}>
         <button
           type="button"
           className="icon-button"

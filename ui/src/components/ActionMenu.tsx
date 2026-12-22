@@ -7,13 +7,15 @@ export interface MenuEntry {
   label: string;
   icon?: LucideIcon;
   onSelect?: () => void;
+  /** The shortcut that does the same, shown at the right. */
+  keys?: string;
   danger?: boolean;
   /** Draw a line above this entry. */
   separated?: boolean;
   /** The entry opens an inline field; focus stays there when the menu closes. */
   keepsFocus?: boolean;
   /** A submenu, e.g. "Move to…". Hidden when empty. */
-  items?: { label: string; onSelect: () => void }[];
+  items?: { label: string; onSelect: () => void; keys?: string }[];
 }
 
 interface Props {
@@ -55,7 +57,12 @@ export function ActionMenu({ label, entries, open, onOpenChange, className = '' 
             const content = (
               <>
                 {Icon && <Icon className="icon" aria-hidden="true" />}
-                {entry.label}
+                <span className="menu__item-label">{entry.label}</span>
+                {entry.keys && (
+                  <kbd className="menu__keys" aria-hidden="true">
+                    {entry.keys}
+                  </kbd>
+                )}
               </>
             );
             if (entry.items) {
@@ -71,6 +78,11 @@ export function ActionMenu({ label, entries, open, onOpenChange, className = '' 
                     <Menu.SubContent className="menu" sideOffset={4} collisionPadding={8}>
                       {entry.items.map((item) => (
                         <Menu.Item key={item.label} className="menu__item" title={item.label} onSelect={item.onSelect}>
+                          {item.keys && (
+                            <kbd className="menu__keys" aria-hidden="true">
+                              {item.keys}
+                            </kbd>
+                          )}
                           <span className="menu__item-label">{item.label}</span>
                         </Menu.Item>
                       ))}

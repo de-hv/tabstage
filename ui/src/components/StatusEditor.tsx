@@ -29,6 +29,7 @@ export function StatusEditor({ workspace, apply }: Props) {
           <li key={status.id} className="status-row">
             <ProfileColorButton
               profile={status}
+              shape="swatch"
               onChange={(color) => void apply({ type: 'setStatusColor', status: status.id, color })}
             />
             <StatusName status={status} apply={apply} />

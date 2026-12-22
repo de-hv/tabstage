@@ -1,21 +1,46 @@
 import * as Popover from '@radix-ui/react-popover';
 import * as ToggleGroup from '@radix-ui/react-toggle-group';
 import { Check } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 
 import type { Color, Profile } from '../api/types';
+import { usePreference } from '../state/usePreference';
+import { ColorPicker } from './ColorPicker';
 import { PROFILE_COLOR_NAMES, isCustomColor, parseHexColor, profileColor } from '../lib/profileColors';
 
-/** A profile's filled circle, for places that only show it. */
+/** A color's filled square, for places that only show it. */
 export function ProfileDot({ color }: { color: Color }) {
   return <span className="profile-dot" style={{ background: profileColor(color) }} aria-hidden="true" />;
 }
 
+export type MonogramSize = 'small' | 'medium' | 'large';
+
+/** A profile's initial on its color. */
+export function Monogram({ profile, size }: { profile: Pick<Profile, 'name' | 'color'>; size: MonogramSize }) {
+  return (
+    <span className="monogram" data-size={size} style={{ background: profileColor(profile.color) }} aria-hidden="true">
+      {profile.name.trim().charAt(0).toUpperCase() || '?'}
+    </span>
+  );
+}
+
+const RECENT_KEY = 'tabstage.recentColors';
+const RECENT_MAX = 6;
+
 /**
- * The 20 palette colors as radio items, then a custom color: a swatch that
- * opens the system color picker and a hex field. `value` is the checked one.
+ * The 20 palette colors as radio items, the custom colors used recently, and
+ * "custom…", which opens an in-app picker below. `value` is the checked one.
  */
 export function Swatches({ value, onPick }: { value: Color | undefined; onPick: (color: Color) => void }) {
+  const [saved, setSaved] = usePreference<string>(RECENT_KEY, '');
+  const [customOpen, setCustomOpen] = useState(false);
+  const recent = saved.split(',').filter((color) => parseHexColor(color) === color).slice(0, RECENT_MAX);
+
+  const pick = (color: Color) => {
+    if (isCustomColor(color)) setSaved([color, ...recent.filter((other) => other !== color)].slice(0, RECENT_MAX).join(','));
+    onPick(color);
+  };
+
   return (
     <>
       {/* Arrow keys move between colors; Enter or Space picks one. */}
@@ -36,101 +61,51 @@ export function Swatches({ value, onPick }: { value: Color | undefined; onPick: 
               title={name}
               className="swatch"
               style={{ background: profileColor(index) }}
-              onClick={() => onPick(index)}
+              onClick={() => pick(index)}
             >
               {checked && <Check className="swatch__check" aria-hidden="true" />}
             </ToggleGroup.Item>
           );
         })}
       </ToggleGroup.Root>
-      <CustomColor value={isCustomColor(value) ? value : undefined} onPick={onPick} />
+      {recent.length > 0 && (
+        <div className="swatches__recent" role="group" aria-label="Recent custom colors">
+          {recent.map((color) => (
+            <button
+              key={color}
+              type="button"
+              className="swatch"
+              aria-label={`Recent color ${color}`}
+              title={color}
+              data-checked={value === color || undefined}
+              style={{ background: color }}
+              onClick={() => pick(color)}
+            >
+              {value === color && <Check className="swatch__check" aria-hidden="true" />}
+            </button>
+          ))}
+        </div>
+      )}
+      <button type="button" className="swatches__custom-toggle" aria-expanded={customOpen} onClick={() => setCustomOpen(!customOpen)}>
+        {customOpen ? 'custom ▾' : 'custom…'}
+      </button>
+      {customOpen && <ColorPicker initial={isCustomColor(value) ? value : '#ff6a3d'} onApply={pick} />}
     </>
-  );
-}
-
-/** A custom `#rrggbb` color: the system picker behind a swatch, and a hex field. */
-function CustomColor({ value, onPick }: { value: string | undefined; onPick: (color: string) => void }) {
-  const [draft, setDraft] = useState(value ?? '');
-  const [invalid, setInvalid] = useState(false);
-  const picker = useRef<HTMLInputElement>(null);
-  const shown = parseHexColor(draft) ?? value;
-
-  // The native "change" fires once the system picker is closed, unlike
-  // React's onChange, which fires on every move.
-  useEffect(() => {
-    const input = picker.current;
-    if (!input) return;
-    const onChange = () => onPick(input.value.toLowerCase());
-    input.addEventListener('change', onChange);
-    return () => input.removeEventListener('change', onChange);
-  }, [onPick]);
-
-  const submit = () => {
-    const hex = parseHexColor(draft);
-    if (!hex) {
-      setInvalid(draft.trim() !== '');
-      return;
-    }
-    if (hex !== value) onPick(hex);
-  };
-
-  return (
-    <div className="swatches__custom">
-      <label
-        className="swatch swatch--custom"
-        data-checked={value !== undefined || undefined}
-        title="Pick a custom color"
-        style={shown ? { background: shown } : undefined}
-        data-empty={shown ? undefined : true}
-      >
-        {value !== undefined && <Check className="swatch__check" aria-hidden="true" />}
-        <input
-          ref={picker}
-          type="color"
-          className="swatch__native"
-          aria-label="Custom color"
-          value={shown ?? '#888888'}
-          onChange={(event) => {
-            setDraft(event.target.value);
-            setInvalid(false);
-          }}
-        />
-      </label>
-      <input
-        className="swatches__hex"
-        aria-label="Custom color as hex"
-        aria-invalid={invalid || undefined}
-        placeholder="#ff6a3d"
-        value={draft}
-        maxLength={7}
-        spellCheck={false}
-        autoComplete="off"
-        onChange={(event) => {
-          setDraft(event.target.value);
-          setInvalid(false);
-        }}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') {
-            event.preventDefault();
-            submit();
-          }
-        }}
-        onBlur={submit}
-      />
-    </div>
   );
 }
 
 interface ColorProps {
   profile: Pick<Profile, 'name' | 'color'>;
+  /** What the button shows: the color alone, or the profile's initial on it. */
+  shape: 'swatch' | 'monogram';
   onChange: (color: Color) => void;
   /** Controlled open state, so a menu item can open the picker too. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }
 
-/** The profile's dot as a button; it opens the 20 palette colors and a custom one. */
-export function ProfileColorButton({ profile, onChange, open, onOpenChange }: ColorProps) {
+/** The color as a button; it opens the 20 palette colors and a custom one. */
+export function ProfileColorButton({ profile, shape, onChange, open, onOpenChange }: ColorProps) {
   const [ownOpen, setOwnOpen] = useState(false);
   const isOpen = open ?? ownOpen;
   const setOpen = onOpenChange ?? setOwnOpen;
@@ -138,7 +113,7 @@ export function ProfileColorButton({ profile, onChange, open, onOpenChange }: Co
     <Popover.Root open={isOpen} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
         <button type="button" className="profile-dot-button" aria-label={`Color of ${profile.name}`}>
-          <ProfileDot color={profile.color} />
+          {shape === 'monogram' ? <Monogram profile={profile} size="large" /> : <ProfileDot color={profile.color} />}
         </button>
       </Popover.Trigger>
       <Popover.Portal>

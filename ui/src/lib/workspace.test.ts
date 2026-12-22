@@ -1,26 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { snapshotFixture } from '../test/ipc';
-import {
-  CARRIER,
-  DONE,
-  IN_TEST,
-  MONEY,
-  ONBOARDING,
-  REMOVE_MAP,
-  REVIEW,
-  STANDUP,
-  TRABAJO,
-} from '../test/render';
-import {
-  findTicket,
-  laneIndex,
-  lanes,
-  mentionsOf,
-  pinnedIndex,
-  pinnedItems,
-  ticketsByKey,
-} from './workspace';
+import { CARRIER, DONE, IN_TEST, MONEY, ONBOARDING, REMOVE_MAP, REVIEW, STANDUP, TRABAJO } from '../test/render';
+import { findTicket, laneIndex, lanes, mentionsOf, pinnedIndex, pinnedItems, ticketsByKey } from './workspace';
 
 const workspace = () => snapshotFixture().workspace;
 const trabajo = () => workspace().profiles[0]!;

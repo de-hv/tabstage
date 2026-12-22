@@ -16,7 +16,7 @@ import {
 } from './test/render';
 
 describe('collapsible sidebar', () => {
-  it('collapses to a rail and expands again, from the header and with ⌘\\', async () => {
+  it('collapses to a rail and expands again, from the header and with ⌘B', async () => {
     const { user } = await renderApp();
     await user.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
     expect(localStorage.getItem('tabstage.sidebarCollapsed')).toBe('true');
@@ -26,7 +26,7 @@ describe('collapsible sidebar', () => {
     await user.click(screen.getByRole('button', { name: 'Expand sidebar' }));
     expect(screen.getByRole('separator', { name: 'Resize sidebar' })).toBeTruthy();
 
-    await user.keyboard('{Meta>}\\{/Meta}');
+    await user.keyboard('{Meta>}b{/Meta}');
     expect(screen.getByRole('button', { name: 'Expand sidebar' })).toBeTruthy();
   });
 });
@@ -34,14 +34,14 @@ describe('collapsible sidebar', () => {
 describe('pinned', () => {
   const withPinned = (): Snapshot => ({ ...snapshotFixture(), workspace: { ...snapshotFixture().workspace, pinned: [{ ticket: CARRIER }, { note: STANDUP }] } });
 
-  it('pins from the menu and with ⌘P on the shown ticket', async () => {
+  it('pins from the menu and with p on the shown ticket', async () => {
     const { calls, user } = await renderApp();
 
     await openRowMenu('Onboarding wiki');
     clickMenuItem('Pin to top');
     await user.click(within(sidebar()).getByText('Carrier Commissions'));
     await screen.findByRole('main', { name: 'Carrier Commissions' });
-    await user.keyboard('{Meta>}p{/Meta}');
+    await user.keyboard('p');
 
     expect(appliedCommands(calls)).toEqual([
       { type: 'pin', target: { ticket: ONBOARDING } },
@@ -51,7 +51,7 @@ describe('pinned', () => {
 
   it('lists pinned items: each is shown, and can be unpinned', async () => {
     const { calls, user } = await renderApp({ snapshot: withPinned, apply: withPinned });
-    const pinned = within(within(sidebar()).getByRole('region', { name: 'Pinned' }));
+    const pinned = within(within(sidebar()).getByRole('group', { name: 'Pinned' }));
 
     await user.click(pinned.getByRole('button', { name: 'CAR-5899 Carrier Commissions' }));
     expect(await screen.findByRole('main', { name: 'Carrier Commissions' })).toBeTruthy();
@@ -63,7 +63,7 @@ describe('pinned', () => {
 
   it('pins by dragging onto the section', async () => {
     const { calls } = await renderApp({ snapshot: withPinned, apply: withPinned });
-    const head = within(sidebar()).getByRole('button', { name: 'Pinned' }).parentElement!;
+    const head = within(sidebar()).getByRole('treeitem', { name: 'Pinned' });
 
     drag(treeRow('Onboarding wiki'), head);
 
@@ -83,7 +83,9 @@ describe('note text size', () => {
   it('grows and shrinks within limits, resets, and is remembered', async () => {
     const { user } = await renderApp();
     await user.click(within(sidebar()).getByText('Onboarding wiki'));
-    const note = within(await screen.findByRole('main', { name: 'Onboarding wiki' })).getByRole('region', { name: 'Note' });
+    const view = await screen.findByRole('main', { name: 'Onboarding wiki' });
+    await user.click(within(view).getByRole('button', { name: 'edit note' }));
+    const note = within(view).getByRole('region', { name: 'Note' });
     const scale = () => note.style.getPropertyValue('--note-scale');
     expect(scale()).toBe('1');
 
@@ -101,7 +103,7 @@ describe('drag sources', () => {
   it('are not buttons, yet work as buttons from the keyboard', async () => {
     const { user } = await renderApp();
 
-    for (const element of document.querySelectorAll('[draggable="true"]')) {
+    for (const element of document.querySelectorAll('[data-draggable="true"]')) {
       expect(element.tagName).not.toBe('BUTTON');
       expect(element.querySelector(':scope > button.card, :scope > button.tree-row__name')).toBeNull();
     }

@@ -90,6 +90,7 @@ function ProfileCard({ snapshot, profile, focused, canRemove, apply, onRemove }:
       <div className="profile-card__head">
         <ProfileColorButton
           profile={profile}
+          shape="monogram"
           onChange={(color) => apply({ type: 'setProfileColor', profile: profile.id, color })}
         />
         <NameInput profile={profile} onRename={(name) => apply({ type: 'renameProfile', profile: profile.id, name })} />

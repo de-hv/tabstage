@@ -1,119 +1,115 @@
-/* Tokens shared with the Tabstage extension (assets/theme.css): Catppuccin
-   Latte in light mode, Mocha in dark, IBM Plex Sans bundled locally. */
-
-@import '@fontsource/ibm-plex-sans/latin-400.css';
-@import '@fontsource/ibm-plex-sans/latin-500.css';
-@import '@fontsource/ibm-plex-sans/latin-600.css';
-@import '@fontsource/ibm-plex-sans-condensed/latin-500.css';
-@import '@fontsource/ibm-plex-sans-condensed/latin-600.css';
+/* Tokens of the "Thread" design: dark by default, light with data-theme="light" on <html>.
+   The accent (Gruvbox yellow) is for the selected row, the primary action and the cursor, and little else. */
 
 :root {
-  color-scheme: light dark;
-  font-family: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color-scheme: dark;
+  font-family: 'JetBrains Mono', 'SF Mono', ui-monospace, Menlo, monospace;
   font-size: 13px;
-  line-height: 1.4;
+  line-height: 1.5;
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
-  --font-condensed: 'IBM Plex Sans Condensed', 'IBM Plex Sans', system-ui, sans-serif;
 
-  /* Latte */
-  --crust: #dce0e8;
-  --mantle: #e6e9ef;
-  --base: #eff1f5;
-  --surface0: #ccd0da;
-  --surface1: #bcc0cc;
-  --surface2: #acb0be;
-  --overlay0: #9ca0b0;
-  --overlay1: #8c8fa1;
-  --subtext0: #6c6f85;
-  --text: #4c4f69;
-  --shadow: 0 8px 24px rgb(76 79 105 / 0.18);
+  --bg: #0d0e10;
+  --panel: #141518;
+  --pop: #17181b;
+  --sel: #1d1f23;
+  --hover: #181a1d;
+  --line: #24272c;
+  --line2: #33373d;
+  --text: #d7d9dd;
+  --muted: #7c818a;
+  --accent: #fabd2f;
+  /* Text on an accent, green or status-colored fill. */
+  --ink: #0d0e10;
+  --danger: #f0584a;
+  --scrim: rgb(0 0 0 / 0.6);
+  --shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+  --shadow-large: 0 16px 48px rgb(0 0 0 / 0.45);
 
-  --c-lavender: #7287fd;
-  --c-blue: #1e66f5;
-  --c-sky: #04a5e5;
-  --c-teal: #179299;
-  --c-green: #40a02b;
-  --c-yellow: #df8e1d;
-  --c-peach: #fe640b;
-  --c-red: #d20f39;
-  --c-pink: #ea76cb;
-  --c-mauve: #8839ef;
+  --c-violet: #a78bfa;
+  --c-orange: #fb923c;
+  --c-teal: #2dd4bf;
+  --c-yellow: #facc15;
+  --c-green: #4ade80;
+  --c-blue: #60a5fa;
+  --c-pink: #f472b6;
+  --c-amber: #fbbf24;
 
-  --focus: var(--c-mauve);
-  --danger: var(--c-red);
+  --radius: 3px;
+  --radius-large: 4px;
   --motion: 120ms;
 
-  /* Profile colors: 20 hues every 18° at the same lightness and chroma. */
-  --profile-0: oklch(0.66 0.13 0);
-  --profile-1: oklch(0.66 0.13 18);
-  --profile-2: oklch(0.66 0.13 36);
-  --profile-3: oklch(0.66 0.13 54);
-  --profile-4: oklch(0.66 0.13 72);
-  --profile-5: oklch(0.66 0.13 90);
-  --profile-6: oklch(0.66 0.13 108);
-  --profile-7: oklch(0.66 0.13 126);
-  --profile-8: oklch(0.66 0.13 144);
-  --profile-9: oklch(0.66 0.13 162);
-  --profile-10: oklch(0.66 0.13 180);
-  --profile-11: oklch(0.66 0.13 198);
-  --profile-12: oklch(0.66 0.13 216);
-  --profile-13: oklch(0.66 0.13 234);
-  --profile-14: oklch(0.66 0.13 252);
-  --profile-15: oklch(0.66 0.13 270);
-  --profile-16: oklch(0.66 0.13 288);
-  --profile-17: oklch(0.66 0.13 306);
-  --profile-18: oklch(0.66 0.13 324);
-  --profile-19: oklch(0.66 0.13 342);
+  /* Profile and status colors: 20 hues every 18° at the same lightness and chroma. */
+  --profile-0: oklch(0.76 0.14 0);
+  --profile-1: oklch(0.76 0.14 18);
+  --profile-2: oklch(0.76 0.14 36);
+  --profile-3: oklch(0.76 0.14 54);
+  --profile-4: oklch(0.76 0.14 72);
+  --profile-5: oklch(0.76 0.14 90);
+  --profile-6: oklch(0.76 0.14 108);
+  --profile-7: oklch(0.76 0.14 126);
+  --profile-8: oklch(0.76 0.14 144);
+  --profile-9: oklch(0.76 0.14 162);
+  --profile-10: oklch(0.76 0.14 180);
+  --profile-11: oklch(0.76 0.14 198);
+  --profile-12: oklch(0.76 0.14 216);
+  --profile-13: oklch(0.76 0.14 234);
+  --profile-14: oklch(0.76 0.14 252);
+  --profile-15: oklch(0.76 0.14 270);
+  --profile-16: oklch(0.76 0.14 288);
+  --profile-17: oklch(0.76 0.14 306);
+  --profile-18: oklch(0.76 0.14 324);
+  --profile-19: oklch(0.76 0.14 342);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    /* Mocha */
-    --crust: #11111b;
-    --mantle: #181825;
-    --base: #1e1e2e;
-    --surface0: #313244;
-    --surface1: #45475a;
-    --surface2: #585b70;
-    --overlay0: #6c7086;
-    --overlay1: #7f849c;
-    --subtext0: #a6adc8;
-    --text: #cdd6f4;
-    --shadow: 0 8px 24px rgb(0 0 0 / 0.5);
+:root[data-theme='light'] {
+  color-scheme: light;
 
-    --c-lavender: #b4befe;
-    --c-blue: #89b4fa;
-    --c-sky: #89dceb;
-    --c-teal: #94e2d5;
-    --c-green: #a6e3a1;
-    --c-yellow: #f9e2af;
-    --c-peach: #fab387;
-    --c-red: #f38ba8;
-    --c-pink: #f5c2e7;
-    --c-mauve: #cba6f7;
+  --bg: #fbfbf9;
+  --panel: #f2f2ef;
+  --pop: #fdfdfb;
+  --sel: #e6e6e1;
+  --hover: #ebebe7;
+  --line: #e1e1dc;
+  --line2: #cfcfc8;
+  --text: #1d1f22;
+  --muted: #6b6f76;
+  --accent: #b57614;
+  --ink: #fff;
+  --danger: #c0341d;
+  --scrim: rgb(40 40 36 / 0.3);
+  --shadow: 0 8px 24px rgb(40 40 36 / 0.16);
+  --shadow-large: 0 16px 48px rgb(40 40 36 / 0.22);
 
-    --profile-0: oklch(0.78 0.12 0);
-    --profile-1: oklch(0.78 0.12 18);
-    --profile-2: oklch(0.78 0.12 36);
-    --profile-3: oklch(0.78 0.12 54);
-    --profile-4: oklch(0.78 0.12 72);
-    --profile-5: oklch(0.78 0.12 90);
-    --profile-6: oklch(0.78 0.12 108);
-    --profile-7: oklch(0.78 0.12 126);
-    --profile-8: oklch(0.78 0.12 144);
-    --profile-9: oklch(0.78 0.12 162);
-    --profile-10: oklch(0.78 0.12 180);
-    --profile-11: oklch(0.78 0.12 198);
-    --profile-12: oklch(0.78 0.12 216);
-    --profile-13: oklch(0.78 0.12 234);
-    --profile-14: oklch(0.78 0.12 252);
-    --profile-15: oklch(0.78 0.12 270);
-    --profile-16: oklch(0.78 0.12 288);
-    --profile-17: oklch(0.78 0.12 306);
-    --profile-18: oklch(0.78 0.12 324);
-    --profile-19: oklch(0.78 0.12 342);
-  }
+  --c-violet: #7c5cdb;
+  --c-orange: #e8610c;
+  --c-teal: #0f8f83;
+  --c-yellow: #b88609;
+  --c-green: #1a9a4a;
+  --c-blue: #2563eb;
+  --c-pink: #d6307f;
+  --c-amber: #c2780a;
+
+  --profile-0: oklch(0.6 0.16 0);
+  --profile-1: oklch(0.6 0.16 18);
+  --profile-2: oklch(0.6 0.16 36);
+  --profile-3: oklch(0.6 0.16 54);
+  --profile-4: oklch(0.6 0.16 72);
+  --profile-5: oklch(0.6 0.16 90);
+  --profile-6: oklch(0.6 0.16 108);
+  --profile-7: oklch(0.6 0.16 126);
+  --profile-8: oklch(0.6 0.16 144);
+  --profile-9: oklch(0.6 0.16 162);
+  --profile-10: oklch(0.6 0.16 180);
+  --profile-11: oklch(0.6 0.16 198);
+  --profile-12: oklch(0.6 0.16 216);
+  --profile-13: oklch(0.6 0.16 234);
+  --profile-14: oklch(0.6 0.16 252);
+  --profile-15: oklch(0.6 0.16 270);
+  --profile-16: oklch(0.6 0.16 288);
+  --profile-17: oklch(0.6 0.16 306);
+  --profile-18: oklch(0.6 0.16 324);
+  --profile-19: oklch(0.6 0.16 342);
 }
 
 * {
@@ -128,22 +124,23 @@ body,
 
 body {
   margin: 0;
-  background: var(--base);
+  background: var(--bg);
   color: var(--text);
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--c-mauve) 28%, transparent);
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
 button,
-input {
+input,
+textarea {
   font: inherit;
   color: inherit;
 }
 
 :focus-visible {
-  outline: 2px solid var(--focus);
+  outline: 1px solid var(--accent);
   outline-offset: 1px;
 }
 

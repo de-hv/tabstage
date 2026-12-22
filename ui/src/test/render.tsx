@@ -1,4 +1,4 @@
-import { createEvent, fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { App } from '../App';
@@ -56,33 +56,27 @@ export async function openRowMenu(name: string) {
   return screen.findByRole('menu');
 }
 
-export function dataTransfer() {
-  return { setData: () => undefined, getData: () => '', effectAllowed: 'all', dropEffect: 'none', types: [] };
-}
-
-export function drag(source: HTMLElement, target: HTMLElement) {
-  const transfer = dataTransfer();
-  fireEvent.dragStart(source, { dataTransfer: transfer });
-  fireEvent.dragEnter(target, { dataTransfer: transfer });
-  fireEvent.dragOver(target, { dataTransfer: transfer });
-  fireEvent.drop(target, { dataTransfer: transfer });
-  fireEvent.dragEnd(source, { dataTransfer: transfer });
-}
-
 /**
- * Drags onto `target` with the pointer `offset` px below its top, giving the
- * target a `height` px box (happy-dom gives every element an empty one).
+ * Drags with the pointer onto `target`, with the pointer `offset` px below its
+ * top and `offsetX` px from its left, giving the target a `height` px box
+ * (happy-dom gives every element an empty one and no hit testing).
  */
-export function dragAt(source: HTMLElement, target: HTMLElement, offset: number, height = 28) {
+export function dragAt(source: HTMLElement, target: HTMLElement, offset: number, height = 28, offsetX = 0) {
   target.getBoundingClientRect = () => ({ top: 0, bottom: height, height, left: 0, right: 200, width: 200, x: 0, y: 0, toJSON: () => ({}) });
-  const transfer = dataTransfer();
-  fireEvent.dragStart(source, { dataTransfer: transfer });
-  for (const make of [createEvent.dragEnter, createEvent.dragOver, createEvent.drop]) {
-    const event = make(target, { dataTransfer: transfer });
-    Object.defineProperty(event, 'clientY', { value: offset });
-    fireEvent(target, event);
+  const original = document.elementsFromPoint;
+  document.elementsFromPoint = () => [target];
+  try {
+    fireEvent.pointerDown(source, { button: 0, isPrimary: true, pointerId: 1, clientX: 300, clientY: 300 });
+    fireEvent.pointerMove(window, { clientX: offsetX, clientY: offset, pointerId: 1 });
+    fireEvent.pointerUp(window, { clientX: offsetX, clientY: offset, pointerId: 1 });
+  } finally {
+    document.elementsFromPoint = original;
   }
-  fireEvent.dragEnd(source, { dataTransfer: transfer });
+}
+
+/** Drags onto the middle of `target`. */
+export function drag(source: HTMLElement, target: HTMLElement) {
+  dragAt(source, target, 12, 24);
 }
 
 /**
@@ -98,4 +92,11 @@ export function clickMenuItem(name: string | RegExp) {
 export async function chooseOption(combobox: HTMLElement, option: string | RegExp) {
   fireEvent.keyDown(combobox, { key: 'Enter' });
   fireEvent.click(await screen.findByRole('option', { name: option }));
+}
+
+/** Opens Settings from the sidebar footer and goes to one of its sections. */
+export async function openSettingsSection(user: ReturnType<typeof userEvent.setup>, section: string) {
+  await user.click(screen.getByRole('button', { name: 'Settings' }));
+  const nav = await screen.findByRole('navigation', { name: 'Settings sections' });
+  await user.click(within(nav).getByRole('button', { name: section }));
 }

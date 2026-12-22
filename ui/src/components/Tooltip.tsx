@@ -12,6 +12,8 @@ export function TooltipProvider({ children }: { children: ReactNode }) {
 
 interface Props {
   label: string;
+  /** A second, muted line under the label. */
+  detail?: string;
   /** Keyboard shortcut shown after the label, e.g. "⌘K". */
   keys?: string;
   side?: 'top' | 'right' | 'bottom' | 'left';
@@ -20,13 +22,14 @@ interface Props {
 }
 
 /** A themed tooltip for an icon button; it also shows on keyboard focus. */
-export function Tip({ label, keys, side = 'bottom', children }: Props) {
+export function Tip({ label, detail, keys, side = 'bottom', children }: Props) {
   return (
     <RadixTooltip.Root>
       <RadixTooltip.Trigger asChild>{children}</RadixTooltip.Trigger>
       <RadixTooltip.Portal>
         <RadixTooltip.Content className="tooltip" side={side} sideOffset={6} collisionPadding={8}>
-          {label}
+          {detail ? <b className="tooltip__title">{label}</b> : label}
+          {detail && <span className="tooltip__detail">{detail}</span>}
           {keys && <kbd className="tooltip__keys">{keys}</kbd>}
         </RadixTooltip.Content>
       </RadixTooltip.Portal>

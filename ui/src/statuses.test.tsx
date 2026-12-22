@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest';
 
 import type { ImportPreview, Snapshot } from './api/types';
 import { appliedCommands, snapshotFixture } from './test/ipc';
-import { DONE, IN_TEST, REVIEW, chooseOption, renderApp, renderRaw } from './test/render';
+import { DONE, IN_TEST, REVIEW, chooseOption, openSettingsSection, renderApp, renderRaw } from './test/render';
 
 async function openSettings() {
   const rendered = await renderApp();
-  await rendered.user.click(screen.getByRole('button', { name: 'Settings' }));
+  await openSettingsSection(rendered.user, 'Statuses');
   return { ...rendered, statuses: screen.getByRole('list', { name: 'Statuses' }) };
 }
 
@@ -108,7 +108,7 @@ describe('import assistant', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Bring in your previous data' });
     expect(await within(dialog).findByText('CSUI Federated')).toBeTruthy();
-    expect(within(dialog).getByRole('combobox', { name: 'What In STG becomes' }).textContent).toBe('Status');
+    expect(within(dialog).getByRole('combobox', { name: 'What In STG becomes' }).textContent).toMatch(/^Status/);
 
     await chooseOption(within(dialog).getByRole('combobox', { name: 'What In STG becomes' }), 'Note');
     await waitFor(() =>

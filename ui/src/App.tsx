@@ -1,27 +1,37 @@
+import { listen } from '@tauri-apps/api/event';
 import { ArchiveRestore } from 'lucide-react';
-import { type CSSProperties, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
 
-import type { Snapshot, Target } from './api/types';
+import type { Command, Snapshot, Target, Uuid } from './api/types';
 import { Banner } from './components/Banner';
 import { ConfirmDelete, type PendingDelete } from './components/ConfirmDelete';
 import { DataFileDialog } from './components/DataFileDialog';
 import { DragProvider } from './components/DragDrop';
+import { EmptyState } from './components/EmptyState';
 import { ImportWizard } from './components/ImportWizard';
 import { NoteView } from './components/NoteView';
-import { Palette } from './components/Palette';
-import { ProfileBoard } from './components/ProfileBoard';
-import { RemoveProfileDialog } from './components/ProfilesEditor';
+import { Palette, openPalette } from './components/Palette';
+import { ProfileOverview } from './components/ProfileOverview';
+import { type OpenPicker, ItemPicker } from './components/QuickPicker';
 import { ResizeHandle, SIDEBAR_DEFAULT, clampWidth } from './components/ResizeHandle';
 import { Settings } from './components/Settings';
 import { Sidebar } from './components/Sidebar';
+import { StatusLine } from './components/StatusLine';
 import { TicketView } from './components/TicketView';
 import { Toasts } from './components/Toasts';
 import { TooltipProvider } from './components/Tooltip';
 import { profileBrowser } from './lib/browsers';
-import { parseTicketLine } from './lib/markdown';
-import { findNote, findProfile, findTicket, pinnedIndex } from './lib/workspace';
-import type { ItemActions, Selection } from './state/selection';
+import { focusDetail, focusIsOnShownRow, focusItem, focusRow, rowItem, scrollItemIntoView, toggleCollapse, stepGroup, stepRow } from './lib/treeNav';
+import { nest, moveStep, numberedStatus, stepStatus, unnest } from './lib/moves';
+import { statusLine } from './lib/statusLine';
+import { WEB_ADDRESS_MESSAGE, isWebAddress } from './lib/urls';
+import { findNote, findProfile, findTicket, pinnedIndex, profileIdOf } from './lib/workspace';
+import type { Adding, ItemActions, Selection, SettingsSection } from './state/selection';
+import { useFocusKind } from './state/useFocusKind';
+import { requestRow } from './state/useRowRequests';
+import { type ShortcutHandlers, useShortcuts } from './state/useShortcuts';
 import { usePreference } from './state/usePreference';
+import { useTheme } from './state/useTheme';
 import { useWorkspace } from './state/useWorkspace';
 
 const WIDTH_KEY = 'tabstage.sidebarWidth';
@@ -29,39 +39,58 @@ const WIDTH_KEY = 'tabstage.sidebarWidth';
 /** A request for the shown ticket or note, such as "start editing the note". */
 type Request = { id: string; at: number } | null;
 
+/** Where Settings opens, and the profile whose browser is being chosen. */
+interface SettingsTarget {
+  section: SettingsSection;
+  profile: Uuid | null;
+}
+
 export function App() {
   const workspace = useWorkspace();
   const [selection, setSelection] = useState<Selection | null>(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [focusProfile, setFocusProfile] = useState<string | null>(null);
-  const [focusStatuses, setFocusStatuses] = useState(false);
-  const [focusTags, setFocusTags] = useState(false);
+  const [settings, setSettings] = useState<SettingsTarget | null>(null);
+  /** Bumped on every request to open Settings, so asking again for a section while it is open shows it. */
+  const [settingsRequest, setSettingsRequest] = useState(0);
   const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
-  const [removingProfile, setRemovingProfile] = useState<string | null>(null);
   const [width, setWidth] = useState(readWidth);
   const [collapsed, setCollapsed] = usePreference('tabstage.sidebarCollapsed', false);
+  const [preferredProfile, setPreferredProfile] = usePreference<string>('tabstage.profile', '');
+  const [theme, setTheme] = useTheme();
   const [noteRequest, setNoteRequest] = useState<Request>(null);
+  const [adding, setAdding] = useState<Adding | null>(null);
+  const [reveal, setReveal] = useState<string | null | undefined>(undefined);
   /** The file the import assistant reads: `null` the one set aside, `undefined` closed. */
   const [importPath, setImportPath] = useState<string | null | undefined>(undefined);
   const askedToImport = useRef(false);
+  const focus = useFocusKind();
   const { snapshot, error } = workspace;
 
-  const togglePinRef = useRef<() => void>(() => undefined);
+  const [picker, setPicker] = useState<OpenPicker | null>(null);
+  const shortcuts = useRef<ShortcutHandlers>({});
+  /** The item to put the focus back on once the next change arrives: a move takes its row out of the page. */
+  const refocus = useRef<{ id: string; until: number } | null>(null);
+  const onRevealed = useCallback(() => setReveal(undefined), []);
+
+  useShortcuts(shortcuts);
+
+  // The macOS menu's "Settings…" (⌘,) is handled by the shell, which tells the page.
+  useEffect(() => {
+    const unlisten = listen('open-settings', () => {
+      setSettings({ section: 'general', profile: null });
+      setSettingsRequest((count) => count + 1);
+    });
+    return () => void unlisten.then((stop) => stop());
+  }, []);
 
   useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
-      if (event.key === '\\') {
-        event.preventDefault();
-        setCollapsed(!collapsed);
-      } else if (event.key.toLowerCase() === 'p') {
-        event.preventDefault();
-        togglePinRef.current();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [collapsed, setCollapsed]);
+    const wanted = refocus.current;
+    if (wanted && wanted.until > Date.now() && focusItem(wanted.id)) refocus.current = null;
+  }, [snapshot]);
+
+  const selectedId = selection?.id ?? null;
+  useEffect(() => {
+    if (selectedId) scrollItemIntoView(selectedId);
+  }, [selectedId]);
 
   // The first time a file from before tickets is found, offer to import it.
   const legacyBackup = snapshot?.legacyBackup ?? null;
@@ -79,15 +108,53 @@ export function App() {
   }
 
   const { apply } = workspace;
-  const shown = resolveSelection(snapshot, selection);
+  const profiles = snapshot.workspace.profiles;
+  const preferred = findProfile(snapshot.workspace, preferredProfile) ?? profiles[0];
+  const shown = resolveSelection(snapshot, selection, preferred);
+  // The sidebar lists the profile of what is shown, so it follows a pinned item or a search hit from another profile.
+  const profile = (shown && findProfile(snapshot.workspace, profileIdOf(snapshot.workspace, shown) ?? '')) || preferred;
+
   const select = (next: Selection) => {
+    const owner = profileIdOf(snapshot.workspace, next);
+    if (owner) setPreferredProfile(owner);
     setSelection(next);
-    setSettingsOpen(false);
+    setSettings(null);
     setNoteRequest(null);
   };
-  const browserOf = (profile: string) => profileBrowser(snapshot, profile)?.name ?? '';
+  const browserOf = (id: string) => profileBrowser(snapshot, id)?.name ?? '';
   const ownerSelection = (owner: { ticket: string } | { note: string }): Selection =>
     'ticket' in owner ? { kind: 'ticket', id: owner.ticket } : { kind: 'note', id: owner.note };
+  const copy = (text: string, done: string, failed: string) => {
+    navigator.clipboard.writeText(text).then(
+      () => workspace.notify(done),
+      () => workspace.notify(failed),
+    );
+  };
+  const openSettings = (section: SettingsSection, forProfile: Uuid | null = null) => {
+    setSettings({ section, profile: forProfile });
+    setSettingsRequest((count) => count + 1);
+  };
+
+  /** Deletes at once what holds nothing, unless `alwaysAsk`: a key press should not delete without a question. */
+  const deleteItem = (target: Target, alwaysAsk: boolean) => {
+    if ('ticket' in target) {
+      const found = findTicket(snapshot.workspace, target.ticket);
+      if (!found) return;
+      const run = () => void apply({ type: 'removeTicket', ticket: target.ticket });
+      const children = found.ticket.children?.length ?? 0;
+      if (children > 0) {
+        setPendingDelete({ name: found.ticket.title, contents: `its ${children} sub-ticket${children === 1 ? '' : 's'}`, run });
+      } else if (alwaysAsk) setPendingDelete({ name: found.ticket.title, contents: null, run });
+      else run();
+      return;
+    }
+    const found = findNote(snapshot.workspace, target.note);
+    if (!found) return;
+    const run = () => void apply({ type: 'removeNote', note: target.note });
+    if (found.note.body) setPendingDelete({ name: found.note.title, contents: 'its text', run });
+    else if (alwaysAsk) setPendingDelete({ name: found.note.title, contents: null, run });
+    else run();
+  };
 
   const actions: ItemActions = {
     openTicket: (ticket) => {
@@ -95,16 +162,12 @@ export function App() {
       void workspace.openTicket(ticket, found ? browserOf(found.profile.id) : '');
     },
     openTicketAll: (ticket) => void workspace.openTicketAll(ticket),
-    openUrl: (profile, url) => void workspace.openUrl(profile, url),
-    copyLink: (url) => {
-      navigator.clipboard.writeText(url).then(
-        () => workspace.notify('Link copied'),
-        () => workspace.notify('Could not copy the link'),
-      );
-    },
-    newTicket: async (place, text, status, kind) => {
+    openUrl: (id, url) => void workspace.openUrl(id, url),
+    copyLink: (url) => copy(url, 'Link copied', 'Could not copy the link'),
+    copyId: (id) => copy(id, 'ID copied', 'Could not copy the ID'),
+    newTicket: async ({ place, title, key, url, status, kind }) => {
+      if (url && !isWebAddress(url)) return WEB_ADDRESS_MESSAGE;
       const id = crypto.randomUUID();
-      const { key, title } = parseTicketLine(text);
       const failure = await apply({
         type: 'addTicket',
         id,
@@ -114,81 +177,185 @@ export function App() {
         status,
         ...(kind && kind !== 'ticket' ? { kind } : {}),
       });
-      if (failure) return false;
+      if (failure) return failure.message;
+      if (url) {
+        const linkFailure = await apply({ type: 'setTicketUrl', ticket: id, url });
+        if (linkFailure) workspace.notify(`The ticket was added, but not its link: ${linkFailure.message}`);
+      }
       select({ kind: 'ticket', id });
-      return true;
+      return null;
     },
-    newNote: async (profile, title) => {
-      const id = crypto.randomUUID();
-      const failure = await apply({ type: 'addNote', id, profile, title });
+    newNote: async (id, title) => {
+      const noteId = crypto.randomUUID();
+      const failure = await apply({ type: 'addNote', id: noteId, profile: id, title });
       if (failure) return false;
-      select({ kind: 'note', id });
-      setNoteRequest({ id, at: Date.now() });
+      select({ kind: 'note', id: noteId });
+      setNoteRequest({ id: noteId, at: Date.now() });
       return true;
     },
-    requestDelete: (target) => {
-      if ('profile' in target) {
-        setRemovingProfile(target.profile);
-        return;
-      }
-      if ('ticket' in target) {
-        const found = findTicket(snapshot.workspace, target.ticket);
-        if (!found) return;
-        const run = () => void apply({ type: 'removeTicket', ticket: target.ticket });
-        const children = found.ticket.children?.length ?? 0;
-        if (children > 0) {
-          setPendingDelete({ name: found.ticket.title, contents: `its ${children} sub-ticket${children === 1 ? '' : 's'}`, run });
-        } else run();
-        return;
-      }
-      const found = findNote(snapshot.workspace, target.note);
-      if (!found) return;
-      const run = () => void apply({ type: 'removeNote', note: target.note });
-      if (found.note.body) setPendingDelete({ name: found.note.title, contents: 'its text', run });
-      else run();
+    startAdding: (next) => {
+      setSettings(null);
+      setCollapsed(false);
+      setAdding(next);
     },
+    requestDelete: (target) => deleteItem(target, false),
+    confirmDelete: (target) => deleteItem(target, true),
     setIcon: (target, icon) => void apply({ type: 'setIcon', target, icon }),
     editText: (owner) => {
       const next = ownerSelection(owner);
       select(next);
       setNoteRequest({ id: next.id, at: Date.now() });
     },
-    configureProfile: (profile) => {
-      setFocusProfile(profile);
-      setFocusStatuses(false);
-      setFocusTags(false);
-      setSettingsOpen(true);
-    },
+    configureProfile: (id) => openSettings('profiles', id),
     togglePin: (target) =>
       void apply(pinnedIndex(snapshot.workspace, target) === -1 ? { type: 'pin', target } : { type: 'unpin', target }),
     select,
-    editStatuses: () => {
-      setFocusProfile(null);
-      setFocusStatuses(true);
-      setFocusTags(false);
-      setSettingsOpen(true);
+    editStatuses: () => openSettings('statuses'),
+    editTags: () => openSettings('tags'),
+    openSettings: (section) => openSettings(section),
+  };
+
+  const shownId = shown && shown.kind !== 'profile' ? shown.id : null;
+  const ticketId = shown?.kind === 'ticket' ? shown.id : null;
+  const noteId = shown?.kind === 'note' ? shown.id : null;
+  const shownTicket = ticketId ? findTicket(snapshot.workspace, ticketId) : null;
+  const shownTarget: Target | null = ticketId ? { ticket: ticketId } : noteId ? { note: noteId } : null;
+  const cycleProfile = (step: number) => {
+    if (!profile) return false;
+    if (profiles.length < 2) {
+      workspace.notify('There is only one profile. Add another with “+ profile”.');
+      return true;
+    }
+    const at = profiles.findIndex((candidate) => candidate.id === profile.id);
+    select({ kind: 'profile', id: profiles[(at + step + profiles.length) % profiles.length]!.id });
+    return true;
+  };
+  const moveCursor = (row: HTMLElement | null) => {
+    if (!row) return false;
+    focusRow(row);
+    const item = rowItem(row);
+    if (item) select(item);
+    return true;
+  };
+  const organize = (command: Command | null) => {
+    if (!command || !shownId) return false;
+    refocus.current = { id: shownId, until: Date.now() + 2000 };
+    void apply(command);
+    return true;
+  };
+  const openPicker = (kind: OpenPicker['kind']) => {
+    if (!shownTarget || (kind !== 'profile' && !ticketId) || (kind === 'profile' && (profiles.length < 2 || shownTicket?.parent))) return false;
+    setPicker({ kind, target: shownTarget });
+    return true;
+  };
+  const openable = profile?.tickets.filter((ticket) => ticket.url || (ticket.children ?? []).some((child) => child.url)) ?? [];
+
+  shortcuts.current = {
+    search: ({ event }) => {
+      // In a note, the same keys make a link.
+      if (event.target instanceof HTMLElement && event.target.closest('.note__editor')) return false;
+      openPalette();
     },
-    editTags: () => {
-      setFocusProfile(null);
-      setFocusStatuses(false);
-      setFocusTags(true);
-      setSettingsOpen(true);
+    settings: () => openSettings('general'),
+    shortcuts: () => openSettings('shortcuts'),
+    sidebar: () => setCollapsed(!collapsed),
+    newTicket: () => actions.startAdding({ kind: 'ticket', status: null }),
+    newSubTicket: () => {
+      if (!shownTicket) return false;
+      actions.startAdding({ kind: 'subTicket', parent: (shownTicket.parent ?? shownTicket.ticket).id, ticketKind: 'ticket' });
+    },
+    newNote: () => actions.startAdding({ kind: 'note' }),
+    nextRow: ({ variant }) => moveCursor(stepRow(variant === 0 ? 1 : -1)),
+    collapse: () => {
+      const row = toggleCollapse();
+      return row ? moveCursor(row) : document.querySelector('[role="tree"]') !== null;
+    },
+    focusDetail: ({ event }) => {
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (target?.matches('.lane__toggle')) return false;
+      const item = target ? rowItem(target.closest<HTMLElement>('[role="treeitem"]') ?? target) : null;
+      if (item && item.id !== shown?.id) {
+        select(item);
+        setTimeout(focusDetail, 0);
+        return true;
+      }
+      return focusDetail();
+    },
+    nextGroup: ({ variant }) => moveCursor(stepGroup(variant === 0 ? 1 : -1)),
+    nextProfile: ({ variant }) => cycleProfile(variant === 0 ? 1 : -1),
+    move: ({ variant }) => {
+      if (!ticketId) return false;
+      organize(moveStep(snapshot.workspace, ticketId, variant === 0 ? -1 : 1));
+    },
+    nest: ({ chord }) => {
+      if (!ticketId || (chord === 'tab' && !focusIsOnShownRow(ticketId))) return false;
+      return organize(nest(snapshot.workspace, ticketId)) || chord !== 'tab';
+    },
+    unnest: ({ chord }) => {
+      if (!ticketId || (chord !== 'alt+left' && !focusIsOnShownRow(ticketId))) return false;
+      return organize(unnest(snapshot.workspace, ticketId)) || chord === 'alt+left';
+    },
+    statusPicker: () => openPicker('status'),
+    setStatus: ({ digit }) => (ticketId && digit ? organize(numberedStatus(snapshot.workspace, ticketId, digit)) || true : false),
+    stepStatus: ({ variant }) => (ticketId ? organize(stepStatus(snapshot.workspace, ticketId, variant === 0 ? 1 : -1)) || true : false),
+    typePicker: () => openPicker('type'),
+    tagPicker: () => openPicker('tags'),
+    profilePicker: () => openPicker('profile'),
+    pin: () => {
+      if (!shownTarget) return false;
+      actions.togglePin(shownTarget);
+    },
+    rename: () => {
+      if (!shownId || !shownTarget) return false;
+      requestRow({ action: 'rename', id: shownId, where: collapsed ? 'detail' : 'sidebar' });
+    },
+    icon: () => {
+      if (!shownId || !shownTarget) return false;
+      requestRow({ action: 'icon', id: shownId, where: collapsed ? 'detail' : 'sidebar' });
+    },
+    editNote: () => {
+      if (!ticketId && !noteId) return false;
+      actions.editText(ticketId ? { ticket: ticketId } : { note: noteId! });
+    },
+    open: () => {
+      if (!ticketId || !shownTicket?.ticket.url) return false;
+      actions.openTicket(ticketId);
+    },
+    openAll: () => {
+      if (ticketId && (shownTicket?.ticket.children?.length ?? 0) > 0) actions.openTicketAll(ticketId);
+      else if (shown?.kind === 'profile' && openable.length > 0) for (const ticket of openable) actions.openTicketAll(ticket.id);
+      else return false;
+    },
+    copyLink: () => {
+      if (!shownTicket?.ticket.url) return false;
+      actions.copyLink(shownTicket.ticket.url);
+    },
+    copyId: () => {
+      if (!shownTicket?.ticket.key) return false;
+      actions.copyId(shownTicket.ticket.key);
+    },
+    delete: () => {
+      if (!shownTarget) return false;
+      actions.confirmDelete(shownTarget);
     },
   };
 
-  togglePinRef.current = () => {
-    if (settingsOpen || !shown || shown.kind === 'profile') return;
-    const target: Target = shown.kind === 'ticket' ? { ticket: shown.id } : { note: shown.id };
-    actions.togglePin(target);
-  };
-
-  const removing = removingProfile ? (findProfile(snapshot.workspace, removingProfile) ?? null) : null;
   const requestFor = (request: Request, id: string) => (request?.id === id ? request.at : 0);
+  const line = statusLine({
+    workspace: snapshot.workspace,
+    profile,
+    selection: shown,
+    settings: settings?.section ?? null,
+    collapsed,
+    addingTicket: adding?.kind === 'ticket',
+    focus,
+    picking: picker !== null,
+  });
 
   return (
     <TooltipProvider>
       <DragProvider workspace={snapshot.workspace} apply={(command) => void apply(command)}>
-        <div className="app" data-collapsed={collapsed || undefined} style={{ '--sidebar-width': `${width}px` } as CSSProperties}>
+        <div className="app" style={{ '--sidebar-width': `${width}px` } as CSSProperties}>
           <div className="app__banner">
             {error && (
               <Banner error={error} onReload={workspace.reload} onKeepMine={workspace.keepMine} onDismiss={workspace.dismissError} />
@@ -206,90 +373,101 @@ export function App() {
               </div>
             )}
           </div>
-          <Sidebar
-            snapshot={snapshot}
-            selection={shown}
-            settingsOpen={settingsOpen}
-            onSelect={select}
-            onOpenSettings={() => {
-              setFocusProfile(null);
-              setFocusStatuses(false);
-              setFocusTags(false);
-              setSettingsOpen(true);
-            }}
-            apply={apply}
-            actions={actions}
-            collapsed={collapsed}
-            onCollapse={setCollapsed}
-          />
-          {!collapsed && (
-            <ResizeHandle
-              width={width}
-              onResize={(next, done) => {
-                setWidth(next);
-                if (done) saveWidth(next);
+          <div className="app__body" data-collapsed={collapsed}>
+            <Sidebar
+              snapshot={snapshot}
+              profile={profile}
+              selection={shown}
+              settingsOpen={settings !== null}
+              onSelect={select}
+              onSwitchProfile={(id) => select({ kind: 'profile', id })}
+              onOpenSettings={() => openSettings('general')}
+              onManageProfiles={() => openSettings('profiles')}
+              apply={apply}
+              actions={actions}
+              adding={adding}
+              onStopAdding={() => {
+                setAdding(null);
+                // The form held the focus; without this, j/k and the other keys wait for a click.
+                requestAnimationFrame(() => {
+                  if (document.activeElement !== document.body) return;
+                  const row = document.querySelector<HTMLElement>('[role="treeitem"][aria-selected="true"]:not([data-pinned])');
+                  if (row) focusRow(row);
+                });
               }}
+              collapsed={collapsed}
+              onCollapse={setCollapsed}
+              onExpandToStatus={(status) => {
+                setCollapsed(false);
+                setReveal(status);
+              }}
+              reveal={reveal}
+              onRevealed={onRevealed}
             />
-          )}
-          {settingsOpen ? (
+            {!collapsed && (
+              <ResizeHandle
+                width={width}
+                onResize={(next, done) => {
+                  setWidth(next);
+                  if (done) saveWidth(next);
+                }}
+              />
+            )}
+            {shown?.kind === 'ticket' ? (
+              <TicketView
+                key={shown.id}
+                snapshot={snapshot}
+                ticket={shown.id}
+                apply={apply}
+                actions={actions}
+                onSelect={select}
+                noteRequest={requestFor(noteRequest, shown.id)}
+              />
+            ) : shown?.kind === 'note' ? (
+              <NoteView
+                key={shown.id}
+                snapshot={snapshot}
+                note={shown.id}
+                apply={apply}
+                actions={actions}
+                onSelect={select}
+                noteRequest={requestFor(noteRequest, shown.id)}
+              />
+            ) : shown?.kind === 'profile' && profile ? (
+              <ProfileOverview key={profile.id} snapshot={snapshot} profile={profile} apply={apply} actions={actions} onSelect={select} />
+            ) : (
+              <EmptyState />
+            )}
+          </div>
+          <StatusLine {...line} />
+          {settings && (
             <Settings
+              key={settingsRequest}
               snapshot={snapshot}
               apply={apply}
               inspectDataFolder={workspace.inspectDataFolder}
               relocate={workspace.relocate}
               onRevealDataFile={() => void workspace.revealDataFile()}
-              focusProfile={focusProfile}
-              focusStatuses={focusStatuses}
-              focusTags={focusTags}
+              section={settings.section}
+              focusProfile={settings.profile}
               onImport={setImportPath}
+              theme={theme}
+              onThemeChange={setTheme}
+              onClose={() => setSettings(null)}
+              onSectionChange={(section) => setSettings((current) => (current ? { ...current, section } : current))}
             />
-          ) : shown?.kind === 'ticket' ? (
-            <TicketView
-              key={shown.id}
-              snapshot={snapshot}
-              ticket={shown.id}
-              apply={apply}
-              actions={actions}
-              onSelect={select}
-              notify={workspace.notify}
-              noteRequest={requestFor(noteRequest, shown.id)}
-            />
-          ) : shown?.kind === 'note' ? (
-            <NoteView
-              key={shown.id}
-              snapshot={snapshot}
-              note={shown.id}
-              apply={apply}
-              actions={actions}
-              onSelect={select}
-              notify={workspace.notify}
-              noteRequest={requestFor(noteRequest, shown.id)}
-            />
-          ) : shown?.kind === 'profile' && findProfile(snapshot.workspace, shown.id) ? (
-            <ProfileBoard
-              key={shown.id}
-              snapshot={snapshot}
-              profile={findProfile(snapshot.workspace, shown.id)!}
-              apply={apply}
-              actions={actions}
-              onSelect={select}
-            />
-          ) : (
-            <main className="group">
-              <p className="group__empty">Create a profile to start.</p>
-            </main>
           )}
           <Palette snapshot={snapshot} onSelect={select} />
+          {picker && (
+            <ItemPicker
+              picker={picker}
+              workspace={snapshot.workspace}
+              apply={apply}
+              anchor={document.querySelector(`[role="treeitem"][data-select-id="${'ticket' in picker.target ? picker.target.ticket : picker.target.note}"]:not([data-pinned])`)}
+              onClose={() => setPicker(null)}
+            />
+          )}
           <ConfirmDelete pending={pendingDelete} onClose={() => setPendingDelete(null)} />
-          <RemoveProfileDialog
-            profile={removing}
-            others={snapshot.workspace.profiles.filter((profile) => profile.id !== removingProfile)}
-            onClose={() => setRemovingProfile(null)}
-            onRemove={(moveItemsTo) => {
-              if (removingProfile) void apply({ type: 'removeProfile', profile: removingProfile, moveItemsTo });
-              setRemovingProfile(null);
-            }}
-          />
           <ImportWizard
             path={importPath}
             onClose={() => setImportPath(undefined)}
@@ -304,8 +482,8 @@ export function App() {
   );
 }
 
-/** The selection if it still exists, else the first profile. */
-function resolveSelection(snapshot: Snapshot, selection: Selection | null): Selection | null {
+/** The selection if it still exists, else the overview of the preferred profile. */
+function resolveSelection(snapshot: Snapshot, selection: Selection | null, preferred: { id: string } | undefined): Selection | null {
   const { workspace } = snapshot;
   if (selection) {
     const exists =
@@ -316,8 +494,7 @@ function resolveSelection(snapshot: Snapshot, selection: Selection | null): Sele
           : findNote(workspace, selection.id);
     if (exists) return selection;
   }
-  const first = workspace.profiles[0];
-  return first ? { kind: 'profile', id: first.id } : null;
+  return preferred ? { kind: 'profile', id: preferred.id } : null;
 }
 
 /** The sidebar width is a per-computer convenience, so localStorage is enough. */

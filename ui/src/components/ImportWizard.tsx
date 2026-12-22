@@ -218,6 +218,7 @@ function ImportItem({ item, depth, role, onChange }: ItemProps) {
         <Select
           className="import__role"
           label={`What ${item.name || item.url} becomes`}
+          autoFocus={false}
           value={value}
           onChange={(next) => onChange(item.id, next as Role)}
           options={options.map((option) => ({ value: option.role, label: option.label }))}

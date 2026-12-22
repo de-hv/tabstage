@@ -1,5 +1,5 @@
 import * as RadixSelect from '@radix-ui/react-select';
-import { Check, ChevronsUpDown } from 'lucide-react';
+import { Check } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 export interface SelectOption {
@@ -19,7 +19,7 @@ interface Props {
   onChange: (value: string) => void;
   placeholder?: string;
   className?: string;
-  autoFocus?: boolean;
+  autoFocus: boolean;
 }
 
 /** A themed replacement for `<select>`: same keyboard use, drawn like the app's menus. */
@@ -36,8 +36,8 @@ export function Select({ label, value, options, onChange, placeholder, className
         <span className="select__value">
           <RadixSelect.Value placeholder={placeholder} />
         </span>
-        <RadixSelect.Icon asChild>
-          <ChevronsUpDown className="icon select__icon" aria-hidden="true" />
+        <RadixSelect.Icon className="select__icon" aria-hidden="true">
+          ▾
         </RadixSelect.Icon>
       </RadixSelect.Trigger>
       <RadixSelect.Portal>

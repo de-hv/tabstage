@@ -2,11 +2,11 @@ import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { appliedCommands, snapshotFixture } from './test/ipc';
-import { PERSONAL, QA, TRABAJO, chooseOption, clickMenuItem, renderApp, openRowMenu } from './test/render';
+import { QA, TRABAJO, chooseOption, openSettingsSection, renderApp } from './test/render';
 
-async function openSettings() {
+async function openSettings(section = 'Profiles') {
   const rendered = await renderApp();
-  await rendered.user.click(screen.getByRole('button', { name: 'Settings' }));
+  await openSettingsSection(rendered.user, section);
   return rendered;
 }
 
@@ -32,19 +32,17 @@ describe('settings', () => {
     expect(screen.queryByText(/new window/i)).toBeNull();
   });
 
-  it('"Choose browser…" from the sidebar focuses that profile', async () => {
-    await renderApp();
+  it('"manage profiles…" in the profile switcher opens Settings at the profiles', async () => {
+    const { user } = await renderApp();
 
-    await openRowMenu('Personal');
-    clickMenuItem('Choose browser…');
+    await user.click(screen.getByRole('button', { name: 'Profile: Trabajo' }));
+    await user.click(await screen.findByRole('menuitem', { name: /manage profiles/ }));
 
-    const card = await screen.findByRole('article', { name: 'Profile Personal' });
-    expect(card.getAttribute('data-focused')).toBe('true');
-    expect(PERSONAL).toBeTruthy();
+    expect(await screen.findByRole('article', { name: 'Profile Trabajo' })).toBeTruthy();
   });
 
   it('describes the local data file and offers to move it', async () => {
-    await openSettings();
+    await openSettings('Data');
 
     const section = screen.getByRole('region', { name: 'Where your data lives' });
     expect(section.textContent).toContain('A local file. Changes save instantly.');
@@ -59,14 +57,14 @@ describe('settings', () => {
         dataLocation: { kind: 'dropbox', folder: '/Users/me/Dropbox/Tabstage' },
       }),
     });
-    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    await openSettingsSection(user, 'Data');
 
     const section = screen.getByRole('region', { name: 'Where your data lives' });
     expect(section.textContent).toContain('Cloud folders are no longer supported');
   });
 
   it('shows the data file in Finder', async () => {
-    const { calls, user } = await openSettings();
+    const { calls, user } = await openSettings('Data');
 
     await user.click(screen.getByRole('button', { name: /Show in/ }));
 

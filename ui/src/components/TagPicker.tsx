@@ -1,6 +1,6 @@
 import * as Popover from '@radix-ui/react-popover';
 import { Command } from 'cmdk';
-import { Check, Tag as TagIcon } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { useState } from 'react';
 
 import type { AppError, Command as AppCommand, Ticket, Workspace } from '../api/types';
@@ -55,8 +55,7 @@ export function TagPicker({ workspace, ticket, apply, onEditTags }: Props) {
     >
       <Popover.Trigger asChild>
         <button type="button" className="tag-add" aria-label="Add tags">
-          <TagIcon className="icon" aria-hidden="true" />
-          {has.size === 0 ? 'Add tags' : 'Add'}
+          + #
         </button>
       </Popover.Trigger>
       <Popover.Portal>

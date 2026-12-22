@@ -9,6 +9,9 @@ pub const MAIN: &str = "main";
 /// Event the UI listens to for opening the quick search.
 pub const OPEN_PALETTE: &str = "open-palette";
 
+/// Event the UI listens to for opening Settings.
+pub const OPEN_SETTINGS: &str = "open-settings";
+
 /// Brings the main window to the front, restoring it if hidden.
 pub fn show_main(app: &AppHandle) {
     let Some(window) = app.get_webview_window(MAIN) else {
@@ -34,6 +37,17 @@ pub fn open_palette(app: &AppHandle) {
         tracing::warn!(
             error = &error as &dyn std::error::Error,
             "could not open the quick search"
+        );
+    }
+}
+
+/// Shows the main window with Settings open.
+pub fn open_settings(app: &AppHandle) {
+    show_main(app);
+    if let Err(error) = app.emit_to(MAIN, OPEN_SETTINGS, ()) {
+        tracing::warn!(
+            error = &error as &dyn std::error::Error,
+            "could not open Settings"
         );
     }
 }

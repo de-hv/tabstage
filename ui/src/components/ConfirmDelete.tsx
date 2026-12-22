@@ -2,8 +2,8 @@ import * as AlertDialog from '@radix-ui/react-alert-dialog';
 
 export interface PendingDelete {
   name: string;
-  /** What goes with it, such as "its 2 sub-tickets and 3 links". */
-  contents: string;
+  /** What goes with it, such as "its 2 sub-tickets and 3 links"; `null` when nothing does. */
+  contents: string | null;
   run: () => void;
 }
 
@@ -21,7 +21,7 @@ export function ConfirmDelete({ pending, onClose }: Props) {
         <AlertDialog.Content className="dialog">
           <AlertDialog.Title className="dialog__title">Delete “{pending?.name}”?</AlertDialog.Title>
           <AlertDialog.Description className="dialog__text">
-            This deletes {pending?.contents} too. You can't undo this.
+            {pending?.contents ? `This deletes ${pending.contents} too.` : 'This deletes it.'} You can't undo this.
           </AlertDialog.Description>
           <div className="dialog__actions">
             <AlertDialog.Cancel className="button">Cancel</AlertDialog.Cancel>

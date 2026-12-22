@@ -9,6 +9,11 @@ import { suppressNativeContextMenu } from './lib/nativeMenu';
 
 suppressNativeContextMenu();
 
+if (import.meta.env.DEV && !('__TAURI_INTERNALS__' in window)) {
+  const { installDevMock } = await import('./dev/mock');
+  installDevMock();
+}
+
 const root = document.getElementById('root');
 if (!root) throw new Error('missing #root element in index.html');
 

@@ -1,6 +1,11 @@
 import { clearMocks } from '@tauri-apps/api/mocks';
 import { cleanup } from '@testing-library/react';
-import { afterEach } from 'vitest';
+import { afterEach, beforeAll } from 'vitest';
+
+// The tests press ⌘ keys.
+beforeAll(() => {
+  Object.defineProperty(navigator, 'platform', { value: 'MacIntel', configurable: true });
+});
 
 afterEach(async () => {
   cleanup();

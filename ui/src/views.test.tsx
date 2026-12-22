@@ -23,20 +23,19 @@ async function showTicket(name: string) {
 }
 
 describe('ticket view', () => {
-  it('shows the key with its link, status, sub-tickets and note', async () => {
+  it('shows the key with its link, status, properties and note', async () => {
     const { calls, user, view } = await showTicket('Carrier Commissions');
 
     expect(within(view).getByRole('button', { name: 'Open ticket CAR-5899' })).toBeTruthy();
     expect(within(view).getByRole('combobox', { name: 'Status: In TEST' })).toBeTruthy();
-    expect(within(view).getByRole('button', { name: 'Open ticket CAR-5899' }).getAttribute('title')).toContain(
+    expect(within(view).getByRole('button', { name: 'Edit ticket link' }).getAttribute('title')).toBe(
       'https://jira.example.com/browse/CAR-5899',
     );
-    expect(within(view).queryByRole('region', { name: 'Links' })).toBeNull();
-    expect(within(within(view).getByRole('region', { name: 'Sub-tickets' })).getByText('Money card')).toBeTruthy();
+    expect(within(view).queryByRole('region', { name: 'Sub-tickets' })).toBeNull();
     expect(within(view).getByText(/Run after the deploy window/)).toBeTruthy();
 
-    await user.click(within(view).getByRole('button', { name: /^Open in/ }));
-    await user.click(within(view).getByRole('button', { name: 'Open all' }));
+    await user.click(within(view).getByRole('button', { name: /^open in/ }));
+    await user.click(within(view).getByRole('button', { name: 'open all' }));
     expect(calls).toContainEqual({ cmd: 'open_ticket', args: { ticket: CARRIER } });
     expect(calls).toContainEqual({ cmd: 'open_ticket_all', args: { ticket: CARRIER } });
   });
@@ -45,7 +44,7 @@ describe('ticket view', () => {
     const { calls, view } = await showTicket('Carrier Commissions');
 
     const picker = within(view).getByRole('combobox', { name: 'Ticket type' });
-    expect(picker.textContent).toBe('Ticket');
+    expect(picker.textContent).toMatch(/^Ticket/);
     await chooseOption(picker, 'Bug');
 
     expect(appliedCommands(calls)).toEqual([{ type: 'setTicketKind', ticket: CARRIER, kind: 'bug' }]);
@@ -62,8 +61,9 @@ describe('ticket view', () => {
   it('edits the key and the ticket’s own link in place', async () => {
     const { calls, user, view } = await showTicket('Onboarding wiki');
 
-    await user.click(within(view).getByRole('button', { name: /^Ticket$/ }));
-    await user.type(within(view).getByRole('textbox', { name: 'Ticket ID' }), 'CAR-9');
+    await user.click(within(view).getByRole('button', { name: 'Add ticket ID' }));
+    await user.type(within(view).getByRole('textbox', { name: 'Ticket ID' }), 'CAR-9{Enter}');
+    await user.click(within(view).getByRole('button', { name: 'Add ticket link' }));
     await user.type(within(view).getByRole('textbox', { name: 'Ticket link' }), 'https://jira.example.com/CAR-9{Enter}');
 
     await waitFor(() =>
@@ -72,6 +72,33 @@ describe('ticket view', () => {
         { type: 'setTicketUrl', ticket: ONBOARDING, url: 'https://jira.example.com/CAR-9' },
       ]),
     );
+  });
+
+  it('suggests the id from the link of a ticket without one, and Tab accepts it', async () => {
+    const { calls, user, view } = await showTicket('Onboarding wiki');
+
+    await user.click(within(view).getByRole('button', { name: 'Add ticket link' }));
+    await user.type(within(view).getByRole('textbox', { name: 'Ticket link' }), 'https://jira.example.com/browse/CAR-9?x=1');
+    expect(within(view).getByText('CAR-9')).toBeTruthy();
+    expect(within(view).getByText(/from link/)).toBeTruthy();
+    await user.keyboard('{Tab}');
+
+    await waitFor(() =>
+      expect(appliedCommands(calls)).toEqual([
+        { type: 'setTicketUrl', ticket: ONBOARDING, url: 'https://jira.example.com/browse/CAR-9?x=1' },
+        { type: 'setTicketKey', ticket: ONBOARDING, key: 'CAR-9' },
+      ]),
+    );
+  });
+
+  it('offers no suggestion for a ticket that has an id', async () => {
+    const { user, view } = await showTicket('Carrier Commissions');
+
+    await user.click(within(view).getByRole('button', { name: 'Edit ticket link' }));
+    await user.clear(within(view).getByRole('textbox', { name: 'Ticket link' }));
+    await user.type(within(view).getByRole('textbox', { name: 'Ticket link' }), 'https://jira.example.com/browse/CAR-1');
+
+    expect(within(view).queryByText(/from link/)).toBeNull();
   });
 
   it('renames the ticket with a click on its title', async () => {
@@ -90,7 +117,7 @@ describe('ticket view', () => {
     const writeText = vi.fn(() => Promise.resolve());
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
 
-    await user.click(within(view).getByRole('button', { name: 'Copy ticket link' }));
+    await user.click(within(view).getByRole('button', { name: 'copy link' }));
     expect(writeText).toHaveBeenCalledWith('https://jira.example.com/browse/CAR-5899');
 
     fireEvent.contextMenu(within(view).getByRole('button', { name: 'Open ticket CAR-5899' }));
@@ -98,12 +125,14 @@ describe('ticket view', () => {
     expect(calls).not.toContainEqual(expect.objectContaining({ cmd: 'open_ticket' }));
   });
 
-  it('adds a sub-ticket in the parent’s status', async () => {
+  it('adds a sub-ticket from the ticket’s menu, in the sidebar', async () => {
     const { calls, user, view } = await showTicket('Carrier Commissions');
 
-    await user.click(within(view).getByRole('button', { name: 'Add sub-ticket' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Sub-ticket' }));
-    await user.type(within(view).getByRole('textbox', { name: 'Ticket title' }), 'Story{Enter}');
+    await user.click(within(view).getByRole('button', { name: 'Options for Carrier Commissions' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Add sub-ticket' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Sub-ticket' }));
+    await user.type(within(sidebar()).getByRole('textbox', { name: 'Ticket title' }), 'Story{Enter}');
+
     expect(appliedCommands(calls)[0]).toMatchObject({ type: 'addTicket', place: { ticket: CARRIER }, title: 'Story' });
     expect(appliedCommands(calls)[0]).not.toHaveProperty('kind');
   });
@@ -111,18 +140,19 @@ describe('ticket view', () => {
   it('adds a sub-ticket of a kind, such as a bug', async () => {
     const { calls, user, view } = await showTicket('Carrier Commissions');
 
-    await user.click(within(view).getByRole('button', { name: 'Add sub-ticket' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Bug' }));
-    await user.type(within(view).getByRole('textbox', { name: 'Bug title' }), 'Crash on save{Enter}');
+    await user.click(within(view).getByRole('button', { name: 'Options for Carrier Commissions' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Add sub-ticket' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Bug' }));
+    await user.type(within(sidebar()).getByRole('textbox', { name: 'Bug title' }), 'Crash on save{Enter}');
+
     expect(appliedCommands(calls)[0]).toMatchObject({ type: 'addTicket', place: { ticket: CARRIER }, title: 'Crash on save', kind: 'bug' });
   });
 
   it('opens a sub-ticket from its parent and goes back from its path', async () => {
-    const { user, view } = await showTicket('Carrier Commissions');
+    const { user } = await showTicket('Carrier Commissions');
 
-    await user.click(within(view).getByText('Money card'));
+    await user.click(within(sidebar()).getByText('Money card'));
     const child = await screen.findByRole('main', { name: 'Money card' });
-    expect(within(child).queryByRole('region', { name: 'Sub-tickets' })).toBeNull();
     await user.click(within(child).getByRole('button', { name: 'CAR-5899 Carrier Commissions' }));
     expect(await screen.findByRole('main', { name: 'Carrier Commissions' })).toBeTruthy();
     expect(MONEY).toBeTruthy();
@@ -142,7 +172,7 @@ describe('ticket view', () => {
   it('saves the note as Markdown when it is edited', async () => {
     const { calls, user, view } = await showTicket('Onboarding wiki');
 
-    await user.click(within(view).getByRole('button', { name: 'Add' }));
+    await user.click(within(view).getByRole('button', { name: 'edit note' }));
     await user.type(within(view).getByRole('textbox', { name: 'Note in Markdown' }), 'Hi');
     await user.keyboard('{Escape}');
 
@@ -158,7 +188,7 @@ describe('note view', () => {
     await user.click(within(sidebar()).getByText('Standup notes'));
     const note = await screen.findByRole('main', { name: 'Standup notes' });
 
-    await user.click(within(note).getByRole('button', { name: 'Edit' }));
+    await user.click(within(note).getByRole('button', { name: 'edit note' }));
     const editor = within(note).getByRole('textbox', { name: 'Note in Markdown' }) as HTMLTextAreaElement;
     editor.setSelectionRange(0, 0);
     fireEvent.click(within(note).getByRole('button', { name: 'Ticket from selection' }));

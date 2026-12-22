@@ -1,5 +1,5 @@
 import type { Command, Target, Ticket, Uuid, Workspace } from '../api/types';
-import { findNote, findProfile, findTicket, laneIndex, lanes, pinnedIndex } from './workspace';
+import { findNote, findProfile, findStatus, findTicket, laneIndex, lanes, pinnedIndex, targetId } from './workspace';
 
 /** What is being dragged. */
 export type DragItem =
@@ -179,4 +179,173 @@ function dropPinned(item: DragItem, before: Target | undefined, workspace: Works
   if (to === -1) return null;
   const index = from < to ? to - 1 : to;
   return index === from ? null : { type: 'movePinned', target, index };
+}
+
+/** Where the pointer is over a drop zone, from its top left corner. */
+export interface PointerAt {
+  offsetX: number;
+  offsetY: number;
+  height: number;
+}
+
+/** A drop target with how to show where the item lands. */
+export interface DropHit {
+  target: DropTarget;
+  /** The item lands before or after the element: a line shows it. */
+  edge?: 'top' | 'bottom';
+  /** The indent of the line: a top-level row's or a sub-ticket's. */
+  level?: 'top' | 'sub';
+  /** The line goes under the element's whole list item, sub-tickets included. */
+  subtree?: boolean;
+  /** How the element lights up: its own outline for a nest, a group header or a plain row. */
+  highlight?: 'nest' | 'group' | 'row';
+}
+
+/** Share of a top-level row's height, around its middle, where a drop nests the ticket. */
+export const NEST_BAND = { from: 0.25, to: 0.75 } as const;
+/** Pointer offset from a row's left edge beyond which a drop under a top-level ticket nests. */
+export const NEST_OFFSET_X = 36;
+/** Pointer offset from a row's left edge below which a drop under a last sub-ticket leaves its parent. */
+export const UNNEST_OFFSET_X = 22;
+
+/** What `hit` does, or `null` for a drop that would change nothing, so it shows no target. */
+function valid(item: DragItem, hit: DropHit, workspace: Workspace): DropHit | null {
+  return dropCommand(item, hit.target, workspace) ? hit : null;
+}
+
+/**
+ * Where a ticket dragged over a ticket row lands. Over the middle of a
+ * top-level row it nests (the row lights up); over its top or bottom half it goes
+ * before or after it. Under a top-level row, a pointer far enough right
+ * nests it too, and under a parent's last sub-ticket, far enough left it leaves the parent.
+ * `expanded` is whether the row's sub-tickets are shown.
+ */
+export function ticketRowHit(workspace: Workspace, item: DragItem, row: { ticket: Uuid; expanded: boolean }, at: PointerAt): DropHit | null {
+  if (item.kind !== 'ticket' || item.ticket === row.ticket) return null;
+  const dragged = findTicket(workspace, item.ticket);
+  const over = findTicket(workspace, row.ticket);
+  if (!dragged || !over) return null;
+  const canNest = (dragged.ticket.children?.length ?? 0) === 0;
+  const after = at.offsetY > at.height / 2;
+  const middle = at.offsetY >= at.height * NEST_BAND.from && at.offsetY <= at.height * NEST_BAND.to;
+
+  if (over.parent) {
+    if (!canNest) return null;
+    const siblings = over.parent.children ?? [];
+    const next = siblings[siblings.findIndex((child) => child.id === row.ticket) + 1];
+    if (!after) return valid(item, { target: { kind: 'beforeSubTicket', ticket: row.ticket }, edge: 'top', level: 'sub' }, workspace);
+    if (!next && at.offsetX < UNNEST_OFFSET_X) {
+      const lane = lanes(workspace, over.profile).find((candidate) => candidate.tickets.some((ticket) => ticket.id === over.parent!.id));
+      if (!lane) return null;
+      const parentNext = lane.tickets[lane.tickets.findIndex((ticket) => ticket.id === over.parent!.id) + 1];
+      const target: DropTarget = { kind: 'lane', profile: over.profile.id, status: lane.status?.id ?? null, ...(parentNext ? { before: parentNext.id } : {}) };
+      return valid(item, { target, edge: 'bottom', level: 'top' }, workspace);
+    }
+    const target: DropTarget = next ? { kind: 'beforeSubTicket', ticket: next.id } : { kind: 'intoTicket', ticket: over.parent.id };
+    return valid(item, { target, edge: 'bottom', level: 'sub' }, workspace);
+  }
+
+  if (canNest && middle) return valid(item, { target: { kind: 'intoTicket', ticket: row.ticket }, highlight: 'nest' }, workspace);
+  const lane = lanes(workspace, over.profile).find((candidate) => candidate.tickets.some((ticket) => ticket.id === row.ticket));
+  if (!lane) return null;
+  const laneTarget = (before?: Uuid): DropTarget => ({
+    kind: 'lane',
+    profile: over.profile.id,
+    status: lane.status?.id ?? null,
+    ...(before ? { before } : {}),
+  });
+  if (!after) return valid(item, { target: laneTarget(row.ticket), edge: 'top', level: 'top' }, workspace);
+  const children = over.ticket.children ?? [];
+  const shownChildren = row.expanded && children.length > 0;
+  if (canNest && at.offsetX > NEST_OFFSET_X) {
+    const target: DropTarget = shownChildren ? { kind: 'beforeSubTicket', ticket: children[0]!.id } : { kind: 'intoTicket', ticket: row.ticket };
+    return valid(item, { target, edge: 'bottom', level: 'sub' }, workspace);
+  }
+  const next = lane.tickets[lane.tickets.findIndex((ticket) => ticket.id === row.ticket) + 1];
+  return valid(item, { target: laneTarget(next?.id), edge: 'bottom', level: 'top', subtree: shownChildren }, workspace);
+}
+
+/** A ticket dropped on a status group's header goes to the end of the group; a status, before or after it. */
+export function laneHeaderHit(workspace: Workspace, item: DragItem, lane: { profile: Uuid; status: Uuid | null }, at: PointerAt): DropHit | null {
+  if (item.kind === 'status') {
+    if (lane.status === null) return valid(item, { target: { kind: 'status', status: null, after: false }, edge: 'top', level: 'top' }, workspace);
+    const after = at.offsetY > at.height / 2;
+    return valid(item, { target: { kind: 'status', status: lane.status, after }, edge: after ? 'bottom' : 'top', level: 'top' }, workspace);
+  }
+  if (item.kind !== 'ticket') return null;
+  return valid(item, { target: { kind: 'lane', profile: lane.profile, status: lane.status }, highlight: 'group' }, workspace);
+}
+
+/** A note dragged over a note row goes before or after it. */
+export function noteRowHit(workspace: Workspace, item: DragItem, row: { profile: Uuid; note: Uuid }, at: PointerAt): DropHit | null {
+  if (item.kind !== 'note' || item.note === row.note) return null;
+  const profile = findProfile(workspace, row.profile);
+  if (!profile) return null;
+  const after = at.offsetY > at.height / 2;
+  const next = profile.notes[profile.notes.findIndex((note) => note.id === row.note) + 1];
+  const before = after ? next?.id : row.note;
+  const target: DropTarget = { kind: 'notes', profile: row.profile, ...(before ? { before } : {}) };
+  return valid(item, { target, edge: after ? 'bottom' : 'top', level: 'top' }, workspace);
+}
+
+/** A ticket or note dragged over a pinned row goes before or after it, or is pinned there. */
+export function pinnedRowHit(workspace: Workspace, item: DragItem, row: Target, at: PointerAt): DropHit | null {
+  const dragged = dragTarget(item);
+  if (!dragged || targetId(dragged) === targetId(row)) return null;
+  const pinned = workspace.pinned ?? [];
+  const after = at.offsetY > at.height / 2;
+  const next = pinned[pinnedIndex(workspace, row) + 1];
+  const before = after ? next : row;
+  const target: DropTarget = { kind: 'pinned', ...(before ? { before } : {}) };
+  return valid(item, { target, edge: after ? 'bottom' : 'top', level: 'top' }, workspace);
+}
+
+/** A whole target that lights up, such as the "Notes" header or the "Pinned" one. */
+export function targetHit(workspace: Workspace, item: DragItem, target: DropTarget): DropHit | null {
+  return valid(item, { target, highlight: 'group' }, workspace);
+}
+
+/** What a drop is, in words, for the status line and the ghost: "to" is the status or place it lands in. */
+export function describeDrop(workspace: Workspace, item: DragItem, target: DropTarget): { name: string; to: string | null; status: string | null } {
+  let name = '';
+  let current: Uuid | null | undefined;
+  if (item.kind === 'ticket') {
+    const found = findTicket(workspace, item.ticket);
+    name = found ? (found.ticket.key ?? found.ticket.title) : '';
+    current = found?.ticket.status ?? null;
+  } else if (item.kind === 'note') {
+    name = findNote(workspace, item.note)?.note.title ?? '';
+  } else if (item.kind === 'status') {
+    name = findStatus(workspace, item.status)?.name ?? '';
+  } else {
+    name = findProfile(workspace, item.profile)?.name ?? '';
+  }
+  let to: string | null = null;
+  let landing: Uuid | null | undefined;
+  switch (target.kind) {
+    case 'lane':
+      landing = target.status;
+      to = findStatus(workspace, target.status)?.name.toLowerCase() ?? 'no status';
+      break;
+    case 'intoTicket':
+    case 'beforeSubTicket': {
+      const found = findTicket(workspace, target.ticket);
+      const parent = target.kind === 'intoTicket' ? found?.ticket : found?.parent;
+      landing = parent?.status ?? null;
+      to = parent ? `under ${parent.key ?? parent.title}` : null;
+      break;
+    }
+    case 'notes':
+      to = 'notes';
+      break;
+    case 'pinned':
+      to = 'pinned';
+      break;
+    case 'status':
+    case 'profile':
+      to = null;
+      break;
+  }
+  const status = item.kind === 'ticket' && landing !== undefined && landing !== current ? (findStatus(workspace, landing)?.name ?? 'No status') : null;
+  return { name, to, status };
 }

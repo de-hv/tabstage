@@ -54,3 +54,32 @@ export function ticketLink(template: string | undefined, ticketId: string | unde
   }).join('');
   return template.split(TICKET_PLACEHOLDER).join(encoded);
 }
+
+/**
+ * The ticket id a tracker URL ends with: its last non-empty path segment,
+ * without query or hash (`https://jira.x.io/browse/NW-431` gives `NW-431`).
+ * `null` when the text is not a web address or has no path.
+ */
+export function idFromUrl(raw: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(raw.trim());
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+  const segment = url.pathname.split('/').filter(Boolean).at(-1);
+  if (!segment) return null;
+  try {
+    return decodeURIComponent(segment) || null;
+  } catch {
+    return segment;
+  }
+}
+
+/** What to tell when an address is not a web address. */
+export const WEB_ADDRESS_MESSAGE = 'Enter a web address that starts with http:// or https://';
+
+export function isWebAddress(text: string): boolean {
+  return /^https?:\/\/\S+$/i.test(text.trim());
+}

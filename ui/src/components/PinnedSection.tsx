@@ -1,26 +1,23 @@
-import { ChevronDown, ChevronRight, PinOff } from 'lucide-react';
-import { type CSSProperties, useEffect, useState } from 'react';
+import { Pin, PinOff } from 'lucide-react';
 
-import type { Command, Tag, Workspace } from '../api/types';
-import type { DragItem } from '../lib/dnd';
+import type { Command, Tag, Uuid, Workspace } from '../api/types';
+import { type DragItem, pinnedRowHit, targetHit } from '../lib/dnd';
 import { pressable } from '../lib/pressable';
-import { profileColor } from '../lib/profileColors';
 import { type PinnedItem, pinnedItems, tagsOf } from '../lib/workspace';
-import type { ItemActions, Selection } from '../state/selection';
-import { useDrag, useDrop, useIsDragging } from './DragDrop';
+import type { Selection } from '../state/selection';
+import { useDrag, useDrop, useIsDragging, useLanded } from './DragDrop';
 import { ItemIcon } from './ItemIcon';
-import { TicketChip } from './Meta';
-import { ProfileDot } from './ProfileDot';
-import { TagLine } from './TagChip';
+import { Monogram } from './ProfileDot';
 import { Tip } from './Tooltip';
 
 interface Props {
   workspace: Workspace;
+  /** Pinned items of other profiles show whose they are. */
+  activeProfile: Uuid | undefined;
   selection: Selection | null;
   expanded: boolean;
   onToggle: () => void;
   onSelect: (selection: Selection) => void;
-  actions: ItemActions;
   apply: (command: Command) => void;
 }
 
@@ -29,93 +26,101 @@ interface Props {
  * pinned link opens with a click; a ticket or note is shown. Drop an item
  * here to pin it; drag pinned ones to reorder them.
  */
-export function PinnedSection({ workspace, selection, expanded, onToggle, onSelect, apply }: Props) {
+export function PinnedSection({ workspace, activeProfile, selection, expanded, onToggle, onSelect, apply }: Props) {
   const items = pinnedItems(workspace);
-  const showDropZone = useShownWhileDragging();
-  const dropOnSection = useDrop({ kind: 'pinned' });
-  if (items.length === 0 && !showDropZone) return null;
-
-  return (
-    <section className="pinned" aria-label="Pinned">
-      <div className="pinned__head" {...dropOnSection}>
-        <button type="button" className="pinned__toggle" aria-expanded={expanded} onClick={onToggle}>
-          {expanded ? <ChevronDown className="icon" aria-hidden="true" /> : <ChevronRight className="icon" aria-hidden="true" />}
-          Pinned
-        </button>
-      </div>
-      {items.length === 0 ? (
-        <p className="pinned__drop" {...dropOnSection}>
+  const showDropZone = useIsDragging();
+  const dropOnSection = useDrop((item) => targetHit(workspace, item, { kind: 'pinned' }));
+  // With nothing pinned, only a floating zone shows while dragging: a header would push the rows down.
+  if (items.length === 0) {
+    return showDropZone ? (
+      <div className="pinned__zone">
+        <p className="pinned__drop" aria-hidden="true" {...dropOnSection}>
           Drop here to pin
         </p>
-      ) : (
-        expanded && (
-          <ul className="tree-list pinned__list">
-            {items.map((pinned) => (
-              <PinnedRow
-                key={`${pinned.kind}-${pinned.item.id}`}
-                pinned={pinned}
-                tags={pinned.kind === 'ticket' ? tagsOf(workspace, pinned.item) : []}
-                current={selection?.kind === pinned.kind && selection.id === pinned.item.id}
-                onActivate={() => onSelect({ kind: pinned.kind, id: pinned.item.id })}
-                onUnpin={() => apply({ type: 'unpin', target: pinned.target })}
-              />
-            ))}
-          </ul>
-        )
+      </div>
+    ) : null;
+  }
+
+  return (
+    <section className="pinned" role="group" aria-label="Pinned">
+      <div
+        className="lane__head"
+        role="treeitem"
+        aria-level={1}
+        aria-selected={false}
+        aria-expanded={expanded}
+        aria-label="Pinned"
+        data-header="pinned"
+        {...dropOnSection}
+      >
+        <button type="button" className="lane__toggle" aria-expanded={expanded} onClick={onToggle}>
+          <span className="lane__caret" aria-hidden="true">
+            {expanded ? '▾' : '▸'}
+          </span>
+          <Pin className="icon" aria-hidden="true" />
+          <span className="lane__name">Pinned</span>
+        </button>
+        <span className="lane__line" aria-hidden="true" />
+        <span className="lane__count">{items.length}</span>
+      </div>
+      {expanded && (
+        <ul className="tree-list" role="group">
+          {items.map((pinned) => (
+            <PinnedRow
+              key={`${pinned.kind}-${pinned.item.id}`}
+              pinned={pinned}
+              workspace={workspace}
+              tags={pinned.kind === 'ticket' ? tagsOf(workspace, pinned.item) : []}
+              isOtherProfile={activeProfile !== undefined && pinned.profile.id !== activeProfile}
+              current={selection?.kind === pinned.kind && selection.id === pinned.item.id}
+              onActivate={() => onSelect({ kind: pinned.kind, id: pinned.item.id })}
+              onUnpin={() => apply({ type: 'unpin', target: pinned.target })}
+            />
+          ))}
+        </ul>
       )}
     </section>
   );
 }
 
-/**
- * Whether a drag is under way, turned on a moment after it starts. The empty
- * "Drop here to pin" zone sits above the tree, so showing it during
- * `dragstart` would move the row being dragged, and WebKit cancels a drag
- * whose source moves then.
- */
-function useShownWhileDragging(): boolean {
-  const isDragging = useIsDragging();
-  const [shown, setShown] = useState(false);
-  useEffect(() => {
-    if (!isDragging) {
-      setShown(false);
-      return undefined;
-    }
-    const timer = setTimeout(() => setShown(true), 150);
-    return () => clearTimeout(timer);
-  }, [isDragging]);
-  return shown;
-}
-
 interface RowProps {
+  workspace: Workspace;
   pinned: PinnedItem;
   tags: Tag[];
+  isOtherProfile: boolean;
   current: boolean;
   onActivate: () => void;
   onUnpin: () => void;
 }
 
-function PinnedRow({ pinned, tags, current, onActivate, onUnpin }: RowProps) {
+function PinnedRow({ workspace, pinned, tags, isOtherProfile, current, onActivate, onUnpin }: RowProps) {
   const name = pinned.item.title;
-  const dragItem: DragItem =
-    pinned.kind === 'ticket' ? { kind: 'ticket', ticket: pinned.item.id } : { kind: 'note', note: pinned.item.id };
+  const key = pinned.kind === 'ticket' ? pinned.item.key : 'note';
+  const dragItem: DragItem = pinned.kind === 'ticket' ? { kind: 'ticket', ticket: pinned.item.id } : { kind: 'note', note: pinned.item.id };
   const drag = useDrag(dragItem);
-  const drop = useDrop({ kind: 'pinned', before: pinned.target });
-  const lane = pinned.kind === 'ticket' ? pinned.status?.color : undefined;
-  const style = lane === undefined ? undefined : ({ '--lane': profileColor(lane) } as CSSProperties);
+  const drop = useDrop((item, at) => pinnedRowHit(workspace, item, pinned.target, at));
+  const landed = useLanded(pinned.item.id);
 
   return (
-    <li>
+    <li role="none">
       <div
         className="tree-row pinned__row"
-        data-kind={pinned.kind === 'ticket' ? 'ticket' : undefined}
-        data-current={current || undefined}
-        data-lane={lane !== undefined || undefined}
-        style={style}
+        role="treeitem"
+        aria-level={2}
+        aria-selected={current}
+        data-pinned="true"
+        data-select-kind={pinned.kind}
+        data-select-id={pinned.item.id}
+        data-landed={landed || undefined}
+        data-kind={pinned.kind}
+        data-sub={false}
+        data-ticket-kind={pinned.kind === 'ticket' ? (pinned.item.kind ?? 'ticket') : undefined}
+        data-current-pinned={current || undefined}
         {...drag}
         {...drop}
       >
-        <span className="tree-row__icon pinned__icon" aria-hidden="true">
+        <span className="tree-row__caret" aria-hidden="true" />
+        <span className="tree-row__icon" aria-hidden="true">
           <ItemIcon icon={pinned.item.icon} kind={pinned.kind === 'ticket' ? (pinned.item.kind ?? 'ticket') : 'note'} />
         </span>
         <div
@@ -123,28 +128,23 @@ function PinnedRow({ pinned, tags, current, onActivate, onUnpin }: RowProps) {
           className="tree-row__name"
           title={`Show ${name}`}
           aria-current={current ? 'page' : undefined}
+          aria-label={pinned.kind === 'ticket' && pinned.item.key ? `${pinned.item.key} ${name}` : name}
           aria-description={tags.length > 0 ? `Tags: ${tags.map((tag) => tag.name).join(', ')}` : undefined}
           onClick={onActivate}
         >
-          <span className="tree-row__title">
-            <TicketChip ticketId={pinned.kind === 'ticket' ? pinned.item.key : undefined} />
-            <span className="tree-row__text">{name}</span>
-          </span>
+          {key && <span className="tree-row__key">{key}</span>}
+          <span className="tree-row__text">{name}</span>
         </div>
-        <span className="pinned__profile" title={pinned.profile.name}>
-          <ProfileDot color={pinned.profile.color} />
-        </span>
+        {isOtherProfile && (
+          <span className="pinned__profile" title={pinned.profile.name}>
+            <Monogram profile={pinned.profile} size="small" />
+          </span>
+        )}
         <Tip label="Unpin">
-          <button type="button" className="icon-button pinned__unpin" aria-label={`Unpin ${name}`} onClick={onUnpin}>
+          <button type="button" className="icon-button tree-row__more pinned__unpin" aria-label={`Unpin ${name}`} onClick={onUnpin}>
             <PinOff className="icon" aria-hidden="true" />
           </button>
         </Tip>
-        {tags.length > 0 && (
-          // A click target for the mouse only: the name is the keyboard stop, and says the tags.
-          <div className="tree-row__tags" aria-hidden="true" onClick={onActivate}>
-            <TagLine tags={tags} />
-          </div>
-        )}
       </div>
     </li>
   );

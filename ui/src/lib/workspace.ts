@@ -149,3 +149,62 @@ export function ticketsByKey(workspace: Workspace): Map<string, Ticket> {
 export function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
+
+/** A profile's name as a path segment: `Side projects` is `side-projects`. */
+export function profileSlug(name: string): string {
+  return name.trim().toLowerCase().replace(/\s+/g, '-');
+}
+
+/** The id of the profile an item belongs to. */
+export function profileIdOf(workspace: Workspace, selection: { kind: 'profile' | 'ticket' | 'note'; id: Uuid }): Uuid | undefined {
+  if (selection.kind === 'profile') return findProfile(workspace, selection.id)?.id;
+  if (selection.kind === 'ticket') return findTicket(workspace, selection.id)?.profile.id;
+  return findNote(workspace, selection.id)?.profile.id;
+}
+
+/** How many of a ticket's sub-tickets are done: in the last status of the workflow. */
+export function subProgress(workspace: Workspace, ticket: Ticket): { done: number; total: number } {
+  const children = ticket.children ?? [];
+  const last = workspace.statuses.at(-1)?.id;
+  return { done: last ? children.filter((child) => child.status === last).length : 0, total: children.length };
+}
+
+/** What a profile has in a status: top-level tickets and their sub-tickets, `null` status for none. */
+export interface StatusCount {
+  status: Status | null;
+  tickets: number;
+  subTickets: number;
+}
+
+/** A profile's counts per status, in workflow order; "No status" comes last, only when something has it. */
+export function statusCounts(workspace: Workspace, profile: Profile): StatusCount[] {
+  const known = new Set(workspace.statuses.map((status) => status.id));
+  const count = (status: Status | null): StatusCount => {
+    const inStatus = (ticket: Ticket) => (status ? ticket.status === status.id : !ticket.status || !known.has(ticket.status));
+    return {
+      status,
+      tickets: profile.tickets.filter(inStatus).length,
+      subTickets: profile.tickets.reduce((total, ticket) => total + (ticket.children ?? []).filter(inStatus).length, 0),
+    };
+  };
+  const counts = workspace.statuses.map(count);
+  const none = count(null);
+  return none.tickets + none.subTickets > 0 ? [...counts, none] : counts;
+}
+
+/** The tickets and sub-tickets of a profile, counted. */
+export function ticketTotals(profile: Profile): { tickets: number; subTickets: number } {
+  return {
+    tickets: profile.tickets.length,
+    subTickets: profile.tickets.reduce((total, ticket) => total + (ticket.children?.length ?? 0), 0),
+  };
+}
+
+/** The tickets whose key a text mentions, in the order of their keys in the workspace. */
+export function ticketsMentionedIn(workspace: Workspace, text: string | undefined): TicketRef[] {
+  if (!text) return [];
+  return allTickets(workspace).filter(({ ticket }) => {
+    if (!ticket.key) return false;
+    return new RegExp(`(^|[^A-Za-z0-9-])${escapeRegExp(ticket.key)}(?![A-Za-z0-9-])`, 'i').test(text);
+  });
+}

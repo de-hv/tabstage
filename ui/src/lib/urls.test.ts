@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { readableUrl, ticketLink } from './urls';
+import { idFromUrl, readableUrl, ticketLink } from './urls';
 
 describe('readableUrl', () => {
   it('keeps the whole path of a Jira ticket, with the ticket as the tail', () => {
@@ -59,5 +59,30 @@ describe('ticketLink', () => {
   it('is undefined without a template or a ticket', () => {
     expect(ticketLink(undefined, 'PROJ-1')).toBeUndefined();
     expect(ticketLink('https://jira.dev/{ticket}', undefined)).toBeUndefined();
+  });
+});
+
+describe('idFromUrl', () => {
+  it('takes the last path segment of a tracker address', () => {
+    expect(idFromUrl('https://jira.northwind.io/browse/NW-431')).toBe('NW-431');
+  });
+
+  it('skips empty segments and ignores the query and the hash', () => {
+    expect(idFromUrl('https://x.com/a/ABC-123/?q=1')).toBe('ABC-123');
+    expect(idFromUrl('https://x.com/a/ABC-123#comment-4')).toBe('ABC-123');
+    expect(idFromUrl('https://x.com/a/ABC-123//')).toBe('ABC-123');
+  });
+
+  it('decodes percent-encoding, and keeps the text when it cannot be decoded', () => {
+    expect(idFromUrl('https://x.com/issues/caf%C3%A9-1')).toBe('café-1');
+    expect(idFromUrl('https://x.com/issues/100%')).toBe('100%');
+  });
+
+  it('has no suggestion without a path or for text that is not a web address', () => {
+    expect(idFromUrl('https://x.com')).toBeNull();
+    expect(idFromUrl('https://x.com/?q=1')).toBeNull();
+    expect(idFromUrl('NW-431')).toBeNull();
+    expect(idFromUrl('mailto:me@x.com')).toBeNull();
+    expect(idFromUrl('')).toBeNull();
   });
 });

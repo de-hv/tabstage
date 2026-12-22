@@ -2,7 +2,7 @@ import type { KeyboardEvent, PointerEvent } from 'react';
 
 export const SIDEBAR_MIN = 180;
 export const SIDEBAR_MAX = 480;
-export const SIDEBAR_DEFAULT = 248;
+export const SIDEBAR_DEFAULT = 340;
 const STEP = 16;
 
 export function clampWidth(width: number): number {

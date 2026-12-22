@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 
 const KEY = 'tabstage.noteTextSize';
 
@@ -13,29 +13,40 @@ function clamp(size: number): number {
   return Math.min(NOTE_TEXT_MAX, Math.max(NOTE_TEXT_MIN, stepped));
 }
 
-/**
- * The text size of notes, kept per computer (it depends on how far the
- * screen is), shared by every note.
- */
-export function useNoteTextSize(): [number, (size: number) => void] {
-  const [size, setSize] = useState(read);
-  const set = useCallback((next: number) => {
-    const clamped = clamp(next);
-    setSize(clamped);
-    try {
-      localStorage.setItem(KEY, String(clamped));
-    } catch {
-      // Storage can be unavailable; the size then resets on restart.
-    }
-  }, []);
-  return [size, set];
-}
+/** Where the size lives when storage is unavailable; the size then resets on restart. */
+let inMemory = NOTE_TEXT_DEFAULT;
 
 function read(): number {
   try {
     const saved = Number(localStorage.getItem(KEY));
     return saved ? clamp(saved) : NOTE_TEXT_DEFAULT;
   } catch {
-    return NOTE_TEXT_DEFAULT;
+    return inMemory;
   }
+}
+
+const listeners = new Set<() => void>();
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/**
+ * The text size of notes, kept per computer (it depends on how far the
+ * screen is), shared by every note and by Settings, which sets it too.
+ */
+export function useNoteTextSize(): [number, (size: number) => void] {
+  const size = useSyncExternalStore(subscribe, read);
+  const set = useCallback((next: number) => {
+    const clamped = clamp(next);
+    inMemory = clamped;
+    try {
+      localStorage.setItem(KEY, String(clamped));
+    } catch {
+      // Kept in memory above.
+    }
+    for (const listener of listeners) listener();
+  }, []);
+  return [size, set];
 }

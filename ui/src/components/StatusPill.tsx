@@ -1,32 +1,28 @@
 import * as Select from '@radix-ui/react-select';
-import { Check, ChevronDown, Ellipsis, Settings2 } from 'lucide-react';
+import { Check, Settings2 } from 'lucide-react';
 import type { CSSProperties } from 'react';
 
 import type { Color, Status } from '../api/types';
 import { profileColor } from '../lib/profileColors';
 
-interface PillProps {
-  name: string;
-  color?: Color;
-  /** How many tickets it holds, shown after the name. */
-  count?: number;
-  /** A collapsed lane: an outlined pill with "…" at the end. */
-  collapsed?: boolean;
-}
-
-/** A status's name on its color, as in the lanes and the board; grey for "No status". */
-export function StatusPill({ name, color, count, collapsed }: PillProps) {
+/** A status's color as a round dot; grey for "No status". */
+export function StatusDot({ color }: { color: Color | undefined }) {
   return (
     <span
-      className="status-pill"
+      className="status-dot"
       data-none={color === undefined || undefined}
-      data-collapsed={collapsed || undefined}
       style={color === undefined ? undefined : ({ '--lane': profileColor(color) } as CSSProperties)}
-    >
-      <span className="status-pill__dot" aria-hidden="true" />
+      aria-hidden="true"
+    />
+  );
+}
+
+/** A status's dot and name; "No status" for none. */
+export function StatusPill({ name, color }: { name: string; color?: Color }) {
+  return (
+    <span className="status-pill">
+      <StatusDot color={color} />
       <span className="status-pill__name">{name}</span>
-      {count !== undefined && <span className="status-pill__count">{count}</span>}
-      {collapsed && <Ellipsis className="status-pill__more" aria-hidden="true" />}
     </span>
   );
 }
@@ -54,15 +50,13 @@ export function StatusPicker({ statuses, value, onChange, onEditStatuses }: Pick
       }}
     >
       <Select.Trigger
-        className="status-button"
+        className="field field--editable"
         aria-label={`Status: ${value?.name ?? 'No status'}`}
-        data-none={value ? undefined : true}
-        style={value ? ({ '--lane': profileColor(value.color) } as CSSProperties) : undefined}
       >
-        <span className="status-pill__dot" aria-hidden="true" />
+        <StatusDot color={value?.color} />
         {value?.name ?? 'No status'}
-        <Select.Icon asChild>
-          <ChevronDown className="icon" aria-hidden="true" />
+        <Select.Icon className="muted" aria-hidden="true">
+          ▾
         </Select.Icon>
       </Select.Trigger>
       <Select.Portal>
@@ -70,7 +64,7 @@ export function StatusPicker({ statuses, value, onChange, onEditStatuses }: Pick
           <Select.Viewport>
             {statuses.map((status) => (
               <Select.Item key={status.id} value={status.id} className="menu__item">
-                <span className="status-pill__dot" style={{ '--lane': profileColor(status.color) } as CSSProperties} aria-hidden="true" />
+                <StatusDot color={status.color} />
                 <Select.ItemText>
                   <span className="menu__item-label">{status.name}</span>
                 </Select.ItemText>
@@ -80,7 +74,7 @@ export function StatusPicker({ statuses, value, onChange, onEditStatuses }: Pick
               </Select.Item>
             ))}
             <Select.Item value={NONE} className="menu__item">
-              <span className="status-pill__dot status-pill__dot--none" aria-hidden="true" />
+              <StatusDot color={undefined} />
               <Select.ItemText>No status</Select.ItemText>
               <Select.ItemIndicator className="menu__chevron">
                 <Check className="icon" aria-hidden="true" />

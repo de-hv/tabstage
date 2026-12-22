@@ -13,11 +13,11 @@ async function openPalette() {
 }
 
 describe('quick search', () => {
-  it('opens from the global shortcut event and with Ctrl+K', async () => {
+  it('opens from the global shortcut event and with ⌘K', async () => {
     const { input, user } = await openPalette();
     expect(document.activeElement).toBe(input);
     await user.keyboard('{Escape}');
-    await user.keyboard('{Control>}k{/Control}');
+    await user.keyboard('{Meta>}k{/Meta}');
     expect(await screen.findByRole('combobox', { name: 'Search' })).toBeTruthy();
   });
 

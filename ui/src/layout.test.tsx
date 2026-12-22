@@ -9,11 +9,11 @@ describe('sidebar width', () => {
   it('resizes with the keyboard, within limits, and is remembered', async () => {
     await renderApp();
     const handle = screen.getByRole('separator', { name: 'Resize sidebar' });
-    expect(handle.getAttribute('aria-valuenow')).toBe('248');
+    expect(handle.getAttribute('aria-valuenow')).toBe('340');
 
     fireEvent.keyDown(handle, { key: 'ArrowRight' });
-    expect(handle.getAttribute('aria-valuenow')).toBe('264');
-    expect(localStorage.getItem('tabstage.sidebarWidth')).toBe('264');
+    expect(handle.getAttribute('aria-valuenow')).toBe('356');
+    expect(localStorage.getItem('tabstage.sidebarWidth')).toBe('356');
 
     fireEvent.keyDown(handle, { key: 'End' });
     expect(handle.getAttribute('aria-valuenow')).toBe('480');
@@ -29,7 +29,7 @@ describe('sidebar width', () => {
 
     fireEvent.doubleClick(handle);
 
-    expect(handle.getAttribute('aria-valuenow')).toBe('248');
+    expect(handle.getAttribute('aria-valuenow')).toBe('340');
   });
 });
 

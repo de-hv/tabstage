@@ -21,14 +21,14 @@ import {
   treeRow,
 } from './test/render';
 
-const lane = (name: string) => within(sidebar()).getByRole('listitem', { name: `Trabajo: ${name}` });
+const lane = (name: string) => within(sidebar()).getByRole('treeitem', { name: `Trabajo: ${name}` }).closest('li')!;
 
 describe('sidebar lanes', () => {
   it('shows each profile’s tickets by status, in workflow order, then its notes', async () => {
     await renderApp();
 
     const lanes = within(sidebar())
-      .getAllByRole('listitem')
+      .getAllByRole('treeitem')
       .map((item) => item.getAttribute('aria-label'))
       .filter((label): label is string => label?.startsWith('Trabajo: ') ?? false);
     expect(lanes).toEqual(['Trabajo: In review', 'Trabajo: In TEST', 'Trabajo: No status', 'Trabajo: Notes']);
@@ -46,7 +46,7 @@ describe('sidebar lanes', () => {
     );
   });
 
-  it('shows a sub-ticket’s status only when it differs from its parent’s', async () => {
+  it('gives each sub-ticket a dot for its own status, grey for none', async () => {
     const withChildren = () => {
       const snapshot = snapshotFixture();
       const carrier = snapshot.workspace.profiles[0]!.tickets.find((ticket) => ticket.id === CARRIER)!;
@@ -57,27 +57,31 @@ describe('sidebar lanes', () => {
       ];
       return snapshot;
     };
-    const { user } = await renderApp({ snapshot: withChildren });
-    await user.click(within(sidebar()).getByRole('button', { name: 'Expand Carrier Commissions' }));
+    await renderApp({ snapshot: withChildren });
 
-    expect(treeRow('Carrier Commissions').querySelector('.tree-row__status')).toBeNull();
-    expect(treeRow('Money card').querySelector('.tree-row__status')).toBeNull();
-    expect(treeRow('Reviewed child').querySelector('.tree-row__status')?.textContent).toBe('In review');
-    expect(treeRow('Unsorted child').querySelector('.tree-row__status')?.textContent).toBe('No status');
+    expect(treeRow('Carrier Commissions').querySelector('.status-dot')).toBeNull();
+    expect(treeRow('Reviewed child').querySelector('.status-dot')?.hasAttribute('data-none')).toBe(false);
+    expect(treeRow('Unsorted child').querySelector('.status-dot')?.hasAttribute('data-none')).toBe(true);
   });
 
-  it('expands a ticket to its sub-tickets', async () => {
+  it('shows sub-tickets under their parent with their progress, and a thread line collapses them', async () => {
     const { user } = await renderApp();
+
+    expect(treeRow('Money card').getAttribute('data-sub')).toBe('true');
+    expect(treeRow('Carrier Commissions').querySelector('.tree-row__count')?.textContent).toBe('0/1');
+
+    await user.click(within(sidebar()).getByRole('button', { name: 'Collapse sub-tickets of Carrier Commissions' }));
+    expect(within(sidebar()).queryByText('Money card')).toBeNull();
 
     await user.click(within(sidebar()).getByRole('button', { name: 'Expand Carrier Commissions' }));
     expect(treeRow('Money card')).toBeTruthy();
   });
 
-  it('adds a ticket in a lane, taking a leading key as its key, and shows it', async () => {
+  it('adds a ticket in a lane, taking a leading key as its key', async () => {
     const { calls, user } = await renderApp();
 
     await user.click(within(sidebar()).getByRole('button', { name: 'New ticket in In review' }));
-    await user.type(screen.getByRole('textbox', { name: 'Ticket title' }), 'CAR-7000 Fix the map{Enter}');
+    await user.type(screen.getByRole('textbox', { name: 'Ticket title' }), 'CAR-7000 Fix the map{Meta>}{Enter}{/Meta}');
 
     const [command] = appliedCommands(calls);
     expect(command).toMatchObject({
@@ -90,11 +94,10 @@ describe('sidebar lanes', () => {
     expect(command && 'id' in command && command.id).toBeTruthy();
   });
 
-  it('adds a note from the profile menu', async () => {
+  it('adds a note from the Notes group', async () => {
     const { calls, user } = await renderApp();
 
-    await openRowMenu('Trabajo');
-    clickMenuItem('New note');
+    await user.click(within(sidebar()).getByRole('button', { name: 'New note in Trabajo' }));
     await user.type(await screen.findByRole('textbox', { name: 'Note title' }), 'Retro{Enter}');
 
     expect(appliedCommands(calls)[0]).toMatchObject({ type: 'addNote', profile: TRABAJO, title: 'Retro' });
@@ -154,7 +157,6 @@ describe('lanes: collapsing and reordering statuses', () => {
     await user.click(toggle);
     expect(within(lane('In TEST')).queryByRole('button', { name: 'CAR-5899 Carrier Commissions' })).toBeNull();
     expect(within(lane('In TEST')).getByRole('button', { name: 'Expand In TEST' }).getAttribute('aria-expanded')).toBe('false');
-    expect(lane('In TEST').querySelector('.status-pill')?.hasAttribute('data-collapsed')).toBe(true);
 
     await user.click(within(lane('In TEST')).getByRole('button', { name: 'Expand In TEST' }));
     expect(within(lane('In TEST')).getByRole('button', { name: 'CAR-5899 Carrier Commissions' })).toBeTruthy();
@@ -201,25 +203,23 @@ describe('tickets: menu, nesting by drag, type and link', () => {
       carrier.children = [...(carrier.children ?? []), { id: third, title: 'Third child', kind: 'bug' }];
       return snapshot;
     };
-    const { calls, user } = await renderApp({ snapshot: withChildren, apply: withChildren });
-    await user.click(within(sidebar()).getByRole('button', { name: 'Expand Carrier Commissions' }));
+    const { calls } = await renderApp({ snapshot: withChildren, apply: withChildren });
 
     dragAt(treeRow('Third child'), treeRow('Money card'), 3);
     dragAt(treeRow('Third child'), treeRow('Money card'), 14);
-    dragAt(treeRow('Money card'), treeRow('Third child'), 25);
+    dragAt(treeRow('Money card'), treeRow('Third child'), 25, 28, 100);
 
     expect(appliedCommands(calls)).toEqual([
       { type: 'moveTicket', ticket: third, place: { ticket: CARRIER }, index: 0 },
       { type: 'moveTicket', ticket: third, place: { ticket: CARRIER }, index: 0 },
       { type: 'moveTicket', ticket: MONEY, place: { ticket: CARRIER }, index: 1 },
     ]);
-    expect(treeRow('Money card').querySelector('.tree-row__grip')).toBeTruthy();
   });
 
   it('places a ticket next to another when dropped on its top or bottom edge', async () => {
     const { calls } = await renderApp();
 
-    dragAt(treeRow('Remove map'), treeRow('Carrier Commissions'), 7);
+    dragAt(treeRow('Remove map'), treeRow('Carrier Commissions'), 3);
 
     expect(appliedCommands(calls)).toEqual([
       expect.objectContaining({ type: 'moveTicket', ticket: REMOVE_MAP, place: { profile: TRABAJO }, lane: { status: IN_TEST } }),
@@ -228,9 +228,7 @@ describe('tickets: menu, nesting by drag, type and link', () => {
 
   it('changes a ticket’s type from its menu', async () => {
     const { calls } = await renderApp();
-    const user = (await import('@testing-library/user-event')).default.setup();
 
-    await user.click(within(sidebar()).getByRole('button', { name: 'Expand Carrier Commissions' }));
     await openRowMenu('Money card');
     fireEvent.click(screen.getByRole('menuitem', { name: 'Type' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Task' }));
@@ -254,8 +252,11 @@ describe('colors', () => {
   it('sets a custom color from its hex code', async () => {
     const { calls, user } = await renderApp();
 
-    await user.click(within(sidebar()).getByRole('button', { name: 'Color of Trabajo' }));
-    await user.type(await screen.findByRole('textbox', { name: 'Custom color as hex' }), 'FF6A3D{Enter}');
+    await user.click(screen.getByRole('button', { name: 'Color of Trabajo' }));
+    await user.click(await screen.findByRole('button', { name: 'custom…' }));
+    const hex = screen.getByRole('textbox', { name: 'Custom color as hex' });
+    await user.clear(hex);
+    await user.type(hex, 'FF6A3D{Enter}');
 
     expect(appliedCommands(calls)).toEqual([{ type: 'setProfileColor', profile: TRABAJO, color: '#ff6a3d' }]);
   });

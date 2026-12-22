@@ -1,17 +1,14 @@
 import { emit } from '@tauri-apps/api/event';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
 
 import type { Snapshot } from './api/types';
-import { TagLine } from './components/TagChip';
 import { appliedCommands, snapshotFixture } from './test/ipc';
-import { CARRIER, MONEY, ONBOARDING, REMOVE_MAP, dragAt, openRowMenu, renderApp, sidebar, treeRow } from './test/render';
+import { MONEY, REMOVE_MAP, openRowMenu, openSettingsSection, renderApp, sidebar, treeRow } from './test/render';
 
 const FRONTEND = '00000000-0000-0000-0000-000000000601';
 const URGENT = '00000000-0000-0000-0000-000000000602';
 
-const column = (name: string) => within(screen.getByRole('list', { name: 'Status board' })).getByRole('listitem', { name });
-const tagsLine = (row: HTMLElement) => row.querySelector<HTMLElement>('.tree-row__tags');
 
 async function openRemoveMap() {
   const rendered = await renderApp();
@@ -98,16 +95,12 @@ describe('tag picker', () => {
     expect(appliedCommands(calls)).toEqual([{ type: 'setTicketTag', ticket: REMOVE_MAP, tag: FRONTEND, on: false }]);
   });
 
-  it('works in a sub-ticket’s own view, and the parent lists its tags as marks', async () => {
+  it('works in a sub-ticket’s own view', async () => {
     const { user } = await renderApp();
-    await user.click(within(sidebar()).getByRole('button', { name: 'Expand Carrier Commissions' }));
     await user.click(within(sidebar()).getByText('Money card'));
 
     expect(await screen.findByRole('button', { name: 'Remove tag urgent' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Add tags' }).textContent).toBe('Add');
-
-    await user.click(within(sidebar()).getByText('Carrier Commissions'));
-    expect(await screen.findByRole('img', { name: 'Tags: urgent' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add tags' }).textContent).toBe('+ #');
   });
 
   it('says how to start when there are no tags', async () => {
@@ -132,174 +125,25 @@ describe('tag picker', () => {
 });
 
 describe('tags in the sidebar', () => {
-  it('shows a second line inside the ticket’s block, and keeps the row’s name', async () => {
+  it('keeps them out of the row, in its description and tooltip', async () => {
     await renderApp();
 
     const row = treeRow('Carrier Commissions');
-    expect(tagsLine(row)?.textContent).toBe('frontendurgentNeeds design');
+    expect(row.querySelector('.tree-row__tags')).toBeNull();
     const name = within(row).getByRole('button', { name: 'CAR-5899 Carrier Commissions' });
     expect(name.getAttribute('aria-description')).toBe('Tags: frontend, urgent, Needs design');
     expect(name.getAttribute('title')).toContain('Tags: frontend, urgent, Needs design');
-    expect(tagsLine(row)?.getAttribute('aria-hidden')).toBe('true');
-    // The second line is no tab stop.
-    expect(row.querySelectorAll('[tabindex]').length).toBe(row.querySelectorAll('.tree-row__name[tabindex]').length);
   });
 
-  it('keeps a single line for a ticket without tags', async () => {
+  it('gives no description to a ticket without tags', async () => {
     await renderApp();
 
     const row = treeRow('Onboarding wiki');
-    expect(tagsLine(row)).toBeNull();
-    expect(row.getAttribute('data-kind')).toBe('ticket');
     expect(within(row).getByRole('button', { name: 'Onboarding wiki' }).hasAttribute('aria-description')).toBe(false);
   });
-
-  it('gives a sub-ticket its own block with its own tags', async () => {
-    const { user } = await renderApp();
-    await user.click(within(sidebar()).getByRole('button', { name: 'Expand Carrier Commissions' }));
-
-    const child = treeRow('Money card');
-    expect(tagsLine(child)?.textContent).toBe('urgent');
-    expect(child.getAttribute('data-kind')).toBe('ticket');
-    expect(child.style.getPropertyValue('--depth')).toBe('2');
-    expect(treeRow('Carrier Commissions').contains(child)).toBe(false);
-  });
-
-  it('shows the tags of pinned tickets, keeping the status tint', async () => {
-    const pinned = (...tickets: string[]): Snapshot => {
-      const snapshot = snapshotFixture();
-      snapshot.workspace.pinned = tickets.map((ticket) => ({ ticket }));
-      return snapshot;
-    };
-    await renderApp({ snapshot: () => pinned(REMOVE_MAP, ONBOARDING) });
-
-    const section = within(sidebar()).getByRole('region', { name: 'Pinned' });
-    const rows = [...section.querySelectorAll<HTMLElement>('.pinned__row')];
-    expect(rows).toHaveLength(2);
-    expect(tagsLine(rows[0]!)?.textContent).toBe('frontend');
-    expect(rows[0]!.hasAttribute('data-lane')).toBe(true);
-    expect(tagsLine(rows[1]!)).toBeNull();
-  });
-
-  it('shows the ticket when its tag line is clicked, like the name', async () => {
-    const { user } = await renderApp();
-
-    await user.click(tagsLine(treeRow('Carrier Commissions'))!);
-
-    expect(await screen.findByRole('main', { name: 'Carrier Commissions' })).toBeTruthy();
-  });
-
-  it('measures the drop on the whole two-line block', async () => {
-    const { calls } = await renderApp();
-    const block = treeRow('Carrier Commissions');
-
-    // 20 px of a 50 px block is its middle: the ticket nests. In a one-line row it would be the bottom edge.
-    dragAt(treeRow('Remove map'), block, 20, 50);
-    dragAt(treeRow('Remove map'), block, 46, 50);
-
-    const commands = appliedCommands(calls);
-    expect(commands[0]).toMatchObject({ type: 'moveTicket', ticket: REMOVE_MAP, place: { ticket: CARRIER } });
-    expect(commands[1]).toMatchObject({ type: 'moveTicket', ticket: REMOVE_MAP, place: { profile: expect.anything() } });
-  });
 });
 
-describe('TagLine', () => {
-  const tags = [
-    { id: 'a', name: 'alpha', color: 1 },
-    { id: 'b', name: 'beta', color: 2 },
-    { id: 'c', name: 'gamma', color: 3 },
-  ];
-  const original = {
-    client: Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth'),
-    offset: Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth'),
-    observer: globalThis.ResizeObserver,
-  };
-
-  /** Names are 60 px wide and "+n" 20 px; the line is `width.current` px. */
-  function mockWidths(width: { current: number }) {
-    Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
-      configurable: true,
-      get(this: HTMLElement) {
-        return this.classList.contains('tag-line') ? width.current : 0;
-      },
-    });
-    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
-      configurable: true,
-      get(this: HTMLElement) {
-        if (!this.hasAttribute('data-measure')) return 0;
-        return this.classList.contains('tag-line__more') ? 20 : 60;
-      },
-    });
-  }
-
-  afterEach(() => {
-    for (const [name, saved] of [['clientWidth', original.client], ['offsetWidth', original.offset]] as const) {
-      if (saved) Object.defineProperty(HTMLElement.prototype, name, saved);
-      else delete (HTMLElement.prototype as unknown as Record<string, unknown>)[name];
-    }
-    globalThis.ResizeObserver = original.observer as typeof ResizeObserver;
-  });
-
-  const visible = (container: HTMLElement) =>
-    [...container.querySelectorAll('.tag-line > .tag-line__item, .tag-line > .tag-line__more')].map((node) => node.textContent);
-
-  it('shows every name when no width can be measured', () => {
-    const { container } = render(<TagLine tags={tags} />);
-
-    expect(visible(container)).toEqual(['alpha', 'beta', 'gamma']);
-  });
-
-  it('shows the whole names that fit and "+n" for the rest', () => {
-    mockWidths({ current: 160 });
-    const { container } = render(<TagLine tags={tags} />);
-
-    expect(visible(container)).toEqual(['alpha', 'beta', '+1']);
-  });
-
-  it('always shows at least the first name, and follows the width as it changes', () => {
-    const width = { current: 10 };
-    mockWidths(width);
-    let notify = () => undefined as void;
-    globalThis.ResizeObserver = class {
-      constructor(callback: () => void) {
-        notify = callback;
-      }
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    } as unknown as typeof ResizeObserver;
-    const { container } = render(<TagLine tags={tags} />);
-    expect(visible(container)).toEqual(['alpha', '+2']);
-
-    width.current = 300;
-    act(() => notify());
-    expect(visible(container)).toEqual(['alpha', 'beta', 'gamma']);
-
-    width.current = 100;
-    act(() => notify());
-    expect(visible(container)).toEqual(['alpha', '+2']);
-  });
-
-  it('adds no text of its own for measuring', () => {
-    render(<TagLine tags={tags} />);
-
-    expect(screen.getAllByText('alpha')).toHaveLength(1);
-  });
-});
-
-describe('tags on the board, in search and in the menu', () => {
-  it('shows two chips on a card and "+n" with the other names', async () => {
-    await renderApp();
-
-    const card = within(column('In TEST')).getByText('Carrier Commissions').closest<HTMLElement>('.card')!;
-    expect(within(card).getByText('frontend')).toBeTruthy();
-    expect(within(card).getByText('urgent')).toBeTruthy();
-    expect(within(card).queryByText('Needs design')).toBeNull();
-    expect(within(card).getByText('+1')).toBeTruthy();
-    expect(card.textContent).toContain('and 1 more tag: Needs design');
-    expect(within(column('No status')).getByText('Onboarding wiki').closest('.card')!.querySelector('.tag-chips')).toBeNull();
-  });
-
+describe('tags in search and in the menu', () => {
   it('finds tickets by tag in the search, and shows the matching tag first', async () => {
     const { user } = await renderApp();
     await act(async () => {
@@ -331,7 +175,7 @@ describe('tags on the board, in search and in the menu', () => {
 describe('tags in settings', () => {
   async function openSettings(snapshot?: () => Snapshot) {
     const rendered = await renderApp(snapshot ? { snapshot } : {});
-    await rendered.user.click(screen.getByRole('button', { name: 'Settings' }));
+    await openSettingsSection(rendered.user, 'Tags');
     return { ...rendered, list: await screen.findByRole('list', { name: 'Tags' }) };
   }
 
@@ -394,7 +238,7 @@ describe('tags in settings', () => {
       return snapshot;
     };
     const { user } = await renderApp({ snapshot: noTags });
-    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    await openSettingsSection(user, 'Tags');
 
     expect(await screen.findByRole('heading', { name: 'Tags' })).toBeTruthy();
     expect(screen.queryByRole('list', { name: 'Tags' })).toBeNull();

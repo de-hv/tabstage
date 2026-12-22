@@ -27,3 +27,8 @@ export function needsSetup(snapshot: Snapshot, id: Uuid): boolean {
   const view = profileView(snapshot, id);
   return !view?.isBound || view.isFallback;
 }
+
+/** A browser's name as short as people say it: `Google Chrome` is `chrome`. */
+export function shortBrowserName(name: string): string {
+  return name.replace(/^(google|microsoft|mozilla)\s+/i, '').toLowerCase();
+}

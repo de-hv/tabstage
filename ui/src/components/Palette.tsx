@@ -1,12 +1,11 @@
 import { listen } from '@tauri-apps/api/event';
 import { Command } from 'cmdk';
+import { Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import type { Profile, Snapshot } from '../api/types';
-import { profileBrowser } from '../lib/browsers';
-import { allTickets, findStatus, tagsOf } from '../lib/workspace';
+import { allTickets, findStatus, profileSlug, tagsOf } from '../lib/workspace';
 import type { Selection } from '../state/selection';
-import { BrowserBadge } from './BrowserBadge';
 import { ItemIcon } from './ItemIcon';
 import { StatusPill } from './StatusPill';
 import { TagChips } from './TagChip';
@@ -35,17 +34,9 @@ export function Palette({ snapshot, onSelect }: Props) {
 
   useEffect(() => {
     const unlisten = listen(OPEN_PALETTE_EVENT, () => setIsOpen(true));
-    const onKeyDown = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        setIsOpen(true);
-      }
-    };
     const onOpen = () => setIsOpen(true);
-    window.addEventListener('keydown', onKeyDown);
     window.addEventListener(OPEN_PALETTE_WINDOW_EVENT, onOpen);
     return () => {
-      window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener(OPEN_PALETTE_WINDOW_EVENT, onOpen);
       void unlisten.then((stop) => stop());
     };
@@ -60,20 +51,11 @@ export function Palette({ snapshot, onSelect }: Props) {
     action();
   };
 
-  const meta = (profile: Profile, ...path: (string | undefined)[]) => {
-    const browser = profileBrowser(snapshot, profile.id);
-    return (
-      <span className="palette__meta">
-        {[profile.name, ...path].filter(Boolean).join(' / ')}
-        {browser && (
-          <>
-            <BrowserBadge name={browser.name} kind={browser.kind} />
-            {browser.name}
-          </>
-        )}
-      </span>
-    );
-  };
+  const meta = (profile: Profile, ...path: (string | undefined)[]) => (
+    <span className="palette__meta">{[profileSlug(profile.name), ...path].filter(Boolean).join(' · ')}</span>
+  );
+  const tickets = allTickets(snapshot.workspace);
+  const notes = snapshot.workspace.profiles.flatMap((profile) => profile.notes.map((note) => ({ profile, note })));
 
   return (
     <Command.Dialog
@@ -84,46 +66,50 @@ export function Palette({ snapshot, onSelect }: Props) {
       overlayClassName="dialog__overlay"
       contentClassName="palette__content"
     >
-      <Command.Input
-        className="palette__input"
-        placeholder="Search tickets and notes"
-        aria-label="Search"
-        value={search}
-        onValueChange={setSearch}
-      />
+      <div className="palette__bar">
+        <Search className="icon" aria-hidden="true" />
+        <Command.Input
+          className="palette__input"
+          placeholder="Search tickets and notes"
+          aria-label="Search"
+          value={search}
+          onValueChange={setSearch}
+        />
+        <kbd>esc</kbd>
+      </div>
       <Command.List className="palette__list">
         <Command.Empty className="palette__empty">Nothing matches.</Command.Empty>
-        {allTickets(snapshot.workspace).map(({ ticket, parent, profile }) => {
-          const status = findStatus(snapshot.workspace, ticket.status);
-          const tags = tagsOf(snapshot.workspace, ticket);
-          // The tags that match the search come first, so they are the ones shown.
-          const shownTags = needle
-            ? [...tags].sort((a, b) => Number(b.name.toLowerCase().includes(needle)) - Number(a.name.toLowerCase().includes(needle)))
-            : tags;
-          return (
-            <Command.Item
-              key={ticket.id}
-              value={`${ticket.key ?? ''} ${ticket.title} ${status?.name ?? ''} ${tags.map((tag) => tag.name).join(' ')} ${parent?.title ?? ''} ${profile.name} ${ticket.id}`}
-              className="palette__item"
-              onSelect={() => run(() => onSelect({ kind: 'ticket', id: ticket.id }))}
-            >
-              <ItemIcon icon={ticket.icon} kind="ticket" />
-              <span className="palette__title">
-                {ticket.key && <span className="ticket">{ticket.key}</span>}
-                {ticket.title}
-              </span>
-              {status && <StatusPill name={status.name} color={status.color} />}
-              {tags.length > 0 && (
-                <span className="palette__tags">
-                  <TagChips tags={shownTags} limit={2} />
-                </span>
-              )}
-              {meta(profile, parent?.title)}
-            </Command.Item>
-          );
-        })}
-        {snapshot.workspace.profiles.flatMap((profile) =>
-          profile.notes.map((note) => (
+        <Command.Group heading="Tickets" className="palette__group">
+          {tickets.map(({ ticket, parent, profile }) => {
+            const status = findStatus(snapshot.workspace, ticket.status);
+            const tags = tagsOf(snapshot.workspace, ticket);
+            // The tags that match the search come first, so they are the ones shown.
+            const shownTags = needle
+              ? [...tags].sort((a, b) => Number(b.name.toLowerCase().includes(needle)) - Number(a.name.toLowerCase().includes(needle)))
+              : tags;
+            return (
+              <Command.Item
+                key={ticket.id}
+                value={`${ticket.key ?? ''} ${ticket.title} ${status?.name ?? ''} ${tags.map((tag) => tag.name).join(' ')} ${parent?.title ?? ''} ${profile.name} ${ticket.id}`}
+                className="palette__item"
+                onSelect={() => run(() => onSelect({ kind: 'ticket', id: ticket.id }))}
+              >
+                <ItemIcon icon={ticket.icon} kind={ticket.kind ?? 'ticket'} />
+                <span className="palette__key">{ticket.key}</span>
+                <span className="palette__title">{ticket.title}</span>
+                {tags.length > 0 && (
+                  <span className="palette__tags">
+                    <TagChips tags={shownTags} limit={2} />
+                  </span>
+                )}
+                {meta(profile, parent?.title)}
+                {status && <StatusPill name={status.name} color={status.color} />}
+              </Command.Item>
+            );
+          })}
+        </Command.Group>
+        <Command.Group heading="Notes" className="palette__group">
+          {notes.map(({ profile, note }) => (
             <Command.Item
               key={note.id}
               value={`note ${note.title} ${profile.name} ${note.id}`}
@@ -131,12 +117,25 @@ export function Palette({ snapshot, onSelect }: Props) {
               onSelect={() => run(() => onSelect({ kind: 'note', id: note.id }))}
             >
               <ItemIcon icon={note.icon} kind="note" />
+              <span className="palette__key">note</span>
               <span className="palette__title">{note.title}</span>
-              {meta(profile, 'Notes')}
+              {meta(profile)}
             </Command.Item>
-          )),
-        )}
+          ))}
+        </Command.Group>
       </Command.List>
+      <div className="palette__foot">
+        <span>
+          <kbd>↑</kbd>
+          <kbd>↓</kbd> navigate
+        </span>
+        <span>
+          <kbd>↵</kbd> open
+        </span>
+        <span className="palette__foot-end">
+          <kbd>esc</kbd> close
+        </span>
+      </div>
     </Command.Dialog>
   );
 }
