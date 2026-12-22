@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.0](https://github.com/de-hv/tabstage/compare/v0.8.0...v0.9.0) (2026-12-22)
+
+
+### Features
+
+* Install the native package of each Linux distribution ([f339643](https://github.com/de-hv/tabstage/commit/f339643e8b7e81472055293e7344b7d44086bb5e))
+* Redesign the app as a keyboard-first, terminal-style UI ([fdbbb2e](https://github.com/de-hv/tabstage/commit/fdbbb2e10f1ea082ee203ef20190498f3112d69b))
+
 ## [0.8.0](https://github.com/de-hv/tabstage/compare/v0.7.3...v0.8.0) (2026-11-30)
 
 
