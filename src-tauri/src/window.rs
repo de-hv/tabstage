@@ -10,6 +10,8 @@ pub const MAIN: &str = "main";
 pub const OPEN_PALETTE: &str = "open-palette";
 
 /// Event the UI listens to for opening Settings.
+// Only the macOS app menu has a Settings item; Linux opens it from the page.
+#[cfg(target_os = "macos")]
 pub const OPEN_SETTINGS: &str = "open-settings";
 
 /// Brings the main window to the front, restoring it if hidden.
@@ -42,6 +44,7 @@ pub fn open_palette(app: &AppHandle) {
 }
 
 /// Shows the main window with Settings open.
+#[cfg(target_os = "macos")]
 pub fn open_settings(app: &AppHandle) {
     show_main(app);
     if let Err(error) = app.emit_to(MAIN, OPEN_SETTINGS, ()) {
