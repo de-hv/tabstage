@@ -1,4 +1,4 @@
-import type { Icon, Target, TextOwner, TicketKind, TicketPlace, Uuid } from '../api/types';
+import type { Icon, Target, TextOwner, Ticket, TicketKind, TicketPlace, Uuid } from '../api/types';
 
 /** What the main area shows: a profile's overview, a ticket or a note. */
 export type Selection = { kind: 'profile'; id: Uuid } | { kind: 'ticket'; id: Uuid } | { kind: 'note'; id: Uuid };
@@ -31,6 +31,8 @@ export interface ItemActions {
   openTicketAll: (ticket: Uuid) => void;
   /** Copies an address to the clipboard and says so. */
   copyLink: (url: string) => void;
+  /** Copies the addresses of several tickets, one per line, and says so. */
+  copyLinks: (tickets: Ticket[]) => void;
   /** Copies a ticket id to the clipboard and says so. */
   copyId: (id: string) => void;
   /** Opens an address, such as a link in a note, in a profile's browser. */

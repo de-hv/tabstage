@@ -5,6 +5,7 @@ import type { AppError, Command, Note, Profile, Snapshot, Target, Ticket } from 
 import { laneHeaderHit, noteRowHit, targetHit, ticketRowHit } from '../lib/dnd';
 import { parseTicketLine, plainText } from '../lib/markdown';
 import { noteMenu, ticketMenu } from '../lib/menus';
+import type { ClickModifier } from '../lib/multiSelect';
 import { pressable } from '../lib/pressable';
 import { type Lane, findStatus, lanes, subProgress, tagsOf } from '../lib/workspace';
 import { kindInfo } from '../lib/ticketKinds';
@@ -29,6 +30,9 @@ interface Props {
   /** The profile the sidebar lists; `undefined` when there are none. */
   profile: Profile | undefined;
   selection: Selection | null;
+  /** The tickets selected together; empty without such a selection. */
+  marked: Ticket[];
+  onModifiedClick: (ticket: string, modifier: ClickModifier) => void;
   settingsOpen: boolean;
   onSelect: (selection: Selection) => void;
   onSwitchProfile: (profile: string) => void;
@@ -52,6 +56,8 @@ interface Props {
 interface TreeContext {
   snapshot: Snapshot;
   selection: Selection | null;
+  marked: Ticket[];
+  onModifiedClick: (ticket: string, modifier: ClickModifier) => void;
   tree: ReturnType<typeof useTreeState>;
   adding: Adding | null;
   onStopAdding: () => void;
@@ -116,6 +122,8 @@ export function Sidebar(props: Props) {
   const ctx: TreeContext = {
     snapshot,
     selection: settingsOpen ? null : selection,
+    marked: settingsOpen ? [] : props.marked,
+    onModifiedClick: props.onModifiedClick,
     tree,
     adding,
     onStopAdding: props.onStopAdding,
@@ -182,6 +190,7 @@ export function Sidebar(props: Props) {
           className="sidebar__tree"
           role="tree"
           aria-label="Tickets and notes"
+          aria-multiselectable="true"
           data-dimmed={adding?.kind === 'ticket'}
           style={{ '--key-width': `${keyWidth(profile)}ch` } as CSSProperties}
         >
@@ -222,7 +231,7 @@ function isCurrent(ctx: TreeContext, kind: Selection['kind'], id: string): boole
 }
 
 function menuContext(ctx: TreeContext) {
-  return { workspace: ctx.snapshot.workspace, actions: ctx.actions, apply: (command: Command) => void ctx.apply(command) };
+  return { workspace: ctx.snapshot.workspace, actions: ctx.actions, apply: (command: Command) => void ctx.apply(command), marked: ctx.marked };
 }
 
 function ProfileTree({ ctx, profile }: { ctx: TreeContext; profile: Profile }) {
@@ -354,7 +363,9 @@ function TicketNode({ ctx, profile, ticket, parent }: TicketNodeProps) {
         onCollapseParent={parent ? () => ctx.tree.set(parent.id, false) : undefined}
         parentName={parent?.title}
         current={isCurrent(ctx, 'ticket', ticket.id)}
+        marked={ctx.marked.some((candidate) => candidate.id === ticket.id)}
         onActivate={() => ctx.onSelect({ kind: 'ticket', id: ticket.id })}
+        onModifiedClick={(modifier) => ctx.onModifiedClick(ticket.id, modifier)}
         onOpen={ticket.url ? () => ctx.actions.openTicket(ticket.id) : undefined}
         drag={{ kind: 'ticket', ticket: ticket.id }}
         drop={(item, at) => ticketRowHit(workspace, item, { ticket: ticket.id, expanded: expanded && children.length > 0 }, at)}
@@ -474,6 +485,7 @@ function NoteNode({ ctx, profile, note }: { ctx: TreeContext; profile: Profile; 
         subTicket={false}
         title={[note.title, note.body && plainText(note.body)].filter(Boolean).join('\n')}
         current={isCurrent(ctx, 'note', note.id)}
+        marked={false}
         onActivate={() => ctx.onSelect({ kind: 'note', id: note.id })}
         drag={{ kind: 'note', note: note.id }}
         drop={(item, at) => noteRowHit(ctx.snapshot.workspace, item, { profile: profile.id, note: note.id }, at)}

@@ -660,6 +660,10 @@ kbd {
   background: var(--sel);
 }
 
+.tree-row[data-marked] {
+  background: color-mix(in srgb, var(--accent) 12%, var(--sel));
+}
+
 .tree-row[data-current]::before {
   position: absolute;
   top: 2px;
@@ -671,7 +675,8 @@ kbd {
   content: '';
 }
 
-.tree-row[data-current] .tree-row__key {
+.tree-row[data-current] .tree-row__key,
+.tree-row[data-marked] .tree-row__key {
   color: var(--text);
 }
 
@@ -753,6 +758,10 @@ button.tree-row__caret {
 
 .tree-row[data-current] .tree-row__more {
   background: var(--sel);
+}
+
+.tree-row[data-marked] .tree-row__more {
+  background: color-mix(in srgb, var(--accent) 12%, var(--sel));
 }
 
 .tree-row:hover .tree-row__more,

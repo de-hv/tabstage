@@ -21,7 +21,8 @@ import { TicketView } from './components/TicketView';
 import { Toasts } from './components/Toasts';
 import { TooltipProvider } from './components/Tooltip';
 import { profileBrowser } from './lib/browsers';
-import { focusDetail, focusIsOnShownRow, focusItem, focusRow, rowItem, scrollItemIntoView, toggleCollapse, stepGroup, stepRow } from './lib/treeNav';
+import { cursorRow, focusDetail, focusIsOnShownRow, focusItem, focusRow, itemRow, laneTicketIds, rowItem, scrollItemIntoView, toggleCollapse, stepGroup, stepRow } from './lib/treeNav';
+import { type ClickModifier, type MultiSelection, linkList, markedTickets, rangeBetween, sameGroup } from './lib/multiSelect';
 import { nest, moveStep, numberedStatus, stepStatus, unnest } from './lib/moves';
 import { statusLine } from './lib/statusLine';
 import { WEB_ADDRESS_MESSAGE, isWebAddress } from './lib/urls';
@@ -48,6 +49,8 @@ interface SettingsTarget {
 export function App() {
   const workspace = useWorkspace();
   const [selection, setSelection] = useState<Selection | null>(null);
+  /** Cleared by every `select`; multiple selection sets it again afterwards. */
+  const [multi, setMulti] = useState<MultiSelection | null>(null);
   const [settings, setSettings] = useState<SettingsTarget | null>(null);
   /** Bumped on every request to open Settings, so asking again for a section while it is open shows it. */
   const [settingsRequest, setSettingsRequest] = useState(0);
@@ -118,6 +121,7 @@ export function App() {
     const owner = profileIdOf(snapshot.workspace, next);
     if (owner) setPreferredProfile(owner);
     setSelection(next);
+    setMulti(null);
     setSettings(null);
     setNoteRequest(null);
   };
@@ -164,6 +168,11 @@ export function App() {
     openTicketAll: (ticket) => void workspace.openTicketAll(ticket),
     openUrl: (id, url) => void workspace.openUrl(id, url),
     copyLink: (url) => copy(url, 'Link copied', 'Could not copy the link'),
+    copyLinks: (tickets) => {
+      const { text, notice } = linkList(tickets);
+      if (text === null) workspace.notify(notice);
+      else copy(text, notice, 'Could not copy the links');
+    },
     copyId: (id) => copy(id, 'ID copied', 'Could not copy the ID'),
     newTicket: async ({ place, title, key, url, status, kind }) => {
       if (url && !isWebAddress(url)) return WEB_ADDRESS_MESSAGE;
@@ -220,6 +229,41 @@ export function App() {
   const noteId = shown?.kind === 'note' ? shown.id : null;
   const shownTicket = ticketId ? findTicket(snapshot.workspace, ticketId) : null;
   const shownTarget: Target | null = ticketId ? { ticket: ticketId } : noteId ? { note: noteId } : null;
+  const marked = markedTickets(snapshot.workspace, multi?.ids ?? [], ticketId);
+  const anchor = marked.length > 0 ? multi!.anchor : ticketId;
+  /** Shows a ticket with others selected along with it. */
+  const mark = (id: string, from: string, ids: string[]) => {
+    select({ kind: 'ticket', id });
+    if (ids.length > 1) setMulti({ anchor: from, ids });
+  };
+  const modifiedClick = (id: string, modifier: ClickModifier) => {
+    const plain = () => select({ kind: 'ticket', id });
+    if (!ticketId || !anchor || !sameGroup(snapshot.workspace, ticketId, id)) return plain();
+    if (modifier === 'range') {
+      const range = rangeBetween(laneTicketIds(itemRow(id)), anchor, id);
+      return range ? mark(id, anchor, range) : plain();
+    }
+    const members = marked.length > 0 ? marked.map((ticket) => ticket.id) : [ticketId];
+    if (!members.includes(id)) return mark(id, id, [...members, id]);
+    const rest = members.filter((member) => member !== id);
+    const next = rest.includes(ticketId) ? ticketId : rest[0];
+    if (!next) return plain();
+    mark(next, next, rest);
+    focusItem(next);
+  };
+  const extendSelection = (step: 1 | -1) => {
+    const row = cursorRow();
+    const cursor = row && rowItem(row);
+    if (cursor?.kind !== 'ticket') return false;
+    const rows = laneTicketIds(row);
+    if (rows.length === 0) return false;
+    const next = rows[rows.indexOf(cursor.id) + step];
+    if (!next) return true;
+    const from = anchor && rows.includes(anchor) ? anchor : cursor.id;
+    focusRow(itemRow(next)!);
+    mark(next, from, rangeBetween(rows, from, next)!);
+    return true;
+  };
   const cycleProfile = (step: number) => {
     if (!profile) return false;
     if (profiles.length < 2) {
@@ -266,6 +310,12 @@ export function App() {
     },
     newNote: () => actions.startAdding({ kind: 'note' }),
     nextRow: ({ variant }) => moveCursor(stepRow(variant === 0 ? 1 : -1)),
+    extendSelection: ({ variant }) => extendSelection(variant === 0 ? 1 : -1),
+    clearSelection: () => {
+      // While dragging, Esc cancels the drag.
+      if (marked.length === 0 || document.documentElement.dataset.dnd !== undefined) return false;
+      setMulti(null);
+    },
     collapse: () => {
       const row = toggleCollapse();
       return row ? moveCursor(row) : document.querySelector('[role="tree"]') !== null;
@@ -327,6 +377,7 @@ export function App() {
       else return false;
     },
     copyLink: () => {
+      if (marked.length > 0) return actions.copyLinks(marked);
       if (!shownTicket?.ticket.url) return false;
       actions.copyLink(shownTicket.ticket.url);
     },
@@ -350,6 +401,7 @@ export function App() {
     addingTicket: adding?.kind === 'ticket',
     focus,
     picking: picker !== null,
+    selected: marked.length,
   });
 
   return (
@@ -378,6 +430,8 @@ export function App() {
               snapshot={snapshot}
               profile={profile}
               selection={shown}
+              marked={marked}
+              onModifiedClick={modifiedClick}
               settingsOpen={settings !== null}
               onSelect={select}
               onSwitchProfile={(id) => select({ kind: 'profile', id })}
@@ -391,7 +445,7 @@ export function App() {
                 // The form held the focus; without this, j/k and the other keys wait for a click.
                 requestAnimationFrame(() => {
                   if (document.activeElement !== document.body) return;
-                  const row = document.querySelector<HTMLElement>('[role="treeitem"][aria-selected="true"]:not([data-pinned])');
+                  const row = document.querySelector<HTMLElement>('[role="treeitem"][data-current]:not([data-pinned])');
                   if (row) focusRow(row);
                 });
               }}

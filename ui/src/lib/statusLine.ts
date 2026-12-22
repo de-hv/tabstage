@@ -28,6 +28,8 @@ interface Input {
   focus: FocusKind;
   /** A status, type, tag or profile picker is open. */
   picking: boolean;
+  /** How many tickets are selected together; 0 without such a selection. */
+  selected: number;
 }
 
 const hint = (keys: string, label: string): Hint => ({ keys, label });
@@ -48,7 +50,7 @@ const whilePicking = (): Hint[] => [hint('1–9', 'pick'), hint('↵', 'pick'), 
 const named = (item: { key?: string; title: string }) => item.key ?? item.title;
 
 /** What the line at the bottom of the window says: where you are and which keys apply. */
-export function statusLine({ workspace, profile, selection, settings, collapsed, addingTicket, focus, picking }: Input): StatusLineContent {
+export function statusLine({ workspace, profile, selection, settings, collapsed, addingTicket, focus, picking, selected }: Input): StatusLineContent {
   if (settings) {
     return { path: ['settings', settings], hints: [hint('esc', 'close'), hint(keys('shortcuts'), 'keys')] };
   }
@@ -78,6 +80,10 @@ export function statusLine({ workspace, profile, selection, settings, collapsed,
       path: [...root, 'new ticket'],
       hints: [hint('Tab', 'accept id'), hint(shortcutText('saveNote'), 'create'), hint('esc', 'cancel')],
     };
+  }
+  if (selected > 0) {
+    path = [...path, `${selected} selected`];
+    hints = [hint(keys('copyLink'), 'copy links'), hint('esc', 'clear'), hint(shortcutTextAll('extendSelection'), 'extend')];
   }
   if (focus === 'note') hints = [hint(shortcutText('saveNote'), 'save'), hint('esc', 'done'), hint(shortcutTextAll('textSize'), 'size')];
   else if (picking) hints = whilePicking();

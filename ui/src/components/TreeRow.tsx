@@ -3,6 +3,7 @@ import { type ReactNode, useState } from 'react';
 import type { Color, TicketKind } from '../api/types';
 import type { DragItem } from '../lib/dnd';
 import type { RowControls } from '../lib/menus';
+import { type ClickModifier, clickModifier } from '../lib/multiSelect';
 import { pressable } from '../lib/pressable';
 import { ActionMenu, type MenuEntry } from './ActionMenu';
 import { useRowRequests } from '../state/useRowRequests';
@@ -37,7 +38,11 @@ export interface TreeRowProps {
   onCollapseParent?: () => void;
   parentName?: string;
   current: boolean;
+  /** One of several selected rows. */
+  marked: boolean;
   onActivate: () => void;
+  /** A Shift or ⌘/Ctrl click; rows without it take such a click as a plain one. */
+  onModifiedClick?: (modifier: ClickModifier) => void;
   /** Double-click. */
   onOpen?: () => void;
   drag: DragItem;
@@ -69,7 +74,7 @@ export function TreeRow(props: TreeRowProps) {
       className="tree-row"
       role="treeitem"
       aria-level={props.level}
-      aria-selected={current}
+      aria-selected={current || props.marked}
       aria-expanded={expanded}
       data-select-kind={kind}
       data-select-id={props.itemId}
@@ -78,6 +83,7 @@ export function TreeRow(props: TreeRowProps) {
       data-ticket-kind={props.ticketKind}
       data-sub={subTicket}
       data-current={current || undefined}
+      data-marked={props.marked || undefined}
       {...(renaming ? {} : drag)}
       {...drop}
     >
@@ -127,8 +133,14 @@ export function TreeRow(props: TreeRowProps) {
           aria-current={current ? 'page' : undefined}
           aria-label={props.ticketKey ? `${props.ticketKey} ${name}` : name}
           aria-description={props.description}
-          onClick={onActivate}
-          onDoubleClick={props.onOpen}
+          onClick={(event) => {
+            const modifier = clickModifier(event);
+            if (modifier && props.onModifiedClick) props.onModifiedClick(modifier);
+            else onActivate();
+          }}
+          onDoubleClick={(event) => {
+            if (!clickModifier(event)) props.onOpen?.();
+          }}
         >
           {key !== undefined && <span className="tree-row__key">{key}</span>}
           <span className="tree-row__text">{name}</span>

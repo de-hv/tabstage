@@ -216,6 +216,7 @@ export function TicketView({ snapshot, ticket: id, apply, actions, onSelect, not
             workspace,
             actions,
             apply: (command) => void apply(command),
+            marked: [],
           })}
         />
       </div>

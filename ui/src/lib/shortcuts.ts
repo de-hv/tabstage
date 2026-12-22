@@ -28,6 +28,8 @@ export type ShortcutId =
   | 'focusDetail'
   | 'nextGroup'
   | 'nextProfile'
+  | 'extendSelection'
+  | 'clearSelection'
   | 'move'
   | 'nest'
   | 'unnest'
@@ -107,6 +109,8 @@ export const SHORTCUTS: readonly ShortcutDef[] = [
   { id: 'focusDetail', group: 'Navigate', label: 'Open detail', scope: 'tree', mac: [['enter']], linux: [['enter']] },
   { id: 'nextGroup', group: 'Navigate', label: 'Next / previous status group', scope: 'item', ...both([['shift+j'], ['shift+k']]) },
   { id: 'nextProfile', group: 'Navigate', label: 'Next / previous profile', scope: 'global', ...both([['mod+shift+j'], ['mod+shift+k']]) },
+  { id: 'extendSelection', group: 'Navigate', label: 'Select several', scope: 'tree', ...both([['shift+down'], ['shift+up']]) },
+  { id: 'clearSelection', group: 'Navigate', label: 'Clear selection', scope: 'item', ...both([['esc']]) },
 
   { id: 'move', group: 'Move & organize', label: 'Move up / down', scope: 'item', ...both([['alt+up'], ['alt+down']]) },
   { id: 'nest', group: 'Move & organize', label: 'Nest under ticket above', scope: 'item', ...both([['alt+right', 'tab']]) },

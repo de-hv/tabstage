@@ -34,6 +34,8 @@ interface Context {
   workspace: Workspace;
   actions: ItemActions;
   apply: (command: Command) => void;
+  /** The tickets selected together; empty without such a selection. */
+  marked: TicketData[];
 }
 
 const icon = (row: RowControls): MenuEntry => ({ label: 'Change icon…', icon: Smile, keys: shortcutText('icon'), separated: true, onSelect: row.openLeading });
@@ -70,12 +72,17 @@ export function ticketMenu(id: string, row: RowControls, context: Context): Menu
   const { actions, apply, workspace } = context;
   const current = ticket.status ?? null;
   const entries: MenuEntry[] = [];
-  if (ticket.url) {
-    const url = ticket.url;
-    entries.push(
-      { label: 'Open', icon: ExternalLink, keys: shortcutText('open'), onSelect: () => actions.openTicket(id) },
-      { label: 'Copy link', icon: Copy, keys: shortcutText('copyLink'), onSelect: () => actions.copyLink(url) },
-    );
+  const url = ticket.url;
+  const marked = context.marked.some((candidate) => candidate.id === id) ? context.marked : [];
+  const links = marked.filter((candidate) => candidate.url).length;
+  if (url) entries.push({ label: 'Open', icon: ExternalLink, keys: shortcutText('open'), onSelect: () => actions.openTicket(id) });
+  if (marked.length > 0) {
+    if (links > 0) {
+      const label = `Copy ${links} link${links === 1 ? '' : 's'}`;
+      entries.push({ label, icon: Copy, keys: shortcutText('copyLink'), onSelect: () => actions.copyLinks(marked) });
+    }
+  } else if (url) {
+    entries.push({ label: 'Copy link', icon: Copy, keys: shortcutText('copyLink'), onSelect: () => actions.copyLink(url) });
   }
   if (ticket.key) {
     const key = ticket.key;

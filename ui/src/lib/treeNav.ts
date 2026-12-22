@@ -16,7 +16,7 @@ export function cursorRow(): HTMLElement | null {
   const focused = document.activeElement?.closest<HTMLElement>(ROW);
   if (focused) return focused;
   const rows = treeRows();
-  return rows.find((row) => row.getAttribute('aria-selected') === 'true' && row.dataset.pinned === undefined) ?? rows[0] ?? null;
+  return rows.find((row) => row.dataset.current !== undefined && row.dataset.pinned === undefined) ?? rows[0] ?? null;
 }
 
 /** What a row stands for: a ticket or note, or `null` for a group header. */
@@ -89,14 +89,24 @@ export function focusIsOnShownRow(id: string): boolean {
 
 /** Puts the focus on the row of an item (not its pinned copy), and scrolls it into view. */
 export function focusItem(id: string): boolean {
-  const row = document.querySelector<HTMLElement>(`${ROW}[data-select-id="${id}"]:not([data-pinned])`);
+  const row = itemRow(id);
   if (!row) return false;
   focusRow(row);
   return true;
 }
 
 export function scrollItemIntoView(id: string) {
-  document.querySelector<HTMLElement>(`${ROW}[data-select-id="${id}"]:not([data-pinned])`)?.scrollIntoView?.({ block: 'nearest' });
+  itemRow(id)?.scrollIntoView?.({ block: 'nearest' });
+}
+
+/** The ticket rows shown in the status group a row is in, top to bottom; none for a row outside the groups. */
+export function laneTicketIds(row: HTMLElement | null): string[] {
+  const rows = row?.closest('li[data-lane-id]')?.querySelectorAll<HTMLElement>('[role="treeitem"][data-select-kind="ticket"]');
+  return [...(rows ?? [])].map((candidate) => candidate.dataset.selectId!);
+}
+
+export function itemRow(id: string): HTMLElement | null {
+  return document.querySelector<HTMLElement>(`${ROW}[data-select-id="${id}"]:not([data-pinned])`);
 }
 
 /** Moves the focus to the open detail. */

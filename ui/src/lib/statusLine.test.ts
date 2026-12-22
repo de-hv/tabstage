@@ -15,6 +15,7 @@ const base = {
   addingTicket: false,
   focus: null,
   picking: false,
+  selected: 0,
 } as const;
 
 describe('statusLine', () => {

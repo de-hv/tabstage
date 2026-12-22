@@ -141,6 +141,7 @@ export function NoteView({ snapshot, note: id, apply, actions, onSelect, noteReq
             workspace,
             actions,
             apply: (command) => void apply(command),
+            marked: [],
           })}
         />
       </div>
