@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 
 import type { Command, Ticket as TicketData, Workspace } from '../api/types';
+import { actedOn, kindCommand, plural, statusCommand } from './multiSelect';
 import { TICKET_KINDS } from './ticketKinds';
 import type { MenuEntry } from '../components/ActionMenu';
 import type { ItemActions } from '../state/selection';
@@ -70,15 +71,22 @@ export function ticketMenu(id: string, row: RowControls, context: Context): Menu
   if (!found) return [];
   const { profile, parent, ticket } = found;
   const { actions, apply, workspace } = context;
-  const current = ticket.status ?? null;
   const entries: MenuEntry[] = [];
   const url = ticket.url;
   const marked = context.marked.some((candidate) => candidate.id === id) ? context.marked : [];
+  const ids = actedOn(
+    marked.map((candidate) => candidate.id),
+    id,
+  );
+  const targets = marked.length > 0 ? marked : [ticket];
+  const counted = (label: string) => (marked.length > 0 ? `${label} (${plural(marked.length, 'ticket')})` : label);
+  const applyToAll = marked.length > 0 ? actions.organize : apply;
+  const allHave = (status: string | null) => targets.every((candidate) => (candidate.status ?? null) === status);
   const links = marked.filter((candidate) => candidate.url).length;
   if (url) entries.push({ label: 'Open', icon: ExternalLink, keys: shortcutText('open'), onSelect: () => actions.openTicket(id) });
   if (marked.length > 0) {
     if (links > 0) {
-      const label = `Copy ${links} link${links === 1 ? '' : 's'}`;
+      const label = `Copy ${plural(links, 'link')}`;
       entries.push({ label, icon: Copy, keys: shortcutText('copyLink'), onSelect: () => actions.copyLinks(marked) });
     }
   } else if (url) {
@@ -88,7 +96,6 @@ export function ticketMenu(id: string, row: RowControls, context: Context): Menu
     const key = ticket.key;
     entries.push({ label: 'Copy ID', icon: Copy, keys: shortcutText('copyId'), onSelect: () => actions.copyId(key) });
   }
-  const kind = ticket.kind ?? 'ticket';
   entries.push(
     { label: 'Open all', icon: ExternalLink, keys: shortcutText('openAll'), onSelect: () => actions.openTicketAll(id) },
     pin(context, { ticket: id }),
@@ -105,17 +112,17 @@ export function ticketMenu(id: string, row: RowControls, context: Context): Menu
           },
         ]),
     {
-      label: 'Status',
+      label: counted('Status'),
       icon: CircleDot,
       keys: shortcutText('statusPicker'),
       separated: true,
       items: [
         ...workspace.statuses.map((status, index) => ({
-          label: `${status.id === current ? '✓ ' : ''}${status.name}`,
+          label: `${allHave(status.id) ? '✓ ' : ''}${status.name}`,
           ...(index < 9 ? { keys: String(index + 1) } : {}),
-          onSelect: () => apply({ type: 'setTicketStatus', ticket: id, status: status.id }),
+          onSelect: () => applyToAll(statusCommand(ids, status.id)),
         })),
-        { label: `${current === null ? '✓ ' : ''}No status`, onSelect: () => apply({ type: 'setTicketStatus', ticket: id, status: null }) },
+        { label: `${allHave(null) ? '✓ ' : ''}No status`, onSelect: () => applyToAll(statusCommand(ids, null)) },
         { label: 'Edit statuses…', onSelect: actions.editStatuses },
       ],
     },
@@ -135,13 +142,13 @@ export function ticketMenu(id: string, row: RowControls, context: Context): Menu
       ],
     },
     {
-      label: 'Type',
+      label: counted('Type'),
       icon: Layers,
       keys: shortcutText('typePicker'),
       items: TICKET_KINDS.map((option, index) => ({
-        label: `${option.kind === kind ? '✓ ' : ''}${option.label}`,
+        label: `${targets.every((candidate) => (candidate.kind ?? 'ticket') === option.kind) ? '✓ ' : ''}${option.label}`,
         keys: String(index + 1),
-        onSelect: () => apply({ type: 'setTicketKind', ticket: id, kind: option.kind }),
+        onSelect: () => applyToAll(kindCommand(ids, option.kind)),
       })),
     },
   );

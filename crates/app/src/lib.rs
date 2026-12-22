@@ -70,6 +70,13 @@ pub enum Command {
         /// Its kind.
         kind: TicketKind,
     },
+    /// Set what kind of work several tickets are, all or none of them.
+    SetTicketsKind {
+        /// The tickets.
+        tickets: Vec<TicketId>,
+        /// Their kind.
+        kind: TicketKind,
+    },
     /// Set a ticket's key, such as `PROJ-123`; blank clears it.
     SetTicketKey {
         /// The ticket.
@@ -89,6 +96,13 @@ pub enum Command {
         /// The ticket.
         ticket: TicketId,
         /// Its status, or `None` for none.
+        status: Option<StatusId>,
+    },
+    /// Set or clear the status of several tickets, all or none of them.
+    SetTicketsStatus {
+        /// The tickets.
+        tickets: Vec<TicketId>,
+        /// Their status, or `None` for none.
         status: Option<StatusId>,
     },
     /// Move a ticket within or across profiles, or under a ticket.
@@ -1070,6 +1084,11 @@ impl<S: System> AppService<S> {
                 }
             }
             Command::SetTicketKind { ticket, kind } => workspace.set_ticket_kind(ticket, kind)?,
+            Command::SetTicketsKind { tickets, kind } => {
+                for ticket in tickets {
+                    workspace.set_ticket_kind(ticket, kind)?;
+                }
+            }
             Command::SetTicketKey { ticket, key } => workspace.set_ticket_key(ticket, &key)?,
             Command::SetTicketUrl { ticket, url } => {
                 let url = if url.trim().is_empty() {
@@ -1081,6 +1100,11 @@ impl<S: System> AppService<S> {
             }
             Command::SetTicketStatus { ticket, status } => {
                 workspace.set_ticket_status(ticket, status)?;
+            }
+            Command::SetTicketsStatus { tickets, status } => {
+                for ticket in tickets {
+                    workspace.set_ticket_status(ticket, status)?;
+                }
             }
             Command::MoveTicket {
                 ticket,

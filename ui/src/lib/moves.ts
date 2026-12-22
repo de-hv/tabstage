@@ -1,5 +1,6 @@
 import type { Command, Uuid, Workspace } from '../api/types';
 import { dropCommand } from './dnd';
+import { statusCommand } from './multiSelect';
 import { findTicket, lanes } from './workspace';
 
 /**
@@ -63,8 +64,11 @@ export function unnest(workspace: Workspace, id: Uuid): Command | null {
   return { type: 'moveTicket', ticket: id, place: { profile: found.profile.id }, index: parentAt + 1 };
 }
 
-/** The status one step on in the workflow, clamped at its ends; "No status" comes before the first. */
-export function stepStatus(workspace: Workspace, id: Uuid, step: 1 | -1): Command | null {
+/**
+ * The status one step on in the workflow from that of `id`, clamped at its ends;
+ * "No status" comes before the first. All of `ids` get it, so they stay together.
+ */
+export function stepStatus(workspace: Workspace, id: Uuid, step: 1 | -1, ids: readonly Uuid[] = [id]): Command | null {
   const found = findTicket(workspace, id);
   if (!found) return null;
   const { statuses } = workspace;
@@ -72,13 +76,12 @@ export function stepStatus(workspace: Workspace, id: Uuid, step: 1 | -1): Comman
   const next = Math.min(statuses.length - 1, at + step);
   if (next === at || (at === -1 && step === -1)) return null;
   const status = next < 0 ? null : statuses[next]!.id;
-  return { type: 'setTicketStatus', ticket: id, status };
+  return statusCommand(ids, status);
 }
 
-/** Sets the status that is number `number` (from 1) in the workflow. */
-export function numberedStatus(workspace: Workspace, id: Uuid, number: number): Command | null {
+/** Sets the status that is number `number` (from 1) in the workflow, unless every ticket already has it. */
+export function numberedStatus(workspace: Workspace, ids: readonly Uuid[], number: number): Command | null {
   const status = workspace.statuses[number - 1];
-  const found = findTicket(workspace, id);
-  if (!status || !found || found.ticket.status === status.id) return null;
-  return { type: 'setTicketStatus', ticket: id, status: status.id };
+  if (!status || ids.every((id) => findTicket(workspace, id)?.ticket.status === status.id)) return null;
+  return statusCommand(ids, status.id);
 }

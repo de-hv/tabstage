@@ -83,7 +83,7 @@ export function statusLine({ workspace, profile, selection, settings, collapsed,
   }
   if (selected > 0) {
     path = [...path, `${selected} selected`];
-    hints = [hint(keys('copyLink'), 'copy links'), hint('esc', 'clear'), hint(shortcutTextAll('extendSelection'), 'extend')];
+    hints = [hint(keys('copyLink'), 'copy links'), hint(keys('statusPicker'), 'status'), hint(keys('typePicker'), 'type'), hint('esc', 'clear')];
   }
   if (focus === 'note') hints = [hint(shortcutText('saveNote'), 'save'), hint('esc', 'done'), hint(shortcutTextAll('textSize'), 'size')];
   else if (picking) hints = whilePicking();

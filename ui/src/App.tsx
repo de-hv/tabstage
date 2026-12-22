@@ -22,7 +22,7 @@ import { Toasts } from './components/Toasts';
 import { TooltipProvider } from './components/Tooltip';
 import { profileBrowser } from './lib/browsers';
 import { cursorRow, focusDetail, focusIsOnShownRow, focusItem, focusRow, itemRow, laneTicketIds, rowItem, scrollItemIntoView, toggleCollapse, stepGroup, stepRow } from './lib/treeNav';
-import { type ClickModifier, type MultiSelection, linkList, markedTickets, rangeBetween, sameGroup } from './lib/multiSelect';
+import { type ClickModifier, type MultiSelection, actedOn, linkList, markedTickets, rangeBetween, sameGroup } from './lib/multiSelect';
 import { nest, moveStep, numberedStatus, stepStatus, unnest } from './lib/moves';
 import { statusLine } from './lib/statusLine';
 import { WEB_ADDRESS_MESSAGE, isWebAddress } from './lib/urls';
@@ -222,6 +222,7 @@ export function App() {
     editStatuses: () => openSettings('statuses'),
     editTags: () => openSettings('tags'),
     openSettings: (section) => openSettings(section),
+    organize: (command) => void organize(command),
   };
 
   const shownId = shown && shown.kind !== 'profile' ? shown.id : null;
@@ -230,7 +231,9 @@ export function App() {
   const shownTicket = ticketId ? findTicket(snapshot.workspace, ticketId) : null;
   const shownTarget: Target | null = ticketId ? { ticket: ticketId } : noteId ? { note: noteId } : null;
   const marked = markedTickets(snapshot.workspace, multi?.ids ?? [], ticketId);
-  const anchor = marked.length > 0 ? multi!.anchor : ticketId;
+  const markedIds = marked.map((ticket) => ticket.id);
+  // A status change can leave the anchor behind in its old group.
+  const anchor = multi && markedIds.includes(multi.anchor) ? multi.anchor : ticketId;
   /** Shows a ticket with others selected along with it. */
   const mark = (id: string, from: string, ids: string[]) => {
     select({ kind: 'ticket', id });
@@ -243,7 +246,7 @@ export function App() {
       const range = rangeBetween(laneTicketIds(itemRow(id)), anchor, id);
       return range ? mark(id, anchor, range) : plain();
     }
-    const members = marked.length > 0 ? marked.map((ticket) => ticket.id) : [ticketId];
+    const members = actedOn(markedIds, ticketId);
     if (!members.includes(id)) return mark(id, id, [...members, id]);
     const rest = members.filter((member) => member !== id);
     const next = rest.includes(ticketId) ? ticketId : rest[0];
@@ -289,7 +292,7 @@ export function App() {
   };
   const openPicker = (kind: OpenPicker['kind']) => {
     if (!shownTarget || (kind !== 'profile' && !ticketId) || (kind === 'profile' && (profiles.length < 2 || shownTicket?.parent))) return false;
-    setPicker({ kind, target: shownTarget });
+    setPicker({ kind, target: shownTarget, marked: kind === 'status' || kind === 'type' ? markedIds : [] });
     return true;
   };
   const openable = profile?.tickets.filter((ticket) => ticket.url || (ticket.children ?? []).some((child) => child.url)) ?? [];
@@ -346,8 +349,8 @@ export function App() {
       return organize(unnest(snapshot.workspace, ticketId)) || chord === 'alt+left';
     },
     statusPicker: () => openPicker('status'),
-    setStatus: ({ digit }) => (ticketId && digit ? organize(numberedStatus(snapshot.workspace, ticketId, digit)) || true : false),
-    stepStatus: ({ variant }) => (ticketId ? organize(stepStatus(snapshot.workspace, ticketId, variant === 0 ? 1 : -1)) || true : false),
+    setStatus: ({ digit }) => (ticketId && digit ? organize(numberedStatus(snapshot.workspace, actedOn(markedIds, ticketId), digit)) || true : false),
+    stepStatus: ({ variant }) => (ticketId ? organize(stepStatus(snapshot.workspace, ticketId, variant === 0 ? 1 : -1, actedOn(markedIds, ticketId))) || true : false),
     typePicker: () => openPicker('type'),
     tagPicker: () => openPicker('tags'),
     profilePicker: () => openPicker('profile'),
@@ -516,7 +519,7 @@ export function App() {
             <ItemPicker
               picker={picker}
               workspace={snapshot.workspace}
-              apply={apply}
+              apply={(command) => (picker.marked.length > 0 ? void organize(command) : void apply(command))}
               anchor={document.querySelector(`[role="treeitem"][data-select-id="${'ticket' in picker.target ? picker.target.ticket : picker.target.note}"]:not([data-pinned])`)}
               onClose={() => setPicker(null)}
             />

@@ -1,6 +1,6 @@
-/** Several tickets of one status group selected at once, to copy their links together. */
+/** Several tickets of one status group selected at once, to act on them together. */
 
-import type { Ticket, Uuid, Workspace } from '../api/types';
+import type { Command, Ticket, TicketKind, Uuid, Workspace } from '../api/types';
 import { type Os, currentOs } from './shortcuts';
 import { findTicket, lanes } from './workspace';
 
@@ -49,7 +49,20 @@ export function rangeBetween(ids: readonly Uuid[], anchor: Uuid, cursor: Uuid): 
   return ids.slice(Math.min(from, to), Math.max(from, to) + 1);
 }
 
-const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`;
+/** What an action on the shown ticket applies to: the whole selection when there is one. */
+export function actedOn(marked: readonly Uuid[], shown: Uuid): Uuid[] {
+  return marked.length > 0 ? [...marked] : [shown];
+}
+
+export function statusCommand(ids: readonly Uuid[], status: Uuid | null): Command {
+  return ids.length === 1 ? { type: 'setTicketStatus', ticket: ids[0]!, status } : { type: 'setTicketsStatus', tickets: [...ids], status };
+}
+
+export function kindCommand(ids: readonly Uuid[], kind: TicketKind): Command {
+  return ids.length === 1 ? { type: 'setTicketKind', ticket: ids[0]!, kind } : { type: 'setTicketsKind', tickets: [...ids], kind };
+}
+
+export const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`;
 
 /** What copying the links of several tickets puts on the clipboard (`null` for nothing) and says. */
 export function linkList(tickets: readonly Ticket[]): { text: string | null; notice: string } {

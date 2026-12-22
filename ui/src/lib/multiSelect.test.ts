@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { snapshotFixture } from '../test/ipc';
 import { CARRIER, MONEY, ONBOARDING, REMOVE_MAP } from '../test/render';
-import { clickModifier, linkList, markedTickets, rangeBetween } from './multiSelect';
+import { actedOn, clickModifier, kindCommand, linkList, markedTickets, rangeBetween, statusCommand } from './multiSelect';
 
 const workspace = snapshotFixture().workspace;
 const ids = (tickets: { id: string }[]) => tickets.map((ticket) => ticket.id);
@@ -39,6 +39,17 @@ describe('linkList', () => {
     expect(linkList([ticket('a', 'https://a'), ticket('b')]).notice).toBe('1 link copied (1 ticket has no link)');
     expect(linkList([ticket('a', 'https://a'), ticket('b'), ticket('c')]).notice).toBe('1 link copied (2 tickets have no link)');
     expect(linkList([ticket('a'), ticket('b')])).toEqual({ text: null, notice: 'None of the selected tickets has a link' });
+  });
+});
+
+describe('acting on a selection', () => {
+  it('falls back to the shown ticket, and sends the plural command only for several', () => {
+    expect(actedOn([], 'a')).toEqual(['a']);
+    expect(actedOn(['a', 'b'], 'b')).toEqual(['a', 'b']);
+    expect(statusCommand(['a'], null)).toEqual({ type: 'setTicketStatus', ticket: 'a', status: null });
+    expect(statusCommand(['a', 'b'], 's')).toEqual({ type: 'setTicketsStatus', tickets: ['a', 'b'], status: 's' });
+    expect(kindCommand(['a'], 'bug')).toEqual({ type: 'setTicketKind', ticket: 'a', kind: 'bug' });
+    expect(kindCommand(['a', 'b'], 'bug')).toEqual({ type: 'setTicketsKind', tickets: ['a', 'b'], kind: 'bug' });
   });
 });
 

@@ -1,8 +1,9 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { snapshotFixture } from './test/ipc';
-import { IN_TEST, clickMenuItem, openRowMenu, renderApp, sidebar, treeRow } from './test/render';
+import type { Command, Snapshot } from './api/types';
+import { appliedCommands, snapshotFixture } from './test/ipc';
+import { CARRIER, DONE, IN_TEST, MONEY, REVIEW, clickMenuItem, openRowMenu, renderApp, sidebar, treeRow } from './test/render';
 
 const url = (name: string) => `https://example.com/${name}`;
 
@@ -17,8 +18,8 @@ const withMore = () => {
   return snapshot;
 };
 
-async function setup() {
-  const rendered = await renderApp({ snapshot: withMore, apply: withMore });
+async function setup(handlers: Parameters<typeof renderApp>[0] = { snapshot: withMore, apply: withMore }) {
+  const rendered = await renderApp(handlers);
   const writeText = vi.fn(() => Promise.resolve());
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
   const row = (title: string) => treeRow(title).querySelector<HTMLElement>('.tree-row__name')!;
@@ -33,6 +34,29 @@ async function setup() {
   };
   return { ...rendered, writeText, row, click, modified };
 }
+
+const ALPHA = '00000000-0000-0000-0000-00000000e001';
+const BETA = '00000000-0000-0000-0000-00000000e002';
+
+/** Like `setup`, with the status and type changes showing up in the snapshots that follow. */
+async function setupApplying() {
+  const current: Snapshot = withMore();
+  const rendered = await setup({
+    snapshot: () => structuredClone(current),
+    apply: ({ command }) => {
+      const change = command as Command;
+      const all = current.workspace.profiles[0]!.tickets.flatMap((ticket) => [ticket, ...(ticket.children ?? [])]);
+      for (const ticket of all) {
+        if (change.type === 'setTicketsStatus' && change.tickets.includes(ticket.id)) ticket.status = change.status ?? undefined;
+        if (change.type === 'setTicketsKind' && change.tickets.includes(ticket.id)) ticket.kind = change.kind;
+      }
+      return structuredClone(current);
+    },
+  });
+  return rendered;
+}
+
+const focused = () => document.activeElement?.closest<HTMLElement>('[role="treeitem"]')?.dataset.selectId;
 
 const marked = () => [...sidebar().querySelectorAll('[data-marked] .tree-row__text')].map((item) => item.textContent);
 const status = () => screen.getByRole('contentinfo', { name: 'Status' }).textContent;
@@ -145,5 +169,105 @@ describe('selecting several tickets', () => {
     clickMenuItem(/^Copy 2 links/);
 
     expect(writeText).toHaveBeenCalledWith(`${url('alpha')}\n${url('beta')}`);
+  });
+});
+
+describe('changing the selected tickets', () => {
+  /** Alpha to Gamma, selected in an order other than the sidebar's, with Gamma shown. */
+  const select = async () => {
+    const rendered = await setupApplying();
+    await rendered.click('Beta');
+    await rendered.modified('Alpha', 'Meta');
+    await rendered.modified('Gamma', 'Meta');
+    return rendered;
+  };
+  const GAMMA = '00000000-0000-0000-0000-00000000e003';
+  const all = [ALPHA, BETA, GAMMA];
+  const picker = (name: string) => screen.getByRole('group', { name });
+
+  it('sets the status of all from the picker, which keeps them selected', async () => {
+    const { user, calls } = await select();
+
+    await user.keyboard('s');
+    const options = within(picker('Status · 3 tickets'));
+    expect(options.getByRole('option', { name: /In TEST/ }).getAttribute('aria-selected')).toBe('true');
+    await user.keyboard('1');
+
+    expect(appliedCommands(calls)).toEqual([{ type: 'setTicketsStatus', tickets: all, status: REVIEW }]);
+    await waitFor(() => expect(focused()).toBe(GAMMA));
+    expect(marked()).toEqual(['Alpha', 'Beta', 'Gamma']);
+  });
+
+  it('sets the type of all from the picker, checked only when they share it', async () => {
+    const { user, calls } = await select();
+
+    await user.keyboard('t');
+    expect(within(picker('Type · 3 tickets')).getByRole('option', { name: /ticket/ }).getAttribute('aria-selected')).toBe('true');
+    await user.keyboard('2');
+    await user.keyboard('t');
+
+    expect(appliedCommands(calls)).toEqual([{ type: 'setTicketsKind', tickets: all, kind: expect.any(String) }]);
+    expect(marked()).toEqual(['Alpha', 'Beta', 'Gamma']);
+  });
+
+  it('sets a numbered status on all, and does nothing when all have it', async () => {
+    const { user, calls } = await select();
+
+    await user.keyboard('2');
+    expect(appliedCommands(calls)).toEqual([]);
+
+    await user.keyboard('1');
+    expect(appliedCommands(calls)).toEqual([{ type: 'setTicketsStatus', tickets: all, status: REVIEW }]);
+    await waitFor(() => expect(focused()).toBe(GAMMA));
+    expect(marked()).toEqual(['Alpha', 'Beta', 'Gamma']);
+  });
+
+  it('steps all from the status of the shown ticket with ⇧→', async () => {
+    const { user, calls } = await select();
+
+    await user.keyboard('{Shift>}{ArrowRight}{/Shift}');
+
+    expect(appliedCommands(calls)).toEqual([{ type: 'setTicketsStatus', tickets: all, status: DONE }]);
+    await waitFor(() => expect(status()).toContain('3 selected'));
+  });
+
+  it('applies the status from the menu of a selected row to all', async () => {
+    const { calls } = await select();
+
+    await openRowMenu('Alpha');
+    fireEvent.keyDown(screen.getByRole('menuitem', { name: /^Status \(3 tickets\)/ }), { key: 'ArrowRight' });
+    expect(await screen.findByRole('menuitem', { name: /✓ In TEST/ })).toBeTruthy();
+    clickMenuItem(/In review/);
+
+    expect(appliedCommands(calls)).toEqual([{ type: 'setTicketsStatus', tickets: all, status: REVIEW }]);
+    await waitFor(() => expect(marked()).toEqual(['Alpha', 'Beta', 'Gamma']));
+    expect(screen.getByRole('main', { name: 'Gamma' })).toBeTruthy();
+  });
+
+  it('keeps the menu of a row outside the selection to that ticket', async () => {
+    const { calls } = await select();
+
+    await openRowMenu('Carrier Commissions');
+    expect(screen.queryByRole('menuitem', { name: /tickets\)/ })).toBeNull();
+    fireEvent.keyDown(screen.getByRole('menuitem', { name: /^Status/ }), { key: 'ArrowRight' });
+    await screen.findByRole('menuitem', { name: /In review/ });
+    clickMenuItem(/In review/);
+
+    expect(appliedCommands(calls)).toEqual([{ type: 'setTicketStatus', ticket: CARRIER, status: REVIEW }]);
+  });
+
+  it('sends the single-ticket commands without a selection', async () => {
+    const { user, calls, click } = await setupApplying();
+    await click('Money card');
+
+    await user.keyboard('1');
+    await user.keyboard('t');
+    expect(picker('Type')).toBeTruthy();
+    await user.keyboard('2');
+
+    expect(appliedCommands(calls)).toEqual([
+      { type: 'setTicketStatus', ticket: MONEY, status: REVIEW },
+      { type: 'setTicketKind', ticket: MONEY, kind: expect.any(String) },
+    ]);
   });
 });

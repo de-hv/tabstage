@@ -76,8 +76,16 @@ describe('status keys', () => {
   });
 
   it('sets the numbered status, and ignores numbers past the list or the current status', () => {
-    expect(numberedStatus(workspace(), ONBOARDING, 2)).toEqual({ type: 'setTicketStatus', ticket: ONBOARDING, status: IN_TEST });
-    expect(numberedStatus(workspace(), ONBOARDING, 9)).toBeNull();
-    expect(numberedStatus(workspace(), REMOVE_MAP, 1)).toBeNull();
+    expect(numberedStatus(workspace(), [ONBOARDING], 2)).toEqual({ type: 'setTicketStatus', ticket: ONBOARDING, status: IN_TEST });
+    expect(numberedStatus(workspace(), [ONBOARDING], 9)).toBeNull();
+    expect(numberedStatus(workspace(), [REMOVE_MAP], 1)).toBeNull();
+  });
+
+  it('gives several tickets the status next to the first one\'s, unless all already have the numbered one', () => {
+    const ws = workspace();
+    const tickets = [ONBOARDING, REMOVE_MAP];
+    expect(stepStatus(ws, REMOVE_MAP, 1, tickets)).toEqual({ type: 'setTicketsStatus', tickets, status: IN_TEST });
+    expect(numberedStatus(ws, tickets, 1)).toEqual({ type: 'setTicketsStatus', tickets, status: REVIEW });
+    expect(numberedStatus(ws, [REMOVE_MAP, REMOVE_MAP], 1)).toBeNull();
   });
 });

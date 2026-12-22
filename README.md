@@ -17,8 +17,9 @@ It needs no browser extension, so it also works on machines where extensions are
   set, or up to three characters such as a ticket number or a symbol (★, ✓, →).
 - **Tab details:** a click on a tab shows its path and full address, with a button to open it
   and one to copy the address. A double-click opens it right away.
-- **Copy several links:** select tickets of one status with <kbd>⇧ Shift</kbd> and the arrows or a
-  click (<kbd>⌘</kbd> / <kbd>Ctrl</kbd> click adds one), then press <kbd>c</kbd>.
+- **Act on several tickets:** select tickets of one status with <kbd>⇧ Shift</kbd> and the arrows or
+  a click (<kbd>⌘</kbd> / <kbd>Ctrl</kbd> click adds one), then press <kbd>c</kbd> to copy their
+  links, <kbd>s</kbd> to set their status or <kbd>t</kbd> their type.
 - **No duplicate tabs:** opening a tab focuses it when it is already open. This works on
   macOS for Safari and Chromium browsers (Chrome, Edge, Brave, Vivaldi, Arc) through
   AppleScript. Firefox and Linux browsers do not expose their tabs, so a new tab is opened.

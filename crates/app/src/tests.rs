@@ -803,6 +803,57 @@ fn commands_deserialize_from_ui_json() {
     ));
 }
 
+#[test]
+fn several_tickets_change_together_or_not_at_all() {
+    let fixture = Fixture::new();
+    let mut service = fixture.start(FakeSystem::new(Some("com.google.Chrome")));
+    let first = add_ticket(&mut service, "First");
+    let second = add_ticket(&mut service, "Second");
+    service
+        .apply(Command::AddStatus {
+            name: "In TEST".into(),
+            color: ProfileColor::new(0).expect("color"),
+        })
+        .expect("status");
+    let status = service.document.workspace.statuses()[0].id;
+    let values = |service: &AppService<FakeSystem>| {
+        [first, second].map(|id| {
+            let snapshot = service.snapshot();
+            let ticket = snapshot.workspace.ticket(id).expect("ticket").ticket;
+            (ticket.status, ticket.kind)
+        })
+    };
+
+    service
+        .apply(Command::SetTicketsStatus {
+            tickets: vec![first, second],
+            status: Some(status),
+        })
+        .expect("status");
+    service
+        .apply(Command::SetTicketsKind {
+            tickets: vec![first, second],
+            kind: TicketKind::Bug,
+        })
+        .expect("kind");
+    assert_eq!(values(&service), [(Some(status), TicketKind::Bug); 2]);
+
+    let unknown = TicketId::default();
+    service
+        .apply(Command::SetTicketsStatus {
+            tickets: vec![first, unknown],
+            status: None,
+        })
+        .expect_err("unknown ticket");
+    service
+        .apply(Command::SetTicketsKind {
+            tickets: vec![first, unknown],
+            kind: TicketKind::Ticket,
+        })
+        .expect_err("unknown ticket");
+    assert_eq!(values(&service), [(Some(status), TicketKind::Bug); 2]);
+}
+
 // ---- files from before tickets ----------------------------------------------
 
 const OLD_FILE: &str = r#"{"app":"tabstage-desktop","version":4,"settings":{},"workspace":{"profiles":[

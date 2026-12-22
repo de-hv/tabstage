@@ -1,4 +1,4 @@
-import type { Icon, Target, TextOwner, Ticket, TicketKind, TicketPlace, Uuid } from '../api/types';
+import type { Command, Icon, Target, TextOwner, Ticket, TicketKind, TicketPlace, Uuid } from '../api/types';
 
 /** What the main area shows: a profile's overview, a ticket or a note. */
 export type Selection = { kind: 'profile'; id: Uuid } | { kind: 'ticket'; id: Uuid } | { kind: 'note'; id: Uuid };
@@ -54,6 +54,8 @@ export interface ItemActions {
   /** Pins an item to the top of the sidebar, or unpins it. */
   togglePin: (target: Target) => void;
   select: (selection: Selection) => void;
+  /** Applies a change that moves rows, and puts the focus back on the shown one. */
+  organize: (command: Command) => void;
   /** Opens Settings at the statuses. */
   editStatuses: () => void;
   /** Opens Settings at the tags. */

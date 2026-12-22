@@ -2,7 +2,8 @@ import { Check } from 'lucide-react';
 import { type KeyboardEvent, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import type { AppError, Command, Target, Workspace } from '../api/types';
+import type { Command, Target, Uuid, Workspace } from '../api/types';
+import { actedOn, kindCommand, plural, statusCommand } from '../lib/multiSelect';
 import { TICKET_KINDS } from '../lib/ticketKinds';
 import { findNote, findTicket, sortedTags } from '../lib/workspace';
 import { ItemIcon } from './ItemIcon';
@@ -155,12 +156,14 @@ export type PickerKind = 'status' | 'type' | 'tags' | 'profile';
 export interface OpenPicker {
   kind: PickerKind;
   target: Target;
+  /** The selected tickets a status or type pick applies to, as they were on opening; empty for the target alone. */
+  marked: Uuid[];
 }
 
 interface ItemPickerProps {
   picker: OpenPicker;
   workspace: Workspace;
-  apply: (command: Command) => Promise<AppError | null>;
+  apply: (command: Command) => void;
   anchor: Element | null;
   onClose: () => void;
 }
@@ -172,47 +175,48 @@ export function ItemPicker({ picker, workspace, apply, anchor, onClose }: ItemPi
   const { target } = picker;
   const ticket = 'ticket' in target ? findTicket(workspace, target.ticket) : null;
   const note = 'note' in target ? findNote(workspace, target.note) : null;
-  const run = (command: Command) => void apply(command);
+  const ids = ticket ? actedOn(picker.marked, ticket.ticket.id) : [];
+  const tickets = ids.flatMap((id) => findTicket(workspace, id)?.ticket ?? []);
+  const counted = (title: string) => (ids.length > 1 ? `${title} · ${plural(ids.length, 'ticket')}` : title);
   const common = { anchor, onClose, multi: false, searchable: false, numbered: true } as const;
 
   if (picker.kind === 'status' && ticket) {
-    const current = ticket.ticket.status ?? null;
+    const all = (status: Uuid | null) => tickets.every((candidate) => (candidate.status ?? null) === status);
     const items: PickerItem[] = [
       ...workspace.statuses.map((status) => ({
         id: status.id,
         label: status.name,
         mark: <StatusDot color={status.color} />,
-        checked: status.id === current,
+        checked: all(status.id),
       })),
-      { id: NONE, label: 'No status', mark: <StatusDot color={undefined} />, checked: current === null },
+      { id: NONE, label: 'No status', mark: <StatusDot color={undefined} />, checked: all(null) },
     ];
     return (
       <QuickPicker
         {...common}
-        title="Status"
+        title={counted('Status')}
         items={items}
         footer="1–9 set · ↵ pick · esc close"
-        onPick={(id) => run({ type: 'setTicketStatus', ticket: ticket.ticket.id, status: id === NONE ? null : id })}
+        onPick={(id) => apply(statusCommand(ids, id === NONE ? null : id))}
       />
     );
   }
   if (picker.kind === 'type' && ticket) {
-    const kind = ticket.ticket.kind ?? 'ticket';
     const items = TICKET_KINDS.map((option) => ({
       id: option.kind,
       label: option.label.toLowerCase(),
       mark: <ItemIcon kind={option.kind} />,
-      checked: option.kind === kind,
+      checked: tickets.every((candidate) => (candidate.kind ?? 'ticket') === option.kind),
     }));
     return (
       <QuickPicker
         {...common}
-        title="Type"
+        title={counted('Type')}
         items={items}
         footer="1–4 set · ↵ pick · esc close"
         onPick={(id) => {
           const next = TICKET_KINDS.find((option) => option.kind === id);
-          if (next) run({ type: 'setTicketKind', ticket: ticket.ticket.id, kind: next.kind });
+          if (next) apply(kindCommand(ids, next.kind));
         }}
       />
     );
@@ -234,7 +238,7 @@ export function ItemPicker({ picker, workspace, apply, anchor, onClose }: ItemPi
         numbered={false}
         items={items}
         footer="↵ toggle · esc close"
-        onPick={(id) => run({ type: 'setTicketTag', ticket: ticket.ticket.id, tag: id, on: !has.has(id) })}
+        onPick={(id) => apply({ type: 'setTicketTag', ticket: ticket.ticket.id, tag: id, on: !has.has(id) })}
       />
     );
   }
@@ -250,7 +254,7 @@ export function ItemPicker({ picker, workspace, apply, anchor, onClose }: ItemPi
         items={items}
         footer="1–9 move · ↵ pick · esc close"
         onPick={(id) =>
-          run(
+          apply(
             ticket
               ? { type: 'moveTicket', ticket: ticket.ticket.id, place: { profile: id }, index: Number.MAX_SAFE_INTEGER }
               : { type: 'moveNote', note: note!.note.id, profile: id, index: Number.MAX_SAFE_INTEGER },

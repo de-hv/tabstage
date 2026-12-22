@@ -146,9 +146,11 @@ export type TicketPlace = { profile: Uuid } | { ticket: Uuid };
 export type Command =
   | { type: 'addTicket'; id?: Uuid; place: TicketPlace; title: string; key?: string; status: Uuid | null; kind?: TicketKind }
   | { type: 'setTicketKind'; ticket: Uuid; kind: TicketKind }
+  | { type: 'setTicketsKind'; tickets: Uuid[]; kind: TicketKind }
   | { type: 'setTicketKey'; ticket: Uuid; key: string }
   | { type: 'setTicketUrl'; ticket: Uuid; url: string }
   | { type: 'setTicketStatus'; ticket: Uuid; status: Uuid | null }
+  | { type: 'setTicketsStatus'; tickets: Uuid[]; status: Uuid | null }
   | { type: 'moveTicket'; ticket: Uuid; place: TicketPlace; index: number; lane?: { status: Uuid | null } }
   | { type: 'removeTicket'; ticket: Uuid }
   | { type: 'addNote'; id?: Uuid; profile: Uuid; title: string }

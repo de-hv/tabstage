@@ -159,6 +159,20 @@ function applyCommand(command: Command) {
       if (found) found.ticket.kind = command.kind;
       break;
     }
+    case 'setTicketsStatus': {
+      for (const id of command.tickets) {
+        const found = find(id);
+        if (found) found.ticket.status = command.status ?? undefined;
+      }
+      break;
+    }
+    case 'setTicketsKind': {
+      for (const id of command.tickets) {
+        const found = find(id);
+        if (found) found.ticket.kind = command.kind;
+      }
+      break;
+    }
     case 'setStatusColor': {
       const status = workspace.statuses.find((candidate) => candidate.id === command.status);
       if (status) status.color = command.color;
