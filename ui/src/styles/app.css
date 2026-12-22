@@ -718,11 +718,10 @@ button.tree-row__caret {
 
 .tree-row__key {
   flex: none;
-  width: var(--key-width, 7ch);
-  overflow: hidden;
+  min-width: var(--key-width, 7ch);
   color: var(--muted);
   font-size: 12px;
-  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .tree-row__text {

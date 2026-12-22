@@ -36,6 +36,13 @@ describe('sidebar lanes', () => {
     expect(within(lane('Notes')).getByRole('button', { name: 'Standup notes' })).toBeTruthy();
   });
 
+  it('shows ticket ids whole and no "note" label on notes', async () => {
+    await renderApp();
+
+    expect(treeRow('Carrier Commissions').querySelector('.tree-row__key')?.textContent).toBe('CAR-5899');
+    expect(treeRow('Standup notes').querySelector('.tree-row__key')).toBeNull();
+  });
+
   it('leaves rows uncolored, with the status in the tooltip', async () => {
     await renderApp();
 

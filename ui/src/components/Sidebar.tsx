@@ -63,7 +63,7 @@ interface TreeContext {
 /** Width, in characters, that fits the longest ticket key of a profile, so keys are never cut and titles line up. */
 function keyWidth(profile: Profile | undefined): number {
   const keys = (profile?.tickets ?? []).flatMap((ticket) => [ticket.key, ...(ticket.children ?? []).map((child) => child.key)]);
-  return Math.min(12, Math.max(4, ...keys.map((key) => key?.length ?? 0)));
+  return Math.max(4, ...keys.map((key) => key?.length ?? 0));
 }
 
 /** Key of a lane's expanded state in the tree state. */

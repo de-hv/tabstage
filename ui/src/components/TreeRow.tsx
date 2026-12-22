@@ -62,7 +62,7 @@ export function TreeRow(props: TreeRowProps) {
   const landed = useLanded(props.itemId);
   useRowRequests(props.itemId, 'sidebar', { rename: () => setRenaming(true), icon: () => setLeadingOpen(true) });
   const controls: RowControls = { rename: () => setRenaming(true), openLeading: () => setLeadingOpen(true) };
-  const key = props.ticketKey ?? (kind === 'note' ? 'note' : undefined);
+  const key = props.ticketKey;
 
   return (
     <div
