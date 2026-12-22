@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.4](https://github.com/de-hv/tabstage/compare/v0.9.3...v0.9.4) (2026-12-22)
+
+
+### Features
+
+* Change the status and type of several tickets at once ([cffd46c](https://github.com/de-hv/tabstage/commit/cffd46c3d83129379ca08b03a0b498a60502fde3))
+
 ## [0.9.3](https://github.com/de-hv/tabstage/compare/v0.9.2...v0.9.3) (2026-12-22)
 
 
