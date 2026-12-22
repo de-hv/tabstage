@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.1](https://github.com/de-hv/tabstage/compare/v0.9.0...v0.9.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* Ship the Homebrew cask even when the Arch package fails ([178cbeb](https://github.com/de-hv/tabstage/commit/178cbebc28b9371f3a1d8e9bfcee5483c7931ffb))
+
 ## [0.9.0](https://github.com/de-hv/tabstage/compare/v0.8.0...v0.9.0) (2026-12-22)
 
 
