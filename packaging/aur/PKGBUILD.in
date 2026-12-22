@@ -2,7 +2,7 @@
 pkgname=tabstage-bin
 pkgver=@VERSION@
 pkgrel=1
-pkgdesc="Groups of tabs that open in the browser you choose"
+pkgdesc="Tickets, statuses and notes that open in the browser you choose"
 arch=('x86_64')
 url="https://de-hv.github.io/tabstage/"
 license=('MIT')

@@ -242,7 +242,7 @@ install_appimage() {
 [Desktop Entry]
 Type=Application
 Name=$APP_NAME
-Comment=Groups of tabs that open in the browser you choose
+Comment=Tickets, statuses and notes that open in the browser you choose
 Exec=$bin/tabstage
 Icon=tabstage
 Categories=Utility;Network;

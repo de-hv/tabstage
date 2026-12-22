@@ -4,7 +4,7 @@ cask "tabstage" do
 
   url "https://github.com/de-hv/tabstage/releases/download/v#{version}/Tabstage_#{version}_universal.dmg"
   name "Tabstage"
-  desc "Groups of tabs that open in the browser you choose"
+  desc "Tickets, statuses and notes that open in the browser you choose"
   homepage "https://de-hv.github.io/tabstage/"
 
   depends_on :macos
