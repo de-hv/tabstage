@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.2](https://github.com/de-hv/tabstage/compare/v0.9.1...v0.9.2) (2026-12-22)
+
+
+### Bug Fixes
+
+* Show whole ticket ids in the sidebar and drop the note label ([4e79966](https://github.com/de-hv/tabstage/commit/4e79966a7b06d4e240cc4575fac34d50a3cd0aa4))
+
 ## [0.9.1](https://github.com/de-hv/tabstage/compare/v0.9.0...v0.9.1) (2026-12-22)
 
 
