@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.3](https://github.com/de-hv/tabstage/compare/v0.9.2...v0.9.3) (2026-12-22)
+
+
+### Features
+
+* Select several tickets of a status and copy their links ([c881dca](https://github.com/de-hv/tabstage/commit/c881dcac4ed41ad31d72ffbe04aee0bc63f50c98))
+
 ## [0.9.2](https://github.com/de-hv/tabstage/compare/v0.9.1...v0.9.2) (2026-12-22)
 
 
